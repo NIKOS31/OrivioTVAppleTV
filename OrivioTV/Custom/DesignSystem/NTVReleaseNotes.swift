@@ -14,10 +14,11 @@ struct NTVReleaseNotes: Sendable {
         "Nouveau look : boutons sans bulles grises, la sélection devient une pilule blanche partout.",
         "Affiches plus grandes, soulevées sans cadre ; seul le titre de l’affiche sélectionnée s’affiche.",
         "Films et Séries : défilement fluide sans saut, bandeau fixe en haut avec Catégories et le titre sélectionné.",
-        "Depuis Catégories, Bas mène à Voir la fiche (petite pilule grise), puis à la première rangée.",
+        "Depuis Catégories, Bas mène à Voir la fiche (petite pilule colorée), puis à la première rangée.",
         "Recherche : rangées Séries, Films et Animés en haut de l’écran ; les animés ne sont plus cachés.",
         "Lecteur : Passer l’intro toujours accessible, temps restant non sélectionnable, barre plus calme.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
+        "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Menu latéral : pilule flottante fermée, libellés en fondu à l’ouverture, page immobile derrière.",
         "Décor de Noël du 20 novembre au 6 janvier, avec le traîneau du Père Noël ; neige en option dans Réglages › Apparence.",
         "Reprend la 58 : inclinaison des cartes désactivée par défaut, Haut depuis la première rangée vers Voir la fiche."

@@ -6,7 +6,8 @@ import sys
 
 out = pathlib.Path(sys.argv[1])
 order = sys.argv[2] if len(sys.argv) > 2 else "56 57 57c 57c 57 56"
-NOTES = {"57c": "57 + poster cells gated by == with a stable callback box",
+NOTES = {"59n": "59 with Lumiere off, same generated artwork",
+         "57c": "57 + poster cells gated by == with a stable callback box",
          "57f": "57 with the card platter tilt/parallax off (Inclinaison des cartes off)"}
 SCOPES = ("body.catalog", "body.posterRow", "body.posterCell", "body.posterContainer",
           "body.catalogSpotlight", "body.homeSpotlight", "body.focusBackdrop", "action.catalogVerticalMove")

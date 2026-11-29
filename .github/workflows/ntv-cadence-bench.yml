@@ -57,8 +57,8 @@ jobs:
       - name: Build 56 and 57 and run the cadence benchmark
         shell: bash
         env:
-          # 57 vs 57f (card tilt off), cadence rounds only; profiles in run 45872064535.
-          BENCH_MODE: parallax
+          # 59 with Lumiere vs 59n without, same generated artwork, cadence rounds only.
+          BENCH_MODE: lumiere
         run: bash bench/cadence/run.sh
 
       - name: Upload benchmark results

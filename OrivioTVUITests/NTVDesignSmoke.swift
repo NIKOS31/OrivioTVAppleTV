@@ -1563,6 +1563,35 @@ final class NTVDesignSmoke: XCTestCase {
         app.terminate()
     }
 
+    /// The Account screen was never captured (audit, 29 Nov 2026).
+    func testAccountSectionsAreReachableAndKeepTheOpenOne() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-accountDemo"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let screen = app.windows.firstMatch.frame
+        let focusedAction = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true",
+                                                             "ntv.account.action.")).firstMatch
+        for (index, name) in ["orivio", "stremio", "sync", "backups"].enumerated() {
+            let section = app.buttons["ntv.account.section." + name]
+            XCTAssertTrue(section.waitForExistence(timeout: 25), name)
+            if index > 0 { remote.press(.down) }
+            XCTAssertTrue(focused(section, timeout: 8), name)
+            XCTAssertTrue(screen.contains(section.frame), name)
+            capture("ntv-account-" + name)
+            remote.press(.right)
+            XCTAssertTrue(focusedAction.waitForExistence(timeout: 5), "Right must enter the open section (\(name)).")
+            XCTAssertTrue(screen.contains(focusedAction.frame), name)
+            capture("ntv-account-" + name + "-action")
+            remote.press(.left)
+            XCTAssertTrue(focused(section, timeout: 5), "Left must return to the open section (\(name)).")
+        }
+    }
+
     func testProfileCharacterPersistsOffline() {
         continueAfterFailure = false
         let app = XCUIApplication()

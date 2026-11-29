@@ -24,7 +24,7 @@ struct AccountView: View {
         case pushDevice
         case stremioSync
         case stremioDisconnect
-        case syncPanel
+        case clearHistory
         case clearLog
         case exportBackup
         case importBackup
@@ -48,15 +48,6 @@ struct AccountView: View {
             case .stremio: return "Stremio"
             case .sync: return "Synchronisation"
             case .backups: return "Sauvegardes"
-            }
-        }
-
-        var subtitle: String {
-            switch self {
-            case .orivio: return "Connexion au compte"
-            case .stremio: return "Stremio Link"
-            case .sync: return "État et actions"
-            case .backups: return "Sauvegarde locale"
             }
         }
 
@@ -175,12 +166,11 @@ struct AccountView: View {
     // MARK: - Account shell
 
     private func accountShell(orivioEmail: String?) -> some View {
-        HStack(spacing: OrivioSpacing.xl) {
+        HStack(alignment: .top, spacing: OrivioSpacing.huge) {
             accountNavigationRail(orivioEmail: orivioEmail)
-                .frame(width: 360)
+                .frame(width: 400)
 
             accountDetailPane(orivioEmail: orivioEmail)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
@@ -196,186 +186,143 @@ struct AccountView: View {
     }
 
     private func accountNavigationRail(orivioEmail: String?) -> some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.md) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Comptes")
-                    .font(.system(size: 38, weight: .heavy))
-                    .foregroundStyle(theme.palette.textPrimary)
-                Text(accountRailSubtitle(orivioEmail: orivioEmail))
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(theme.palette.textSecondary)
-                    .lineLimit(2)
-            }
-            .padding(.bottom, OrivioSpacing.md)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Compte")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(theme.palette.textPrimary)
+                .padding(.horizontal, OrivioSpacing.lg)
+                .padding(.bottom, OrivioSpacing.xl)
 
             ForEach(AccountSection.allCases, id: \.self) { section in
-                AccountNavRow(
-                    title: section.title,
-                    subtitle: section.subtitle,
-                    systemImage: section.icon,
-                    selected: selectedSection == section,
-                    action: {
-                        selectedSection = section
-                        focusedControl = section.focus
-                    }
-                )
+                Button {
+                    selectedSection = section
+                    focusedControl = section.focus
+                } label: {
+                    AccountNavRow(title: section.title,
+                                  subtitle: railSubtitle(section, orivioEmail: orivioEmail),
+                                  systemImage: section.icon,
+                                  selected: selectedSection == section)
+                }
+                .buttonStyle(PlainCardButtonStyle())
                 .focused($focusedControl, equals: section.focus)
+                .accessibilityIdentifier("ntv.account.section.\(section)")
             }
-
-            Spacer(minLength: OrivioSpacing.md)
-
-            VStack(alignment: .leading, spacing: 8) {
-                AccountRailStatus(title: "Orivio", value: orivioEmail ?? "Non connecté", connected: orivioEmail != nil)
-                AccountRailStatus(title: "Stremio", value: stremio.isSignedIn ? (stremio.email ?? "Connecté") : "Non connecté", connected: stremio.isSignedIn)
-            }
+            Spacer(minLength: 0)
         }
-        .padding(OrivioSpacing.xl)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(OrivioPrimitives.neutral750.opacity(0.65), lineWidth: 1)
-        )
         .focusSection()
     }
 
-    @ViewBuilder
     private func accountDetailPane(orivioEmail: String?) -> some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(selectedSection.title, systemImage: selectedSection.icon)
-                        .font(.system(size: 40, weight: .heavy))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(detailSubtitle(orivioEmail: orivioEmail))
-                        .font(.system(size: 21, weight: .medium))
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-            }
+            SettingsDetailHeader(title: selectedSection.title, subtitle: detailSubtitle(orivioEmail: orivioEmail))
+                .fixedSize(horizontal: false, vertical: true)
 
             switch selectedSection {
-            case .orivio:
-                orivioAccountDetail(orivioEmail: orivioEmail)
-            case .stremio:
-                stremioConnectionCard
+            case .orivio: orivioActions(signedIn: orivioEmail != nil)
+            case .stremio: stremioActions
             case .sync:
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
+                    VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
                         syncActions
                         syncStatusPanel
                     }
-                    .frame(maxWidth: 980, alignment: .leading)
                     .padding(.bottom, OrivioSpacing.xxl)
                 }
-                .focusSection()
-            case .backups:
-                backupActions
+            case .backups: backupActions
             }
         }
-        .padding(OrivioSpacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.background.opacity(0.24))
-        )
+        .frame(maxWidth: 1120, maxHeight: .infinity, alignment: .topLeading)
         .focusSection()
     }
 
-    private func accountRailSubtitle(orivioEmail: String?) -> String {
-        switch (orivioEmail != nil, stremio.isSignedIn) {
-        case (true, true): return "Comptes nTV et Stremio connectés"
-        case (true, false): return "Compte nTV connecté"
-        case (false, true): return "Stremio connecté"
-        case (false, false): return "Aucun compte connecté"
+    private func railSubtitle(_ section: AccountSection, orivioEmail: String?) -> String {
+        switch section {
+        case .orivio: return orivioEmail ?? "Non connecté"
+        case .stremio: return stremio.isSignedIn ? (stremio.email ?? "Connecté") : "Non connecté"
+        case .sync: return sync?.isSyncing == true ? "En cours" : "État et actions"
+        case .backups: return "Exporter et importer"
         }
     }
 
     private func detailSubtitle(orivioEmail: String?) -> String {
         switch selectedSection {
         case .orivio:
-            return orivioEmail == nil
-                ? "Connectez votre compte avec le code QR ou votre adresse e-mail pour synchroniser cette Apple TV."
-                : "Connecté avec \(orivioEmail ?? "votre compte")."
+            return orivioEmail.map { "Connecté avec \($0). La synchronisation est automatique quand l’app est ouverte, en dehors de la lecture." }
+                ?? "Connectez votre compte pour synchroniser vos addons, profils, réglages, bibliothèque et progression."
         case .stremio:
-            return "Connectez Stremio par code QR ou par e-mail pour retrouver vos données dans nTV."
+            return stremio.isSignedIn
+                ? "Connecté avec \(stremio.email ?? "votre compte Stremio"). \(localCounts)"
+                : "Retrouvez ici vos addons, votre bibliothèque et votre progression Stremio."
         case .sync:
-            return "Synchronisez vos comptes et consultez leur état sur cette page."
+            return "Synchronisez vos comptes et consultez leur état."
         case .backups:
             return "Sauvegardez ou restaurez vos addons, plugins, bibliothèque et progression."
         }
     }
 
-    private func orivioAccountDetail(orivioEmail: String?) -> some View {
-        accountConnectionCard(
-            title: "Orivio",
-            subtitle: orivioEmail == nil
-                ? "Synchronisez vos addons, profils, réglages, bibliothèque et progression avec votre compte."
-                : "La synchronisation est automatique lorsque l’app est ouverte, en dehors de la lecture.",
-            status: orivioEmail == nil ? "Non connecté" : "Connecté",
-            icon: orivioEmail == nil ? "person.crop.circle.badge.plus" : "checkmark.circle.fill"
-        ) {
-            VStack(alignment: .leading, spacing: OrivioSpacing.md) {
-                if let orivioEmail {
-                    Text(orivioEmail)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    AccountPrimaryButton(title: "Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right", filled: false) {
-                        confirmSignOut = true
-                    }
-                    .focused($focusedControl, equals: .signOut)
-                } else {
-                    AccountPrimaryButton(title: "Connexion par code QR", systemImage: "qrcode") {
-                        account.startQRLogin()
-                    }
-                    .focused($focusedControl, equals: .orivioSignIn)
+    private var localCounts: String {
+        func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n < 2 ? one : many)" }
+        return "Sur cette TV : " + [
+            count(addonManager.addons.count, "addon", "addons"),
+            count(library.items.count, "titre enregistré", "titres enregistrés"),
+            count(progress.continueWatching.count, "à reprendre", "à reprendre"),
+            count(watched.items.count, "vu", "vus")
+        ].joined(separator: ", ") + "."
+    }
 
-                    AccountPrimaryButton(title: "Connexion par e-mail", systemImage: "envelope", filled: false) {
-                        beginOrivioEmailSignIn()
-                    }
-                    .focused($focusedControl, equals: .orivioEmailSignIn)
+    private func actionRow(_ title: String, subtitle: String? = nil, icon: String,
+                           focus: AccountFocus, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SettingsActionRow(title: title, subtitle: subtitle, leadingIcon: icon)
+        }
+        .buttonStyle(PlainCardButtonStyle())
+        .focused($focusedControl, equals: focus)
+        .accessibilityIdentifier("ntv.account.action.\(focus)")
+    }
 
-                    if let error = account.errorMessage {
-                        errorLabel(error)
-                    }
+    @ViewBuilder
+    private func orivioActions(signedIn: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if signedIn {
+                actionRow("Se déconnecter", icon: "rectangle.portrait.and.arrow.right", focus: .signOut) {
+                    confirmSignOut = true
+                }
+            } else {
+                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", icon: "qrcode", focus: .orivioSignIn) {
+                    account.startQRLogin()
+                }
+                actionRow("Connexion par e-mail", icon: "envelope", focus: .orivioEmailSignIn) {
+                    beginOrivioEmailSignIn()
+                }
+                if let error = account.errorMessage {
+                    statusLabel(error, isError: true)
                 }
             }
         }
-        .frame(maxWidth: 980, alignment: .leading)
     }
 
     private var syncActions: some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.md) {
-            AccountPrimaryButton(
-                title: syncing ? "Synchronisation…" : "Synchroniser",
-                systemImage: "arrow.triangle.2.circlepath"
-            ) {
+        VStack(alignment: .leading, spacing: 4) {
+            actionRow(syncing ? "Synchronisation…" : "Synchroniser", icon: "arrow.triangle.2.circlepath", focus: .mergeSync) {
                 runSyncAction(label: "Synchronisation") { sync in
                     await sync.syncNow()
                 }
             }
-            .focused($focusedControl, equals: .mergeSync)
-
-            HStack(spacing: OrivioSpacing.md) {
-                AccountPrimaryButton(title: "Récupérer les changements", systemImage: "arrow.down.circle", filled: false) {
-                    runSyncAction(label: "Récupération des changements") { sync in
-                        await sync.pullAccountUpdates()
-                    }
+            actionRow("Récupérer les changements", icon: "arrow.down.circle", focus: .pullUpdates) {
+                runSyncAction(label: "Récupération des changements") { sync in
+                    await sync.pullAccountUpdates()
                 }
-                .focused($focusedControl, equals: .pullUpdates)
-
-                AccountPrimaryButton(title: "Envoyer les données de cette TV", systemImage: "arrow.up.circle", filled: false) {
-                    runSyncAction(label: "Envoi des données de cette TV") { sync in
-                        await sync.pushThisDevice()
-                    }
-                }
-                .focused($focusedControl, equals: .pushDevice)
             }
-
-            AccountPrimaryButton(title: "Effacer l’historique", systemImage: "trash", filled: false) {
+            actionRow("Envoyer les données de cette TV", icon: "arrow.up.circle", focus: .pushDevice) {
+                runSyncAction(label: "Envoi des données de cette TV") { sync in
+                    await sync.pushThisDevice()
+                }
+            }
+            actionRow(checkingProviders ? "Vérification des fournisseurs…" : "Vérifier les fournisseurs",
+                      subtitle: providerStatus, icon: "waveform.path.ecg", focus: .providerCheck) {
+                Task { await runProviderCheck() }
+            }
+            actionRow("Effacer l’historique", icon: "trash", focus: .clearHistory) {
                 confirmClearHistory = true
             }
             .alert("Effacer l’historique ?", isPresented: $confirmClearHistory) {
@@ -388,209 +335,66 @@ struct AccountView: View {
             } message: {
                 Text("Supprime l’historique et la progression sur cet appareil et votre compte, puis empêche Trakt de réimporter les anciennes lectures. Cette action est définitive.")
             }
-
             if let syncStatus {
-                Text(syncStatus)
-                    .font(.system(size: 20))
-                    .foregroundStyle(syncStatus.hasPrefix("Échec")
-                                     ? OrivioPrimitives.error : theme.palette.textTertiary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: 760, alignment: .leading)
+                statusLabel(syncStatus, isError: syncStatus.hasPrefix("Échec"))
             }
         }
-        .padding(OrivioSpacing.xl)
-        .frame(maxWidth: 980, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(OrivioPrimitives.neutral750.opacity(0.65), lineWidth: 1)
-        )
-        .focusSection()
     }
 
     private var backupActions: some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
-            HStack(spacing: OrivioSpacing.md) {
-                AccountPrimaryButton(title: "Exporter une sauvegarde", systemImage: "square.and.arrow.up", filled: false) {
-                    backupText = OrivioLocalBackupService.exportBackup(
-                        addonManager: addonManager,
-                        plugins: plugins,
-                        library: library,
-                        progress: progress,
-                        watched: watched
-                    ) ?? ""
-                    showBackupExport = true
-                }
-                .focused($focusedControl, equals: .exportBackup)
-
-                AccountPrimaryButton(title: "Importer une sauvegarde", systemImage: "square.and.arrow.down", filled: false) {
-                    backupImportText = ""
-                    backupImportStatus = nil
-                    showBackupImport = true
-                }
-                .focused($focusedControl, equals: .importBackup)
+        VStack(alignment: .leading, spacing: 4) {
+            actionRow("Exporter une sauvegarde", icon: "square.and.arrow.up", focus: .exportBackup) {
+                backupText = OrivioLocalBackupService.exportBackup(
+                    addonManager: addonManager,
+                    plugins: plugins,
+                    library: library,
+                    progress: progress,
+                    watched: watched
+                ) ?? ""
+                showBackupExport = true
             }
-
-            Text("Cette sauvegarde reste locale. Elle peut contenir des liens privés d’addons ou de listes de chaînes : ne la partagez pas avec d’autres personnes. Les mots de passe et sessions de connexion ne sont pas exportés.")
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(theme.palette.textSecondary)
-                .frame(maxWidth: 780, alignment: .leading)
+            actionRow("Importer une sauvegarde", icon: "square.and.arrow.down", focus: .importBackup) {
+                backupImportText = ""
+                backupImportStatus = nil
+                showBackupImport = true
+            }
+            statusLabel("Cette sauvegarde reste locale. Elle peut contenir des liens privés d’addons ou de listes de chaînes : ne la partagez pas. Les mots de passe et sessions de connexion ne sont pas exportés.", isError: false)
         }
-        .padding(OrivioSpacing.xl)
-        .frame(maxWidth: 980, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(OrivioPrimitives.neutral750.opacity(0.65), lineWidth: 1)
-        )
-        .focusSection()
     }
 
-    private func accountConnectionCard<Controls: View>(
-        title: String,
-        subtitle: String,
-        status: String,
-        icon: String,
-        @ViewBuilder controls: () -> Controls
-    ) -> some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.md) {
-            HStack(alignment: .top, spacing: OrivioSpacing.md) {
-                Image(systemName: icon)
-                    .font(.system(size: 34, weight: .semibold))
-                    .foregroundStyle(theme.palette.secondary)
-                    .frame(width: 46)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: OrivioSpacing.sm) {
-                        Text(title)
-                            .font(.system(size: 27, weight: .bold))
-                            .foregroundStyle(theme.palette.textPrimary)
-                        Text(status)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(theme.palette.textTertiary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(Capsule(style: .continuous).fill(theme.palette.background.opacity(0.65)))
-                    }
-                    Text(subtitle)
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+    private var stremioActions: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if stremio.isSignedIn {
+                actionRow(stremio.isSyncing ? "Synchronisation…" : "Synchroniser Stremio",
+                          icon: "arrow.triangle.2.circlepath", focus: .stremioSync) {
+                    syncStremioNow()
                 }
-                Spacer(minLength: OrivioSpacing.md)
+                actionRow("Se déconnecter", icon: "rectangle.portrait.and.arrow.right", focus: .stremioDisconnect) {
+                    stremio.signOut()
+                    focusedControl = .stremioSignIn
+                }
+            } else {
+                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", icon: "qrcode", focus: .stremioSignIn) {
+                    startStremioLogin()
+                }
+                actionRow("Connexion par e-mail", icon: "envelope", focus: .stremioEmailSignIn) {
+                    beginStremioEmailSignIn()
+                }
             }
-
-            controls()
-                .padding(.leading, 62)
+            if let status = stremioStatus ?? stremio.lastSyncStatus {
+                statusLabel(status, isError: stremioStatus != nil || !StremioSync.pullSucceeded(status))
+            }
         }
-        .padding(OrivioSpacing.xl)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(OrivioPrimitives.neutral750.opacity(0.65), lineWidth: 1)
-        )
     }
 
-    private var stremioConnectionCard: some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
-            HStack(alignment: .top, spacing: OrivioSpacing.lg) {
-                ZStack {
-                    Circle()
-                        .fill(theme.palette.secondary.opacity(0.18))
-                    Image(systemName: stremio.isSignedIn ? "link.circle.fill" : "link.badge.plus")
-                        .font(.system(size: 38, weight: .bold))
-                        .foregroundStyle(theme.palette.secondary)
-                }
-                .frame(width: 76, height: 76)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: OrivioSpacing.sm) {
-                        Text("Stremio")
-                            .font(.system(size: 31, weight: .heavy))
-                            .foregroundStyle(theme.palette.textPrimary)
-                        Text(stremio.isSignedIn ? "Connecté" : "Facultatif")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(stremio.isSignedIn ? OrivioPrimitives.success : theme.palette.textTertiary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill((stremio.isSignedIn ? OrivioPrimitives.success : theme.palette.textTertiary).opacity(0.16))
-                            )
-                    }
-
-                    Text(stremio.isSignedIn ? (stremio.email ?? "Compte Stremio connecté") : "Connectez Stremio par code QR pour retrouver vos addons, votre bibliothèque et votre progression.")
-                        .font(.system(size: 21, weight: .medium))
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: OrivioSpacing.md)
-            }
-
-            HStack(spacing: OrivioSpacing.sm) {
-                AccountMetricPill(title: "Addons", value: "\(addonManager.addons.count)", systemImage: "puzzlepiece.extension")
-                AccountMetricPill(title: "Bibliothèque", value: "\(library.items.count)", systemImage: "bookmark")
-                AccountMetricPill(title: "À reprendre", value: "\(progress.continueWatching.count)", systemImage: "play.rectangle")
-                AccountMetricPill(title: "Vu", value: "\(watched.items.count)", systemImage: "checkmark.seal")
-            }
-
-            VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
-                HStack(spacing: OrivioSpacing.md) {
-                    if stremio.isSignedIn {
-                        AccountPrimaryButton(
-                            title: stremio.isSyncing ? "Synchronisation…" : "Synchroniser Stremio",
-                            systemImage: "arrow.triangle.2.circlepath",
-                            filled: false
-                        ) {
-                            syncStremioNow()
-                        }
-                        .focused($focusedControl, equals: .stremioSync)
-
-                        AccountPrimaryButton(title: "Déconnecter", systemImage: "xmark.circle", filled: false) {
-                            stremio.signOut()
-                            focusedControl = .stremioSignIn
-                        }
-                        .focused($focusedControl, equals: .stremioDisconnect)
-                    } else {
-                        AccountPrimaryButton(title: "Connexion par code QR", systemImage: "qrcode", filled: false) {
-                            startStremioLogin()
-                        }
-                        .focused($focusedControl, equals: .stremioSignIn)
-
-                        AccountPrimaryButton(title: "Connexion par e-mail", systemImage: "envelope", filled: false) {
-                            beginStremioEmailSignIn()
-                        }
-                        .focused($focusedControl, equals: .stremioEmailSignIn)
-                    }
-                }
-
-                if let status = stremioStatus ?? stremio.lastSyncStatus {
-                    Text(status)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(stremioStatus != nil || !StremioSync.pullSucceeded(status) ? OrivioPrimitives.error : theme.palette.textTertiary)
-                        .lineLimit(2)
-                }
-            }
-        }
-        .padding(OrivioSpacing.xl)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(stremio.isSignedIn ? OrivioPrimitives.success.opacity(0.45) : OrivioPrimitives.neutral750.opacity(0.65), lineWidth: 1)
-        )
-        .focusSection()
+    private func statusLabel(_ text: String, isError: Bool) -> some View {
+        Text(text)
+            .font(.system(size: 22))
+            .foregroundStyle(isError ? OrivioPrimitives.error : theme.palette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 900, alignment: .leading)
+            .padding(.horizontal, OrivioSpacing.lg)
+            .padding(.top, OrivioSpacing.md)
     }
 
     private func qrLoginView(_ qr: QRLoginState) -> some View {
@@ -599,7 +403,7 @@ struct AccountView: View {
 
             VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                 Text("Scanner pour se connecter")
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.system(size: 40, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
 
                 stepRow(1, "Scannez le code QR avec votre téléphone")
@@ -607,7 +411,7 @@ struct AccountView: View {
                 stepRow(3, "Cette TV se connectera automatiquement")
 
                 Text(qr.webURL)
-                    .font(.system(size: 19, weight: .medium).monospaced())
+                    .font(.system(size: 22).monospaced())
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -670,81 +474,41 @@ struct AccountView: View {
     private var sync: OrivioSyncManager? { OrivioSyncManager.shared }
 
     private var syncStatusPanel: some View {
-        VStack(alignment: .leading, spacing: OrivioSpacing.md) {
-            HStack {
-                Label("État de la synchronisation", systemImage: "checklist.checked")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(theme.palette.textPrimary)
-                Spacer()
-                Text(sync?.isSyncing == true ? "En cours" : "En attente")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(sync?.isSyncing == true ? theme.palette.secondary : theme.palette.textTertiary)
+        VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: OrivioSpacing.xxl), count: 2),
+                      spacing: OrivioSpacing.md) {
+                AccountSyncStatusRow(title: "Profil", value: activeProfileName)
+                AccountSyncStatusRow(title: "Addons", value: "\(addonManager.addons.count)")
+                AccountSyncStatusRow(title: "Bibliothèque", value: "\(library.items.count)")
+                AccountSyncStatusRow(title: "À reprendre", value: "\(progress.continueWatching.count)")
+                AccountSyncStatusRow(title: "Vus", value: "\(watched.items.count)")
+                AccountSyncStatusRow(title: "Plugins", value: "\(plugins.enabledScrapers.count)")
+                AccountSyncStatusRow(title: "Stremio", value: stremio.isSignedIn ? (stremio.email ?? "Connecté") : "Non connecté")
+                AccountSyncStatusRow(title: "Trakt", value: trakt.isSignedIn ? (trakt.username ?? "Connecté") : "Non connecté")
+                AccountSyncStatusRow(title: "Débridage", value: debridProvidersLabel)
+                AccountSyncStatusRow(title: "En attente", value: pendingQueueLabel)
             }
+            .padding(.horizontal, OrivioSpacing.lg)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: OrivioSpacing.md), count: 2), spacing: OrivioSpacing.md) {
-                AccountSyncStatusRow(title: "Profil", value: activeProfileName, systemImage: "person.crop.circle")
-                AccountSyncStatusRow(title: "Addons", value: "\(addonManager.addons.count) installés", systemImage: "puzzlepiece.extension")
-                AccountSyncStatusRow(title: "Bibliothèque", value: "\(library.items.count) saved", systemImage: "bookmark")
-                AccountSyncStatusRow(title: "Continuer à regarder", value: "\(progress.continueWatching.count) en cours", systemImage: "play.rectangle")
-                AccountSyncStatusRow(title: "Vu", value: "\(watched.items.count) marked", systemImage: "checkmark.seal")
-                AccountSyncStatusRow(title: "Stremio", value: stremio.isSignedIn ? (stremio.email ?? "Connecté") : "Non connecté", systemImage: "link")
-                AccountSyncStatusRow(title: "Trakt", value: trakt.isSignedIn ? (trakt.username ?? "Connecté") : "Non connecté", systemImage: "checkmark.seal.fill")
-                AccountSyncStatusRow(title: "Debrid", value: debridProvidersLabel, systemImage: "key")
-                AccountSyncStatusRow(title: "Plugins", value: "\(plugins.repositories.count) dépôts, \(plugins.enabledScrapers.count) actifs", systemImage: "shippingbox")
-                AccountSyncStatusRow(title: "Actions en attente", value: pendingQueueLabel, systemImage: "tray.and.arrow.up")
-                AccountSyncStatusRow(title: "Dernière erreur", value: sync?.lastSyncError ?? "Aucun", systemImage: "exclamationmark.triangle")
+            if let error = sync?.lastSyncError {
+                statusLabel("Dernière erreur : \(error)", isError: true)
             }
 
             if !syncLog.isEmpty {
-                VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
-                    HStack {
-                        Text("Événements récents")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(theme.palette.textPrimary)
-                        Spacer()
-                        AccountMiniButton(title: "Effacer", systemImage: "trash") {
-                            OrivioSyncDiagnostics.clear()
-                            syncLog = []
-                            focusedControl = .syncPanel
-                        }
-                        .focused($focusedControl, equals: .clearLog)
-                    }
-
-                    ForEach(syncLog.prefix(6)) { entry in
-                        AccountSyncLogRow(entry: entry)
-                    }
+                Text("Événements récents")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .padding(.horizontal, OrivioSpacing.lg)
+                ForEach(syncLog.prefix(6)) { entry in
+                    AccountSyncLogRow(entry: entry)
                 }
-                .padding(.top, OrivioSpacing.sm)
+                actionRow("Effacer les événements", icon: "trash", focus: .clearLog) {
+                    OrivioSyncDiagnostics.clear()
+                    syncLog = []
+                    focusedControl = .clearHistory
+                }
             }
-
-            Button {
-                Task { await runProviderCheck() }
-            } label: {
-                SettingsActionRow(
-                    title: checkingProviders ? "Vérification des fournisseurs" : "Vérifier les fournisseurs",
-                    subtitle: providerStatus ?? "Vérifier les addons, plugins, Trakt et services de débridage",
-                    leadingIcon: "waveform.path.ecg"
-                )
-            }
-            .buttonStyle(PlainCardButtonStyle())
-            .focused($focusedControl, equals: .providerCheck)
         }
-        .padding(OrivioSpacing.xl)
-        .frame(maxWidth: 980)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(theme.palette.backgroundElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(
-                    focusedControl == .syncPanel ? theme.palette.focusRing : OrivioPrimitives.neutral750.opacity(0.65),
-                    lineWidth: focusedControl == .syncPanel ? 3 : 1
-                )
-        )
-        .focusable()
-        .focused($focusedControl, equals: .syncPanel)
-        .focusSection()
     }
 
     private var activeProfileName: String {
@@ -765,7 +529,13 @@ struct AccountView: View {
     private func correctSkippedFocus(_ oldFocus: AccountFocus?, _ newFocus: AccountFocus?) {
         guard let newFocus else { return }
         if let section = railSection(for: newFocus), selectedSection != section {
-            selectedSection = section
+            // Left from the pane lands on the nearest row: return to the open
+            // section instead of switching to another one.
+            if let oldFocus, railSection(for: oldFocus) == nil {
+                focusedControl = selectedSection.focus
+            } else {
+                selectedSection = section
+            }
         }
     }
 
@@ -970,11 +740,11 @@ struct AccountView: View {
         let pluginFailures = await pluginManifestFailures()
         let traktStatus = trakt.isSignedIn ? "Trakt connecté" : "Trakt désactivé"
         let debridStatus = debrid.configuredProviders.isEmpty
-            ? "no debrid"
-            : "\(debrid.configuredProviders.count) debrid"
+            ? "aucun débridage"
+            : "\(debrid.configuredProviders.count) débridage"
 
         providerStatus = "\(addonFailures) addon en échec, \(addonSlow) lent · \(pluginFailures) dépôt de plugins en échec · \(traktStatus) · \(debridStatus)"
-        OrivioSyncDiagnostics.record(.info, area: "Health", providerStatus ?? "Vérification des fournisseurs terminée.")
+        OrivioSyncDiagnostics.record(.info, area: "Fournisseurs", providerStatus ?? "Vérification des fournisseurs terminée.")
         syncLog = OrivioSyncDiagnostics.entries()
     }
 
@@ -1046,137 +816,34 @@ private struct AccountNavRow: View {
     let subtitle: String
     let systemImage: String
     let selected: Bool
-    let action: () -> Void
-
-    private var navBackground: Color {
-        if isFocused { return theme.palette.focusBackground.opacity(0.55) }
-        if selected { return theme.palette.secondary.opacity(0.08) }
-        return Color.clear
-    }
 
     var body: some View {
-        HStack(spacing: OrivioSpacing.md) {
+        let ink = SettingsInk(theme: theme, focused: isFocused)
+        HStack(spacing: OrivioSpacing.lg) {
             Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(selected || isFocused ? theme.palette.secondary : theme.palette.textTertiary)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 3) {
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(ink.primary)
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(theme.palette.textPrimary)
+                    .font(.system(size: 27, weight: .semibold))
+                    .foregroundStyle(ink.primary)
                 Text(subtitle)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(theme.palette.textTertiary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, OrivioSpacing.lg)
-        .padding(.trailing, OrivioSpacing.md)
-        .frame(height: 68)
-        .background(
-            RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous)
-                .fill(navBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous)
-                .strokeBorder(isFocused ? theme.palette.focusRing.opacity(0.75) : .clear, lineWidth: 2)
-        )
-        .overlay(alignment: .leading) {
-            if selected || isFocused {
-                Capsule(style: .continuous)
-                    .fill(theme.palette.secondary.opacity(isFocused ? 0.9 : 0.5))
-                    .frame(width: 3, height: 30)
-                    .padding(.leading, 6)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous))
-        .focusable(true, interactions: .activate)
-        .focusEffectDisabled()
-        .onTapGesture(perform: action)
-        .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
-        .animation(perf.motion(FusionMotion.focusMove), value: selected)
-    }
-}
-
-private struct AccountRailStatus: View {
-    @EnvironmentObject private var theme: ThemeManager
-    let title: String
-    let value: String
-    let connected: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(connected ? OrivioPrimitives.success : theme.palette.textTertiary.opacity(0.65))
-                .frame(width: 9, height: 9)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(theme.palette.textTertiary)
-                Text(value)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(theme.palette.textSecondary)
-                    .lineLimit(1)
+                    .font(.system(size: 21))
+                    .foregroundStyle(ink.secondary)
                     .truncationMode(.middle)
             }
+            .lineLimit(1)
+            Spacer(minLength: 0)
         }
-    }
-}
-
-private struct AccountMiniButton: View {
-    @EnvironmentObject private var theme: ThemeManager
-    @Environment(\.isFocused) private var isFocused
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(theme.palette.textPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isFocused ? theme.palette.focusBackground : theme.palette.background.opacity(0.52))
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(isFocused ? theme.palette.focusRing : .clear, lineWidth: 2)
-                )
-                .focusLift(OrivioFocus.card, isFocused)
+        .padding(.horizontal, OrivioSpacing.lg)
+        .frame(minHeight: 92)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(theme.palette.textPrimary.opacity(selected && !isFocused ? 0.08 : 0))
         }
-        .buttonStyle(.plain)
-    }
-}
-
-private struct AccountMetricPill: View {
-    @EnvironmentObject private var theme: ThemeManager
-    let title: String
-    let value: String
-    let systemImage: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(theme.palette.secondary)
-            Text(value)
-                .font(.system(size: 20, weight: .bold).monospacedDigit())
-                .foregroundStyle(theme.palette.textPrimary)
-            Text(title)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(theme.palette.textTertiary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 9)
-        .background(
-            Capsule(style: .continuous)
-                .fill(theme.palette.background.opacity(0.46))
-        )
+        .background(SettingsRowBackground(isFocused: isFocused))
+        .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
     }
 }
 
@@ -1184,33 +851,19 @@ private struct AccountSyncStatusRow: View {
     @EnvironmentObject private var theme: ThemeManager
     let title: String
     let value: String
-    let systemImage: String
 
     var body: some View {
-        HStack(spacing: OrivioSpacing.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(theme.palette.secondary)
-                .frame(width: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(theme.palette.textTertiary)
-                Text(value)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(theme.palette.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
+        HStack(spacing: OrivioSpacing.lg) {
+            Text(title)
+                .foregroundStyle(theme.palette.textSecondary)
             Spacer(minLength: 0)
+            Text(value)
+                .foregroundStyle(theme.palette.textPrimary)
+                .truncationMode(.middle)
         }
-        .padding(.horizontal, OrivioSpacing.md)
-        .padding(.vertical, OrivioSpacing.sm)
-        .frame(height: 74)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(theme.palette.background.opacity(0.42))
-        )
+        .font(.system(size: 23, weight: .medium))
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1219,50 +872,16 @@ private struct AccountSyncLogRow: View {
     let entry: OrivioSyncLogEntry
 
     var body: some View {
-        HStack(spacing: OrivioSpacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(color)
-                .frame(width: 28)
+        HStack(alignment: .firstTextBaseline, spacing: OrivioSpacing.lg) {
             Text(entry.timeLabel)
-                .font(.system(size: 16, weight: .medium).monospacedDigit())
-                .foregroundStyle(theme.palette.textTertiary)
-                .frame(width: 90, alignment: .leading)
-            Text(entry.area)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(theme.palette.secondary)
-                .frame(width: 90, alignment: .leading)
-            Text(entry.message)
-                .font(.system(size: 17, weight: .medium))
+                .monospacedDigit()
                 .foregroundStyle(theme.palette.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: 0)
+            Text(entry.message)
+                .foregroundStyle(entry.level == .failure ? OrivioPrimitives.error : theme.palette.textPrimary)
+                .lineLimit(2)
         }
-        .padding(.horizontal, OrivioSpacing.md)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(theme.palette.background.opacity(0.32))
-        )
-    }
-
-    private var icon: String {
-        switch entry.level {
-        case .info: return "circle"
-        case .success: return "checkmark.circle.fill"
-        case .warning: return "exclamationmark.triangle.fill"
-        case .failure: return "xmark.octagon.fill"
-        }
-    }
-
-    private var color: Color {
-        switch entry.level {
-        case .info: return theme.palette.textTertiary
-        case .success: return OrivioPrimitives.success
-        case .warning: return theme.palette.secondary
-        case .failure: return OrivioPrimitives.error
-        }
+        .font(.system(size: 22))
+        .padding(.horizontal, OrivioSpacing.lg)
     }
 }
 
@@ -1276,7 +895,7 @@ private struct AccountBackupExportView: View {
             ATVBackground()
             VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                 Text("Sauvegarde locale")
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Text("\(text.count) caractères · peut contenir des liens privés, à conserver pour vous")
                     .font(.system(size: 21, weight: .medium))
@@ -1284,7 +903,7 @@ private struct AccountBackupExportView: View {
 
                 ScrollView {
                     Text(text.isEmpty ? "Sauvegarde indisponible." : text)
-                        .font(.system(size: 17, weight: .medium).monospaced())
+                        .font(.system(size: 20).monospaced())
                         .foregroundStyle(theme.palette.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(OrivioSpacing.lg)
@@ -1295,10 +914,8 @@ private struct AccountBackupExportView: View {
                         .fill(theme.palette.backgroundElevated)
                 )
 
-                HStack(spacing: OrivioSpacing.md) {
-                    Button("Terminé", action: onDone)
-                }
-                .font(.system(size: 24, weight: .bold))
+                Button("Terminé", action: onDone)
+                    .buttonStyle(NTVActionButtonStyle(prominent: true))
             }
             .padding(OrivioSpacing.huge)
         }
@@ -1319,7 +936,7 @@ private struct AccountBackupImportView: View {
             ATVBackground()
             VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                 Text("Importer une sauvegarde")
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
 
                 TextField("Collez votre sauvegarde JSON", text: $text, axis: .vertical)
@@ -1343,9 +960,10 @@ private struct AccountBackupImportView: View {
                         // Stays enabled while importing (disabling the focused
                         // button drops focus); importBackup() guards re-entry.
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .opacity(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                     Button("Terminé", action: onDone)
                 }
-                .font(.system(size: 24, weight: .bold))
+                .buttonStyle(NTVActionButtonStyle(prominent: true))
             }
             .padding(OrivioSpacing.huge)
         }
@@ -1353,11 +971,9 @@ private struct AccountBackupImportView: View {
     }
 }
 
-/// Focusable pill button matching the app's focus visuals.
 /// Internal, not private: `EmailSignInView` is a separate file and uses the
 /// same pill so the sign-in page matches the panels it is opened from.
 struct AccountPrimaryButton: View {
-    @EnvironmentObject private var theme: ThemeManager
     let title: String
     let systemImage: String
     var filled: Bool = true
@@ -1365,41 +981,8 @@ struct AccountPrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            AccountButtonLabel(title: title, systemImage: systemImage, filled: filled)
+            Label(title, systemImage: systemImage)
         }
-        .buttonStyle(PlainCardButtonStyle())
-    }
-}
-
-struct AccountButtonLabel: View {
-    @EnvironmentObject private var theme: ThemeManager
-    @Environment(\.isFocused) private var isFocused
-
-    let title: String
-    let systemImage: String
-    let filled: Bool
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.system(size: 26, weight: .bold))
-            .foregroundStyle(filled ? theme.palette.onSecondary : theme.palette.textPrimary)
-            .padding(.horizontal, OrivioSpacing.xxl)
-            .padding(.vertical, OrivioSpacing.md)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(background)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(isFocused ? theme.palette.focusRing : .clear, lineWidth: 3)
-            )
-            .focusLift(OrivioFocus.card, isFocused)
-    }
-
-    private var background: Color {
-        if filled {
-            return isFocused ? theme.palette.secondary : theme.palette.secondary.opacity(0.8)
-        }
-        return isFocused ? theme.palette.focusBackground : .white.opacity(0.12)
+        .buttonStyle(NTVActionButtonStyle(prominent: filled))
     }
 }

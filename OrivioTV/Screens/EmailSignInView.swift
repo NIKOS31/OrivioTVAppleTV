@@ -32,7 +32,7 @@ struct EmailSignInView: View {
             VStack(spacing: OrivioSpacing.xl) {
                 VStack(spacing: OrivioSpacing.sm) {
                     Text("Connexion à \(service)")
-                        .font(.system(size: 48, weight: .heavy))
+                        .font(.system(size: 48, weight: .semibold))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text("Saisissez l’adresse e-mail et le mot de passe de votre compte \(service).")
                         .font(.system(size: 24))
@@ -69,14 +69,14 @@ struct EmailSignInView: View {
 
                 if let status, !status.isEmpty {
                     Text(status)
-                        .font(.system(size: 20, weight: .medium))
+                        .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(isError ? OrivioPrimitives.error : theme.palette.textTertiary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 760)
                 }
 
                 Text("Retour pour revenir")
-                    .font(.system(size: 20))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
             .padding(OrivioSpacing.huge)

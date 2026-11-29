@@ -13,7 +13,7 @@ mkdir -p "$out/logs"
 # full: builds 56 57 57c, cadence rounds, then profiles. profile: builds 56 57, profiles only.
 # parallax: builds 57 and 57f (card tilt off), cadence rounds only.
 mode=${BENCH_MODE:-full}
-[[ $mode == full || $mode == profile || $mode == parallax || $mode == lumiere ]]
+[[ $mode == full || $mode == profile || $mode == parallax || $mode == lumiere || $mode == profile59 ]]
 commit_of() { case $1 in 56) echo f2382df9d6ec04acbad6a8b2bee65802ca387b26 ;; 57|57b|57c|57f) echo 24e09dc7f3231478add084769e74854811307096 ;; 59|59n|59s) echo bc53c3a1fafc0abf9bc05f7f01e9e22d6f6500c0 ;; *) exit 2 ;; esac; }
 
 xcrun simctl list devices available --json > "$out/simulators.json"
@@ -93,6 +93,7 @@ test_options=(
 case $mode in
   full) labels="56 57 57c"; rounds="56 57 57c 57c 57 56" ;;
   parallax) labels="57 57f"; rounds="57 57f 57f 57 57 57f" ;;
+  profile59) labels="59"; rounds="" ;;
   lumiere) labels="59 59s 59n"; rounds="59 59s 59n 59n 59 59s 59s 59n 59" ;;
   *) labels="56 57"; rounds="" ;;
 esac
@@ -178,6 +179,7 @@ profile() {
 # Profiles perturb the app (sample suspends it); the parallax A/B measures cadence only.
 [[ $mode == parallax || $mode == lumiere ]] && profile_specs="" || profile_specs="57:testProfileFilmsVertical 56:testProfileFilmsVertical
   57:testProfileHomeVertical 56:testProfileHomeVertical 57:testProfileFilmsHorizontal"
+[[ $mode == profile59 ]] && profile_specs="59:testProfileFilmsHorizontal 59:testProfileFilmsVertical 59:testProfileHomeVertical"
 for spec in $profile_specs; do
   profile "${spec%%:*}" "${spec#*:}" || true
 done
@@ -187,7 +189,7 @@ mkdir -p "$out/logs/crash"
 find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -type f -newer "$crash_marker" \
   \( -name 'OrivioTV*' -o -name 'OrivioTVUITests*' \) -exec cp {} "$out/logs/crash/" \; 2>/dev/null || true
 ls -l "$out/logs/crash" || true
-if [[ $mode == profile ]]; then
+if [[ $mode == profile || $mode == profile59 ]]; then
   ls "$out"/profiles/*.json >/dev/null 2>&1 || { echo "No profile was produced."; status=1; }
 else
   cat "$out/summary.json"

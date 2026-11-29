@@ -57,8 +57,8 @@ jobs:
       - name: Build 56 and 57 and run the cadence benchmark
         shell: bash
         env:
-          # 59 with Lumiere vs 59n without, same generated artwork, cadence rounds only.
-          BENCH_MODE: lumiere
+          # CPU profiles of 59; the Lumiere A/B is run 46305416869.
+          BENCH_MODE: profile59
         run: bash bench/cadence/run.sh
 
       - name: Upload benchmark results

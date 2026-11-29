@@ -61,7 +61,7 @@ struct NTVPlayerControls: View {
                             else { focus = .play }
                         case .up where viewModel.isScrubbing: viewModel.cancelScrub()
                         // Skip Intro sits above the transport while an intro plays.
-                        case .up: viewModel.focusSkipIntro()
+                        case .up: viewModel.focusSkipIntroFromTransport()
                         default: break
                         }
                     }

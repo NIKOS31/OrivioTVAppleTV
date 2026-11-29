@@ -715,6 +715,54 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(play.label, "Lecture", "The bare-video skip must also preserve playback.")
     }
 
+    func testSkipIntroIsReachableFromTheTransportAndReturnsFocus() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvPlayerDemo", "-ntvIntroFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let play = app.buttons["ntv.player.play"]
+        let timeline = app.buttons["ntv.player.timeline"]
+        let skip = app.buttons["ntv.player.skipIntro"]
+        // Paused, so the idle timer and the end of the intro cannot interfere.
+        remote.press(.playPause)
+        for _ in 0..<10 {
+            if play.waitForExistence(timeout: 2) { break }
+            remote.press(.up)
+        }
+        XCTAssertTrue(focused(play, timeout: 8), "Opening the transport during an intro must focus Play, not the pill.")
+        XCTAssertTrue(skip.exists)
+        // The pill must not capture moves that belong to the transport.
+        remote.press(.down)
+        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5))
+        remote.press(.up)
+        XCTAssertTrue(focused(play, timeout: 5))
+        remote.press(.up)
+        XCTAssertTrue(focused(timeline, timeout: 5))
+        remote.press(.up)
+        XCTAssertTrue(focused(skip, timeout: 5), "Up from the timeline must reach Skip Intro.")
+        capture("ntv-player-skip-intro-focused")
+        remote.press(.down)
+        XCTAssertTrue(focused(play, timeout: 5), "Down from Skip Intro must return to the transport.")
+        remote.press(.up)
+        XCTAssertTrue(focused(timeline, timeout: 5))
+        remote.press(.up)
+        XCTAssertTrue(focused(skip, timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(skip.waitForNonExistence(withTimeout: 8), "Skipping must remove the pill.")
+        XCTAssertTrue(focused(play, timeout: 8), "Skipping must hand focus back to the transport, never to nothing.")
+        let position = app.staticTexts["ntv.player.position"].firstMatch
+        func shownSeconds() -> Int {
+            position.label.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+        }
+        let deadline = Date().addingTimeInterval(8)
+        while shownSeconds() < 120, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertGreaterThanOrEqual(shownSeconds(), 120, "Skipping must land past the intro.")
+    }
+
     func testPlaybackOptionsOpenNearTransportAndKeepSubtitleTabReachable() {
         continueAfterFailure = false
         let app = XCUIApplication()

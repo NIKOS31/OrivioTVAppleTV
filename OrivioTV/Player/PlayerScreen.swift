@@ -609,6 +609,10 @@ struct PlayerScreen: View {
     /// the transport (a static ⏯ hint). Everything else — the info sheet, a
     /// picker, Up Next, the exit prompt — covers it, and while it is covered
     /// ⏯ has to mean play/pause again.
+    private var skipIntroPillFocusable: Bool {
+        viewModel.overlay == .none || viewModel.overlay == .controls || viewModel.overlay == .pauseInfo
+    }
+
     private var skipIntroPillVisible: Bool {
         viewModel.skipIntroActive && !viewModel.isScrubbing
             && (viewModel.overlay == .none || controlsVisible)
@@ -627,23 +631,25 @@ struct PlayerScreen: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    // Always a real button (build 59): over bare video, and
-                    // above the transport, where Up from the timeline reaches it.
-                    Button { viewModel.skipIntro() } label: {
-                        SkipIntroPillLabel()
-                    }
-                    .buttonStyle(PlainCardButtonStyle())
-                    .focused($skipIntroFocused)
-                    .accessibilityIdentifier("ntv.player.skipIntro")
-                    .onMoveCommand { direction in
-                        viewModel.noteInput("move \(direction) (skip)")
-                        if viewModel.moveSuppressed { return }
-                        viewModel.noteSelectPressed()   // see the catcher's note
-                        if controlsVisible {
-                            if direction == .down { viewModel.releaseSkipIntroToTransport() }
-                            return
+                    // A real button over bare video and above the transport (Up
+                    // from the timeline). Under a track popover it stays a label:
+                    // focusable there, it would sit in the popover's way.
+                    if skipIntroPillFocusable {
+                        Button { viewModel.skipIntro() } label: {
+                            SkipIntroPillLabel()
                         }
-                        switch direction {
+                        .buttonStyle(PlainCardButtonStyle())
+                        .focused($skipIntroFocused)
+                        .accessibilityIdentifier("ntv.player.skipIntro")
+                        .onMoveCommand { direction in
+                            viewModel.noteInput("move \(direction) (skip)")
+                            if viewModel.moveSuppressed { return }
+                            viewModel.noteSelectPressed()   // see the catcher's note
+                            if controlsVisible {
+                                if direction == .down { viewModel.releaseSkipIntroToTransport() }
+                                return
+                            }
+                            switch direction {
                             // Keep going past the pill → the transport controls.
                             case .up, .down:
                                 viewModel.skipIntroFocused = false
@@ -656,6 +662,9 @@ struct PlayerScreen: View {
                                 viewModel.nudgeSeek(Double(viewModel.settings.skipSeconds))
                             @unknown default: break
                             }
+                        }
+                    } else {
+                        SkipIntroPillLabel()
                     }
                 }
                 .padding(.trailing, OrivioSpacing.huge)

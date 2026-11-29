@@ -6528,7 +6528,7 @@ final class PlayerViewModel: ObservableObject {
                 guard ady > 110 else { return }
             }
             touchIntent = .consumed
-            if skipIntroFocused, ady > adx {
+            if skipIntroFocused, overlay == .none, ady > adx {
                 // Kept scrolling off the pill → hand over to the transport
                 // controls, which is what sits "below" it on screen.
                 debug("swipe past skip → controls")
@@ -8079,13 +8079,20 @@ final class PlayerViewModel: ObservableObject {
     /// through to their normal action (open the controls, seek, ...).
     @discardableResult
     func focusSkipIntro() -> Bool {
-        // Build 59: also reachable while the transport is up (Up from the
-        // timeline). Before, the pill was a static hint there and nothing
-        // could skip the intro: ⏯ only means play/pause.
-        guard skipIntroActive, overlay == .none || overlay == .controls,
-              !isScrubbing, !skipIntroFocused else { return false }
+        // Bare video ONLY: the gesture layer calls this on any perceptible
+        // movement, so with the transport up it would steal every swipe.
+        guard skipIntroActive, overlay == .none, !isScrubbing, !skipIntroFocused else { return false }
         skipIntroFocused = true
         return true
+    }
+
+    /// An explicit Up from the timeline. Play/pause no longer skips, so this is
+    /// the only way to the pill while the transport is on screen.
+    func focusSkipIntroFromTransport() {
+        guard skipIntroActive, overlay == .controls || overlay == .pauseInfo,
+              !isScrubbing, !skipIntroFocused else { return }
+        skipIntroFocused = true
+        restartHideTimer()
     }
 
     /// The Skip Intro pill above the transport hands focus back to the
@@ -8151,6 +8158,11 @@ final class PlayerViewModel: ObservableObject {
     ///
     /// Reached through the cache above — never call this directly from a tick.
     private func computeIntroChapter() -> SkipSegment? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvIntroFixture") {
+            return SkipSegment(start: 0, end: 120, title: "Intro")
+        }
+        #endif
         // An intro has to be near the FRONT. Without this, a chapter named
         // "Recap"/"Teaser"/"Cold Open" anywhere in the file raised the pill —
         // and with auto-skip on, landing in one at 1:20:00 threw the viewer
@@ -8488,7 +8500,10 @@ final class PlayerViewModel: ObservableObject {
     /// the moment the intro window closed.
     private func setSkipIntroActive(_ active: Bool) {
         skipIntroActive = active
-        if !active, skipIntroFocused { skipIntroFocused = false }
+        guard !active, skipIntroFocused else { return }
+        // Skipped, or the intro simply ended: the pill leaves the screen, so
+        // whatever is underneath has to receive its focus.
+        if overlay.showsTransport { releaseSkipIntroToTransport() } else { skipIntroFocused = false }
     }
 
     /// Jump past the intro chapter.

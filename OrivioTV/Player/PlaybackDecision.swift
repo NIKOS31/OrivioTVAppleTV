@@ -33,11 +33,11 @@ enum PlaybackMode: String, Codable, CaseIterable {
     var summary: String {
         switch self {
         case .automatic:
-            return "Picks the best path the stream, this Apple TV and your display support. Recommended."
+            return "Choisit la meilleure lecture pour cette source, cette Apple TV et votre écran. Recommandé."
         case .fidelity:
-            return "Touches the source as little as possible: native Dolby Vision whenever the display allows, Profile 7 conversion always on, enhanced audio renderer when the route supports it. Heaviest on older boxes."
+            return "Modifie la source le moins possible : Dolby Vision natif si l’écran le permet, conversion du profil 7 et rendu audio amélioré. Le plus lourd."
         case .compatibility:
-            return "The most forgiving path: plain HDR10 decode instead of the Dolby Vision remux, no Profile 7 conversion, standard audio engine. Use when a stream misbehaves."
+            return "La lecture la plus tolérante : HDR10 simple et moteur audio standard. À utiliser si une source pose problème."
         }
     }
 }

@@ -80,22 +80,22 @@ enum PerformanceProfile {
     static var hdr10PlusUnavailableReason: String? {
         guard !supportsHDR10Plus else { return nil }
         if machineGeneration > 0, machineGeneration < 14 {
-            return "needs an Apple TV 4K (3rd gen) or newer — this is \(tierLabel)"
+            return "nécessite une Apple TV 4K de 3e génération ou plus récente"
         }
         if #available(tvOS 18.4, *) {} else {
-            return "needs tvOS 18.4 or newer"
+            return "nécessite tvOS 18.4 ou plus récent"
         }
-        return "not supported by this Apple TV"
+        return "non pris en charge par cette Apple TV"
     }
 
     /// Friendly hardware-tier name for the "Reset to recommended" affordance.
     static var tierLabel: String {
         if machine.hasPrefix("AppleTV5") { return "Apple TV HD" }
-        if machine.hasPrefix("AppleTV6") { return "Apple TV 4K (1st gen)" }
-        if machine.hasPrefix("AppleTV11") { return "Apple TV 4K (2nd gen)" }
-        if machine.hasPrefix("AppleTV14") { return "Apple TV 4K (3rd gen)" }
-        if isLowPower { return "this Apple TV" }
-        if isMidPower { return "this Apple TV 4K" }
+        if machine.hasPrefix("AppleTV6") { return "Apple TV 4K (1re génération)" }
+        if machine.hasPrefix("AppleTV11") { return "Apple TV 4K (2e génération)" }
+        if machine.hasPrefix("AppleTV14") { return "Apple TV 4K (3e génération)" }
+        if isLowPower { return "cette Apple TV" }
+        if isMidPower { return "cette Apple TV 4K" }
         return "Apple TV 4K"
     }
 

@@ -35,7 +35,7 @@ enum StremioAccountError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .server(let message): return message
-        case .badURL(let path): return "Couldn't build a Stremio request URL for \(path)."
+        case .badURL(let path): return "Adresse Stremio invalide : \(path)."
         }
     }
 }
@@ -679,7 +679,7 @@ enum StremioSync {
         }
 
         if addonStates.isEmpty && saved.isEmpty && continueWatching.isEmpty && watchedItems.isEmpty {
-            return "Nothing to sync"
+            return "Rien à synchroniser"
         }
         return "Pulled \(addonStates.count) add-ons · \(saved.count) library · \(continueWatching.count) in-progress · \(watchedItems.count) watched"
     }

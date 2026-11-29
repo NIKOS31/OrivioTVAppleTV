@@ -384,7 +384,7 @@ private struct TraktListPickerContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
-            Text("Paste a Trakt list URL, slug, or id — public or your own.")
+            Text("Collez l’adresse ou l’identifiant d’une liste Trakt, publique ou à vous.")
                 .font(.system(size: 18))
                 .foregroundStyle(.secondary)
             HStack {

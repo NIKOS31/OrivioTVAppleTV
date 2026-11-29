@@ -22,8 +22,8 @@ struct CommunityCollectionPreset: Identifiable {
 
         var subtitle: String {
             switch self {
-            case .streaming: return "Pick exactly the services you use — each becomes a tab in one Streaming Services row"
-            case .studios: return "Every film from the studio, direct from TMDB — pick the ones you care about"
+            case .streaming: return "Choisissez vos plateformes : chacune devient un onglet de la rangée"
+            case .studios: return "Tous les films d’un studio, à partir de TMDB"
             case .trending: return "Titres populaires, mieux notés et nouveautés"
             }
         }
@@ -502,7 +502,7 @@ struct CommunityCollectionsView: View {
                             Text("Collections de la communauté")
                                 .font(FusionType.pageTitle(theme.font))
                                 .foregroundStyle(theme.palette.textPrimary)
-                            Text("Curated, high-quality categories — install just the ones you want, grouped into one Home row per section.")
+                            Text("Installez seulement les catégories voulues, une rangée d’Accueil par section.")
                                 .font(FusionType.metadata(theme.font))
                                 .foregroundStyle(theme.palette.textSecondary)
                         }
@@ -512,7 +512,7 @@ struct CommunityCollectionsView: View {
                     }
 
                     if !tmdbSettings.isEnabled {
-                        Text("Turn on TMDB and add your own API key in Settings → Integrations so these categories have something to show.")
+                        Text("Activez TMDB et ajoutez votre clé dans Réglages → Intégrations pour remplir ces catégories.")
                             .font(.system(size: 19))
                             .foregroundStyle(OrivioPrimitives.error)
                     }

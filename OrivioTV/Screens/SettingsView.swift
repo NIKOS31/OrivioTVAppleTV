@@ -1343,7 +1343,7 @@ struct ContentDiscoveryDetail: View {
                     .font(.system(size: 19))
                     .foregroundStyle(theme.palette.textSecondary)
             }
-            Text("Build or pick a badge pack at nintle.github.io/Badger, host the JSON (the editor gives you a link), and paste its URL here — or pull the pack already set up in another Orivio app with Sync from Account.")
+            Text("Créez ou choisissez un pack de badges sur nintle.github.io/Badger, puis collez ici l’adresse de son fichier JSON, ou récupérez le pack déjà enregistré sur votre compte.")
                 .font(.system(size: 18))
                 .foregroundStyle(theme.palette.textTertiary)
         }

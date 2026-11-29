@@ -31,11 +31,11 @@ enum CollectionGifQuality: String, Codable, CaseIterable, Identifiable {
     var summary: String {
         switch self {
         case .full:
-            return "Play the collection's focus GIFs. The richest look, and by far the heaviest — a single GIF can be 240 frames."
+            return "Lit les animations des collections. Le plus riche, mais de loin le plus lourd."
         case .partial:
-            return "Swap in the focus artwork as a still image. Keeps the art change on focus at a fraction of the cost."
+            return "Remplace l’animation par une image fixe, pour un coût bien plus faible."
         case .off:
-            return "Leave the cover art alone on focus. Recommended on older Apple TVs."
+            return "Garde la couverture telle quelle. Recommandé sur les Apple TV plus anciennes."
         }
     }
 

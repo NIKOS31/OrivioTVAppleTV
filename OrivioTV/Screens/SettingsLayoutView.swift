@@ -758,7 +758,7 @@ struct CollectionsSettingsDetail: View {
             Button { creating = true } label: {
                 SettingsActionRow(
                     title: "Nouvelle collection",
-                    subtitle: "A custom home row of catalog folders",
+                    subtitle: "Une rangée d’Accueil avec vos dossiers de catalogues",
                     leadingIcon: "plus.circle.fill"
                 )
             }
@@ -914,7 +914,7 @@ struct CollectionEditorView: View {
                             Text("Disposition")
                                 .font(.system(size: 26, weight: .semibold))
                                 .foregroundStyle(theme.palette.textPrimary)
-                            Text("All collections are set to \(collections.globalLayoutMode.displayName) in Settings → Collections. Switch that to Custom to give this one its own layout.")
+                            Text("Toutes les collections suivent la disposition \(collections.globalLayoutMode.displayName). Choisissez une disposition personnalisée dans Réglages → Collections pour régler celle-ci à part.")
                                 .font(.system(size: 20))
                                 .foregroundStyle(theme.palette.textSecondary)
                                 .frame(maxWidth: 900, alignment: .leading)

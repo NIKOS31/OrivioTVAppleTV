@@ -782,14 +782,14 @@ struct CollectionView: View {
         switch selectedBlocker {
         case .needsEither:
             return "Ce dossier utilise TMDB ou Trakt. Ajoutez votre clé TMDB dans "
-                + "Settings → Integrations → TMDB (free, and it covers every kind of source), "
+                + "Réglages → Intégrations → TMDB (gratuite), "
                 + "ou connectez Trakt pour vos listes."
         case .needsTMDB:
-            return "This folder's sources are TMDB — add your TMDB API key in "
-                + "Settings → Integrations → TMDB to show them here."
+            return "Ce dossier utilise TMDB. Ajoutez votre clé dans "
+                + "Réglages → Intégrations → TMDB."
         case .needsTrakt:
-            return "This folder's sources are Trakt lists — sign in to Trakt in "
-                + "Settings → Trakt to show them here."
+            return "Ce dossier utilise des listes Trakt. Connectez Trakt dans "
+                + "Réglages → Trakt & SIMKL."
         case .needsAddon:
             return "L’addon de ce dossier n’est pas installé sur ce profil, "
                 + "ou il est désactivé. Ajoutez-le ou activez-le dans Réglages → Addons."

@@ -382,9 +382,16 @@ struct AccountView: View {
                 }
             }
             if let status = stremioStatus ?? stremio.lastSyncStatus {
-                statusLabel(status, isError: stremioStatus != nil || !StremioSync.pullSucceeded(status))
+                statusLabel(frenchSyncStatus(status), isError: stremioStatus != nil || !StremioSync.pullSucceeded(status))
             }
         }
+    }
+
+    /// Display only: the sync keeps its own wording, which tests read.
+    private func frenchSyncStatus(_ text: String) -> String {
+        [("Pulled ", "Reçu : "), (" add-ons", " addons"), (" library", " en bibliothèque"),
+         (" in-progress", " en cours"), (" watched", " vus"), (" · ", ", ")]
+            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
 
     private func statusLabel(_ text: String, isError: Bool) -> some View {

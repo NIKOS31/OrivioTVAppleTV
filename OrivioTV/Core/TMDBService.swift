@@ -1220,7 +1220,10 @@ enum TMDBService {
         }
         detail.crew = crewOrder.prefix(4).compactMap { id -> CastMember? in
             guard let info = crewInfo[id], let jobs = crewJobs[id] else { return nil }
-            var label = jobs.joined(separator: ", ")
+            let french = ["Director": "Réalisation", "Writer": "Scénario", "Screenplay": "Scénario", "Creator": "Création"]
+            var label = jobs.compactMap { french[$0] }
+                .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                .joined(separator: ", ")
             // Also in the cast: keep the character here so nothing is lost when
             // the duplicate entry is dropped below.
             if let character = castMembers.first(where: { $0.id == id })?.character,
@@ -1239,7 +1242,9 @@ enum TMDBService {
         detail.cast = castMembers.filter { seenCast.insert($0.id).inserted }
         detail.director = crew.first { $0.job == "Director" }?.name
             ?? crew.first { $0.job == "Creator" }?.name
-        detail.country = body.production_countries?.first?.name
+        detail.country = body.production_countries?.first.flatMap { country in
+            country.iso_3166_1.flatMap { Locale(identifier: "fr_FR").localizedString(forRegionCode: $0) } ?? country.name
+        }
         detail.language = body.original_language?.uppercased()
         detail.releaseDate = body.release_date ?? body.first_air_date
         detail.contentRating = isMovie

@@ -198,7 +198,7 @@ final class StremioSyncManager: ObservableObject {
     ///   the account has not finished publishing yet (see `handleAuthKey`).
     private func runSync(reason: String, logSkippedBusy: Bool, key: String? = nil) {
         guard let key = key ?? stremio.authKey, !key.isEmpty else {
-            stremio.setStatus("Connect Stremio first")
+            stremio.setStatus("Connectez d’abord Stremio.")
             OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Sync skipped because Stremio is not connected.")
             return
         }
@@ -210,7 +210,7 @@ final class StremioSyncManager: ObservableObject {
         }
 
         stremio.setSyncing(true)
-        stremio.setStatus("Syncing...")
+        stremio.setStatus("Synchronisation…")
         let automatic = reason.hasPrefix("Auto")
         let generation = syncGeneration
         let profile = watched.profileID
@@ -269,7 +269,7 @@ final class StremioSyncManager: ObservableObject {
             }
             guard isCurrent() else { return }
             let remoteChanged = signature == nil || signature != lastPulledSignature
-            var pullResult = "Stremio unchanged"
+            var pullResult = "Rien de nouveau"
             var succeeded = true
             if remoteChanged {
                 pullResult = await StremioSync.pull(
@@ -374,7 +374,7 @@ final class StremioSyncManager: ObservableObject {
                 // A quiet automatic tick stays out of the diagnostics log —
                 // one "unchanged" line every thirty seconds is noise.
                 if automatic, !remoteChanged, push.changedRows == 0 {
-                    stremio.setStatus("Up to date")
+                    stremio.setStatus("À jour")
                     stremio.setSyncing(false)
                     syncTask = nil
                     return

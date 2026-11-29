@@ -1056,7 +1056,10 @@ struct ContentDiscoveryDetail: View {
                             subtitle: "Choisir le pays des chaînes intégrées",
                             icon: "globe",
                             selection: liveTV.countryCode,
-                            options: LiveTVSettingsStore.countries.map { OrivioDropdownOption($0.code, $0.name) }
+                            options: LiveTVSettingsStore.countries.map { country in
+                                OrivioDropdownOption(country.code, country.code.isEmpty ? country.name
+                                    : Locale(identifier: "fr_FR").localizedString(forRegionCode: country.code.uppercased()) ?? country.name)
+                            }
                         ) { liveTV.countryCode = $0 }
 
                         OrivioDropdown(
@@ -1064,7 +1067,10 @@ struct ContentDiscoveryDetail: View {
                             subtitle: "Filtrer les chaînes intégrées par langue",
                             icon: "character.bubble",
                             selection: liveTV.languageCode,
-                            options: LiveTVSettingsStore.languages.map { OrivioDropdownOption($0.code, $0.name) }
+                            options: LiveTVSettingsStore.languages.map { language in
+                                OrivioDropdownOption(language.code, language.code.isEmpty ? language.name
+                                    : Locale(identifier: "fr_FR").localizedString(forLanguageCode: language.code)?.capitalized ?? language.name)
+                            }
                         ) { liveTV.languageCode = $0 }
                     }
                 }

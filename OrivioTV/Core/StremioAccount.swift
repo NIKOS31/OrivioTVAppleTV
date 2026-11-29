@@ -736,7 +736,7 @@ enum StremioSync {
                 lastPushedAddonSignature = addonSignature
                 addonsSent = true
             } catch {
-                warnings.append("add-ons")
+                warnings.append("les addons")
                 OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Add-on push to Stremio failed: \(error.localizedDescription)")
             }
         }
@@ -790,24 +790,23 @@ enum StremioSync {
                 lastPushedRowHashes.merge(changedHashes) { $1 }
             } catch {
                 libraryPushed = false
-                warnings.append("library")
+                warnings.append("la bibliothèque")
                 OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Library push to Stremio failed: \(error.localizedDescription)")
             }
         }
 
         let summary: String
         if changed.isEmpty && !addonsSent {
-            summary = "Stremio up to date"
+            summary = "Stremio à jour"
         } else {
-            summary = "Pushed \(changed.count) changed of \(totalRows) rows"
-                + (addonsSent ? " · \(addonManager.addons.count) add-ons" : "")
-                + " (\(savedLibrary.count) library · \(serviceProgress.count) in-progress · \(watchedRows.count) watched)"
+            summary = "Envoyé : \(changed.count) sur \(totalRows)"
+                + (addonsSent ? ", \(addonManager.addons.count) addons" : "")
         }
         guard !warnings.isEmpty else {
             return PushOutcome(summary: summary, libraryPushed: libraryPushed, changedRows: changed.count)
         }
         return PushOutcome(
-            summary: "\(summary) · Stremio push failed for \(warnings.joined(separator: ", "))",
+            summary: "\(summary). Envoi impossible pour \(warnings.joined(separator: " et "))",
             libraryPushed: libraryPushed,
             changedRows: changed.count
         )

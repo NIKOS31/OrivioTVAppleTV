@@ -167,9 +167,9 @@ enum AudioOutputCapability {
     /// `portName` is the system's own label for the output.
     static var routeShortDescription: String {
         let ports = AVAudioSession.sharedInstance().currentRoute.outputs
-        let name = ports.first?.portName ?? "No output"
+        let name = ports.first?.portName ?? "Aucune sortie"
         let max = maxOutputChannels
-        return max > 2 ? "\(name) · up to \(max) channels" : "\(name) · stereo"
+        return max > 2 ? "\(name), jusqu’à \(max) canaux" : "\(name), stéréo"
     }
 
     /// One line for the diagnostics block.
@@ -7768,15 +7768,15 @@ final class PlayerViewModel: ObservableObject {
         if let engine = dvDirectEngine {
             let profile = engine.detectedDVProfile
             if profile > 0, !engine.forceHDR10 {
-                rows.append(("Dynamic Range", profile == 7
+                rows.append(("Dynamique", profile == 7
                     ? "Dolby Vision 7 → 8.1"
                     : "Dolby Vision \(profile)"))
-                rows.append(("Output", "Native Dolby Vision"))
+                rows.append(("Sortie", "Dolby Vision natif"))
             } else if engine.forceHDR10 {
-                rows.append(("Dynamic Range", "Dolby Vision 7 (FEL)"))
-                rows.append(("Output", "HDR10 base layer"))
+                rows.append(("Dynamique", "Dolby Vision 7 (FEL)"))
+                rows.append(("Sortie", "Couche HDR10"))
             } else {
-                rows.append(("Dynamic Range", "HDR10 / SDR"))
+                rows.append(("Dynamique", "HDR10 / SDR"))
             }
         } else if let track {
             let trc = track.transferFunction
@@ -7786,19 +7786,19 @@ final class PlayerViewModel: ObservableObject {
                 let profile = Int(dovi.dv_profile)
                 var name = "Dolby Vision \(profile)"
                 if profile == 8 { name += ".\(Int(dovi.dv_bl_signal_compatibility_id))" }
-                rows.append(("Dynamic Range", name))
+                rows.append(("Dynamique", name))
                 // Always the base layer here: this arm is the DECODE path, and
                 // P7 conversion (now always on) happens on the direct engine,
                 // which builds its rows above and never reaches this branch.
-                rows.append(("Output", "HDR10 base layer"))
+                rows.append(("Sortie", "Couche HDR10"))
             } else if hasHDR10Plus {
-                rows.append(("Dynamic Range", "HDR10+ · dynamic"))
+                rows.append(("Dynamique", "HDR10+ dynamique"))
             } else if isPQ {
-                rows.append(("Dynamic Range", "HDR10"))
+                rows.append(("Dynamique", "HDR10"))
             } else if isHLG {
-                rows.append(("Dynamic Range", "HLG"))
+                rows.append(("Dynamique", "HLG"))
             } else {
-                rows.append(("Dynamic Range", trc == nil ? "SDR · no colour tags" : "SDR"))
+                rows.append(("Dynamique", trc == nil ? "SDR non déclaré" : "SDR"))
             }
         }
 
@@ -7806,32 +7806,32 @@ final class PlayerViewModel: ObservableObject {
             rows.append(("Codec", Self.prettyVideoCodec(Self.codecName(track))))
             let size = track.naturalSize
             if size.width > 0 {
-                rows.append(("Resolution", "\(Int(size.width)) × \(Int(size.height))"))
+                rows.append(("Définition", "\(Int(size.width)) × \(Int(size.height))"))
             }
-            if track.bitDepth > 0 { rows.append(("Bit Depth", "\(track.bitDepth)-bit")) }
+            if track.bitDepth > 0 { rows.append(("Profondeur", "\(track.bitDepth) bits")) }
             if let primaries = track.colorPrimaries {
-                rows.append(("Primaries", Self.shortColorTag(primaries)))
+                rows.append(("Primaires", Self.shortColorTag(primaries)))
             }
             if let transfer = track.transferFunction {
-                rows.append(("Transfer", Self.shortColorTag(transfer)))
+                rows.append(("Transfert", Self.shortColorTag(transfer)))
             }
             if track.nominalFrameRate > 0 {
-                rows.append(("Frame Rate", String(format: "%.3g fps", track.nominalFrameRate)))
+                rows.append(("Cadence", String(format: "%.3g i/s", track.nominalFrameRate)))
             }
             let bitrate = player?.dynamicInfo?.videoBitrate ?? Int(track.bitRate)
             if bitrate > 0 {
-                rows.append(("Bitrate", String(format: "%.1f Mbps", Double(bitrate) / 1_000_000)))
+                rows.append(("Débit", String(format: "%.1f Mbit/s", Double(bitrate) / 1_000_000)))
             }
         } else if let engine = dvDirectEngine {
             rows.append(("Codec", engine.videoCodecName))
             if engine.videoWidth > 0 {
-                rows.append(("Resolution", "\(engine.videoWidth) × \(engine.videoHeight)"))
+                rows.append(("Définition", "\(engine.videoWidth) × \(engine.videoHeight)"))
             }
             if engine.videoFPS > 0 {
-                rows.append(("Frame Rate", String(format: "%.3g fps", engine.videoFPS)))
+                rows.append(("Cadence", String(format: "%.3g i/s", engine.videoFPS)))
             }
             if engine.containerMbps > 0 {
-                rows.append(("Bitrate", String(format: "%.1f Mbps", engine.containerMbps)))
+                rows.append(("Débit", String(format: "%.1f Mbit/s", engine.containerMbps)))
             }
         }
         return rows
@@ -7841,7 +7841,7 @@ final class PlayerViewModel: ObservableObject {
     /// this app is doing with it, rendered from the same `audioPipelineFacts`
     /// the `[atmos]` probe block uses, so the two cannot disagree.
     ///
-    /// The one row that matters is "Output". It names a Dolby bitstream ONLY
+    /// The one row that matters is "Sortie". It names a Dolby bitstream ONLY
     /// when compressed Dolby leaves the app; anything decoded here says PCM, in
     /// as many words. Atmos is reported as what the FILE says about itself,
     /// never as a claim about what the receiver is decoding.
@@ -7852,7 +7852,7 @@ final class PlayerViewModel: ObservableObject {
 
         rows.append(("Codec", Self.audioCodecDisplayName(f.codec)))
         if f.channels > 0 {
-            rows.append(("Channels", Self.channelLabel(f.channels)))
+            rows.append(("Canaux", NTVFrench.label(Self.channelLabel(f.channels))))
         }
 
         // "Tagged in the file" is the honest ceiling: the container metadata
@@ -7868,10 +7868,10 @@ final class PlayerViewModel: ObservableObject {
         let truehd = lower.contains("truehd") || lower.contains("mlp")
         let atmos: String
         if f.sourceSaysAtmos {
-            atmos = truehd ? "Tagged — lost in decode"
-                           : (f.dolbyBitstream ? "Tagged in file" : "Tagged — decoded to PCM")
+            atmos = truehd ? "Présent, perdu au décodage"
+                           : (f.dolbyBitstream ? "Présent" : "Présent, décodé en PCM")
         } else {
-            atmos = "Not tagged"
+            atmos = "Absent"
         }
         rows.append(("Atmos", atmos))
 
@@ -7885,28 +7885,28 @@ final class PlayerViewModel: ObservableObject {
         // decoded it, so there are exactly three outcomes worth naming.
         let output: String
         if f.nativeDolbyPath {
-            output = "Dolby bitstream → HDMI"
+            output = "Dolby direct → HDMI"
         } else if f.routeIsMultichannel {
-            output = "Multichannel PCM → HDMI"
+            output = "PCM multicanal → HDMI"
         } else {
-            output = "Stereo PCM → HDMI"
+            output = "PCM stéréo → HDMI"
         }
-        rows.append(("Output", output))
-        rows.append(("Route", AudioOutputCapability.routeShortDescription))
+        rows.append(("Sortie", output))
+        rows.append(("Vers", AudioOutputCapability.routeShortDescription))
 
         // Conditionals: these appear only when something is actually wrong, so
         // they cost nothing in the common case and are the whole point in the
         // uncommon one.
         if f.downmixedInApp {
-            rows.append(("Downmix", "Folded to stereo in app"))
+            rows.append(("Mixage", "Réduit en stéréo"))
         }
         // The route limit bites decoded multichannel PCM only. The cause is
         // almost always the HDMI sink advertising stereo after a reboot or a
         // format change — not this app — so say what actually fixes it. Two
         // rows because one held both and truncated where the remedy started.
         if f.pcmChannelsLostToRoute {
-            rows.append(("Route Limit", "Sink advertising stereo"))
-            rows.append(("Fix", "Power-cycle the receiver"))
+            rows.append(("Limite", "Sortie annoncée en stéréo"))
+            rows.append(("Solution", "Redémarrez l’ampli"))
         }
         return rows
     }

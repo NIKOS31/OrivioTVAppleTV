@@ -64,6 +64,8 @@ final class PerformanceSettingsStore: ObservableObject {
         var heroBackdrop = true
         /// Dissolve animation when the hero artwork/info changes.
         var heroCrossfade = true
+        /// Lumière: the page takes the colour of the title shown.
+        var lumiere = true
         /// Soft drop shadows under posters and cards.
         var cardShadows = true
         /// Cards spring slightly larger when focused.
@@ -98,7 +100,7 @@ final class PerformanceSettingsStore: ObservableObject {
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case heroBackdrop, heroCrossfade, cardShadows, focusZoom, cardParallax, showHoldProbe
+            case heroBackdrop, heroCrossfade, lumiere, cardShadows, focusZoom, cardParallax, showHoldProbe
             case artworkPrefetch, artworkFadeIn
             case sidebarAnimation, buttonAnimations, showFPSOverlay, showPlayerDiagnostics
             case collectionGifQuality
@@ -111,6 +113,7 @@ final class PerformanceSettingsStore: ObservableObject {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             heroBackdrop = (try? c.decode(Bool.self, forKey: .heroBackdrop)) ?? true
             heroCrossfade = (try? c.decode(Bool.self, forKey: .heroCrossfade)) ?? true
+            lumiere = (try? c.decode(Bool.self, forKey: .lumiere)) ?? true
             cardShadows = (try? c.decode(Bool.self, forKey: .cardShadows)) ?? true
             focusZoom = (try? c.decode(Bool.self, forKey: .focusZoom)) ?? true
             cardParallax = (try? c.decode(Bool.self, forKey: .cardParallax)) ?? false
@@ -186,7 +189,10 @@ final class PerformanceSettingsStore: ObservableObject {
         let v = !on
         var s = settings
         s.heroBackdrop = v; s.heroCrossfade = v; s.cardShadows = v
-        s.focusZoom = v; s.cardParallax = v; s.artworkFadeIn = v
+        s.focusZoom = v; s.artworkFadeIn = v; s.lumiere = v
+        // Leaving the mode must not turn on the one effect that is off by
+        // default for costing frames on every model.
+        if on { s.cardParallax = false }
         s.sidebarAnimation = v; s.buttonAnimations = v
         // The label claims this turns off EVERY effect below it, and this one
         // sits in the same pane — the heaviest per-focus effect in the app (up

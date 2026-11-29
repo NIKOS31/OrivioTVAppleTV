@@ -641,6 +641,24 @@ final class NTVPerformanceTests: XCTestCase {
         }
     }
     @MainActor
+    func testLumiereSwitchDefaultsOnAndPerformanceModeNeverEnablesTheTilt() throws {
+        let older = try JSONDecoder().decode(PerformanceSettingsStore.Settings.self, from: Data(#"{"heroBackdrop":true}"#.utf8))
+        XCTAssertTrue(older.lumiere, "A save from before the switch keeps Lumière.")
+        var off = PerformanceSettingsStore.Settings()
+        off.lumiere = false
+        XCTAssertFalse(try JSONDecoder().decode(PerformanceSettingsStore.Settings.self, from: JSONEncoder().encode(off)).lumiere)
+        let store = PerformanceSettingsStore.shared
+        let saved = store.settings
+        defer { store.settings = saved }
+        store.settings = PerformanceSettingsStore.Settings()
+        store.setMaxPerformance(true)
+        XCTAssertFalse(store.settings.lumiere)
+        XCTAssertTrue(store.isMaxPerformance)
+        store.setMaxPerformance(false)
+        XCTAssertTrue(store.settings.lumiere)
+        XCTAssertFalse(store.settings.cardParallax, "The tilt stays the viewer's own choice.")
+    }
+    @MainActor
     func testArtworkTintIgnoresALateImageAndReturnsToNeutral() async {
         NTVCanvasTint.forget()
         let store = NTVCanvasTint()

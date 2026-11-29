@@ -161,11 +161,19 @@ struct NTVArtworkTint: Equatable, Sendable {
 
 struct NTVTintObserver<Content: View>: View {
     @ObservedObject var store: NTVCanvasTint
+    @ObservedObject private var performance = PerformanceSettingsStore.shared
     @ViewBuilder let content: (NTVArtworkTint?) -> Content
+
+    init(store: NTVCanvasTint, @ViewBuilder content: @escaping (NTVArtworkTint?) -> Content) {
+        self.store = store
+        self.content = content
+    }
+
     var body: some View {
-        content(store.value)
-            .animation(PerformanceSettingsStore.shared.artworkFadeInEffective
-                       ? PerformanceSettingsStore.shared.motion(.easeOut(duration: 0.35)) : nil, value: store.value)
+        let tint = performance.settings.lumiere ? store.value : nil
+        content(tint)
+            .animation(performance.artworkFadeInEffective
+                       ? performance.motion(.easeOut(duration: 0.35)) : nil, value: tint)
     }
 }
 

@@ -54,6 +54,13 @@ struct PerformanceSettingsDetail: View {
                 .accessibilityIdentifier("ntv.performance.heroBackdrop")
                 .accessibilityValue(store.settings.heroBackdrop ? "Activé" : "Désactivé")
                 PerfToggleRow(
+                    icon: "paintpalette",
+                    title: "Lumière",
+                    subtitle: "Donner à la page la couleur du titre affiché. Désactivé : fond neutre.",
+                    isOn: s.lumiere
+                )
+                .accessibilityIdentifier("ntv.performance.lumiere")
+                PerfToggleRow(
                     icon: "square.stack.3d.forward.dottedline",
                     title: "Fondu des illustrations",
                     subtitle: "Afficher un fondu lorsque le titre change. Désactivé : changer le fond instantanément pour alléger la navigation.",

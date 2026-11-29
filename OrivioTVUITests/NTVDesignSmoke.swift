@@ -752,7 +752,7 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.up)
         XCTAssertTrue(focused(skip, timeout: 5))
         remote.press(.select)
-        XCTAssertTrue(skip.waitForNonExistence(withTimeout: 8), "Skipping must remove the pill.")
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 8), "Skipping must remove the pill.")
         XCTAssertTrue(focused(play, timeout: 8), "Skipping must hand focus back to the transport, never to nothing.")
         let position = app.staticTexts["ntv.player.position"].firstMatch
         func shownSeconds() -> Int {

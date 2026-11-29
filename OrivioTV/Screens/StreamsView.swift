@@ -920,10 +920,10 @@ struct StreamsView: View {
     /// the settings say".
     private var autoLinkResolving: Bool { autoLinkResolvingLatch ?? autoLinkArmed }
 
-    /// Set once an automatic flow has finished with the loading screen; until
-    /// then `autoLinkResolving` follows `autoLinkArmed`.
     /// Colour of this title's artwork (Lumière), observed by the backdrop only.
     @State private var artworkTint = NTVCanvasTint()
+    /// Set once an automatic flow has finished with the loading screen; until
+    /// then `autoLinkResolving` follows `autoLinkArmed`.
     @State private var autoLinkResolvingLatch: Bool?
 
     /// An automatic pick fired and this page has asked to be popped. The pop is

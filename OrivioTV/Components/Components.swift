@@ -604,12 +604,16 @@ struct RemoteImage: View {
     /// Hard decode cap in PIXELS on the longest side, for full-bleed art that
     /// has no point size to derive from (see `PerformanceProfile.backdropPixelCap`).
     var maxPixels: CGFloat? = nil
+    /// Receives the bitmap once displayed (Lumière reads its colour there).
+    var onImage: ((UIImage) async -> Void)? = nil
 
     @State private var image: UIImage?
     @State private var shownKey: String?
 
     init(url: String?, contentMode: ContentMode = .fill, alignment: Alignment = .center,
-         maxDimension: CGFloat? = nil, maxPixels: CGFloat? = nil) {
+         maxDimension: CGFloat? = nil, maxPixels: CGFloat? = nil,
+         onImage: ((UIImage) async -> Void)? = nil) {
+        self.onImage = onImage
         self.url = url
         self.contentMode = contentMode
         self.alignment = alignment
@@ -700,9 +704,13 @@ struct RemoteImage: View {
             return
         }
         let key = memoryKey(value)
-        if key == shownKey { return }
+        if key == shownKey {
+            if let image { await onImage?(image) }
+            return
+        }
         if let cached = ImageCache.shared.image(for: memoryKey(value)) {
             show(cached, key: key, duration: 0.28)
+            await onImage?(cached)
             return
         }
         // One shared slot covers disk lookup, a possible download, bounded
@@ -711,6 +719,7 @@ struct RemoteImage: View {
         guard let prepared = try? await ImageCache.shared.loadImage(for: value, budget: pixelBudget, memoryKey: key) else { return }
         if Task.isCancelled { return }
         show(prepared, key: key, duration: 0.35)
+        await onImage?(prepared)
     }
 
     private var placeholder: some View {
@@ -1023,9 +1032,11 @@ struct ProgressStrip: View {
         // scroll cost across a row of them. scaleEffect is a cheap transform.
         Capsule().fill(Color.white.opacity(0.35))
             .overlay(alignment: .leading) {
-                Capsule()
-                    .fill(theme.palette.secondary)
-                    .scaleEffect(x: CGFloat(min(max(fraction, 0.02), 1)), y: 1, anchor: .leading)
+                NTVTinted { tint in
+                    Capsule()
+                        .fill(tint?.glow ?? theme.palette.secondary)
+                        .scaleEffect(x: CGFloat(min(max(fraction, 0.02), 1)), y: 1, anchor: .leading)
+                }
             }
             .frame(height: 6)
     }

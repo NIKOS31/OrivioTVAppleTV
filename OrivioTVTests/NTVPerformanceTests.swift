@@ -607,6 +607,56 @@ final class NTVPerformanceTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(160))
         XCTAssertNil(canvas.url)
     }
+    private func swatch(_ colors: [UIColor]) -> UIImage {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 320, height: 180), format: format).image { context in
+            let width = 320 / CGFloat(colors.count)
+            for (index, color) in colors.enumerated() {
+                color.setFill()
+                context.fill(CGRect(x: CGFloat(index) * width, y: 0, width: width, height: 180))
+            }
+        }
+    }
+    func testArtworkTintFollowsTheDominantColourAndIgnoresGrey() throws {
+        let blue = try XCTUnwrap(NTVArtworkTint(swatch([UIColor(red: 0.1, green: 0.2, blue: 0.8, alpha: 1), .black, .darkGray])))
+        XCTAssertEqual(blue.hue, 0.64, accuracy: 0.05)
+        // Red sits on both ends of the hue circle and must not average to cyan.
+        let red = try XCTUnwrap(NTVArtworkTint(swatch([UIColor(hue: 0.99, saturation: 0.8, brightness: 0.8, alpha: 1),
+                                                       UIColor(hue: 0.01, saturation: 0.8, brightness: 0.8, alpha: 1)])))
+        XCTAssertLessThan(min(red.hue, 1 - red.hue), 0.04)
+        XCTAssertNil(NTVArtworkTint(swatch([.black, .gray, .white])), "Grey artwork keeps the neutral palette.")
+    }
+    func testArtworkTintKeepsTextReadableForEveryColour() {
+        let dark = NTVArtworkTint.luminance((17.0 / 255, 17.0 / 255, 17.0 / 255))
+        for step in 0..<72 {
+            for saturation in [0.0, 0.5, 1.0] {
+                let tint = NTVArtworkTint(hue: Double(step) / 72, saturation: saturation)
+                let glow = NTVArtworkTint.luminance(tint.glowComponents)
+                XCTAssertGreaterThan((glow + 0.05) / (dark + 0.05), 7, "Dark text on the pill, hue \(tint.hue).")
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                UIColor(tint.deep).getRed(&r, green: &g, blue: &b, alpha: &a)
+                let deep = NTVArtworkTint.luminance((Double(r), Double(g), Double(b)))
+                XCTAssertGreaterThan((glow + 0.05) / (deep + 0.05), 7, "Accent text on the shade, hue \(tint.hue).")
+            }
+        }
+    }
+    @MainActor
+    func testArtworkTintIgnoresALateImageAndReturnsToNeutral() async {
+        NTVCanvasTint.forget()
+        let store = NTVCanvasTint()
+        store.show("https://example.invalid/blue.jpg")
+        await store.learn(swatch([.blue]), for: "https://example.invalid/blue.jpg")
+        let blue = store.value
+        XCTAssertNotNil(blue)
+        store.show("https://example.invalid/red.jpg")
+        XCTAssertEqual(store.value, blue, "An unmeasured title must not flash through grey.")
+        store.show("https://example.invalid/blue.jpg")
+        await store.learn(swatch([.red]), for: "https://example.invalid/red.jpg")
+        XCTAssertEqual(store.value, blue, "A late image belongs to the title that was left.")
+        store.show(nil)
+        XCTAssertNil(store.value)
+        NTVCanvasTint.forget()
+    }
     @MainActor
     func testNormalPosterDecodeKeepsFocusHeadroomWithoutAnOversizedBitmap() async throws {
         let height: CGFloat = 330

@@ -725,8 +725,11 @@ private struct NTVCatalogBandScrim: View {
     let darkEdge: UnitPoint
 
     var body: some View {
-        LinearGradient(colors: [NTVDesign.background.opacity(0.85), NTVDesign.background.opacity(0)],
-                       startPoint: darkEdge, endPoint: darkEdge == .top ? .bottom : .top)
+        NTVTinted { tint in
+            let shade = tint?.deep ?? NTVDesign.background
+            LinearGradient(colors: [shade.opacity(0.85), shade.opacity(0)],
+                           startPoint: darkEdge, endPoint: darkEdge == .top ? .bottom : .top)
+        }
             // Past the screen edges, so the shade has no vertical border.
             .padding(.horizontal, -300)
             .opacity(state.collapsed ? 1 : 0)

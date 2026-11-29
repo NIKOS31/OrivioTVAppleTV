@@ -406,6 +406,8 @@ struct DetailView: View {
     private enum PendingPlay { case auto, manual, infuse }
     @State private var pendingSeriesPlay: PendingPlay?
     @State private var showRatingPicker = false
+    /// Colour of this title's artwork, observed by its own leaves only.
+    @State private var artworkTint = NTVCanvasTint()
     /// Trailer playing silently in the backdrop after the idle delay.
     @State private var backdropPlayer: AVPlayer?
     @State private var showBackdropTrailer = false
@@ -686,8 +688,14 @@ struct DetailView: View {
                 // swallow the action row's context-menu hit test (the same bug
                 // the home Featured bar caused for Continue Watching).
                 if !isNTV || perf.settings.heroBackdrop {
-                    RemoteImage(url: isNTV ? (viewModel.openingBackground ?? viewModel.meta.background) : (viewModel.meta.background ?? viewModel.meta.poster),
-                            maxPixels: PerformanceProfile.backdropPixelCap)
+                    let artwork = isNTV ? (viewModel.openingBackground ?? viewModel.meta.background)
+                        : (viewModel.meta.background ?? viewModel.meta.poster)
+                    RemoteImage(url: artwork, maxPixels: PerformanceProfile.backdropPixelCap,
+                                onImage: { image in
+                                    guard isNTV, let artwork else { return }
+                                    artworkTint.show(artwork)
+                                    await artworkTint.learn(image, for: artwork)
+                                })
                     .allowsHitTesting(false)
                     .frame(width: geo.size.width, height: geo.size.height)
                     .accessibilityElement(children: .ignore)
@@ -708,8 +716,10 @@ struct DetailView: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                     .allowsHitTesting(false)
                     .opacity(showBackdropTrailer ? 1 : 0)
-                HeroGradient(background: theme.stageBlend, fullBleed: true, protectsText: isNTV)
-                    .opacity(trailerFullscreen ? 0 : 1)
+                NTVTintObserver(store: artworkTint) { tint in
+                    HeroGradient(background: tint?.deep ?? theme.stageBlend, fullBleed: true, protectsText: isNTV)
+                }
+                .opacity(trailerFullscreen ? 0 : 1)
             }
         }
         .ignoresSafeArea()
@@ -958,9 +968,12 @@ struct DetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 16) {
                             if !primaryMetaSegments.isEmpty {
-                                Text(primaryMetaSegments.joined(separator: " · "))
-                                    .font(.callout.weight(.medium))
-                                    .lineLimit(1)
+                                NTVTintObserver(store: artworkTint) { tint in
+                                    Text(primaryMetaSegments.joined(separator: " · "))
+                                        .font(.callout.weight(.medium))
+                                        .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary)
+                                        .lineLimit(1)
+                                }
                             }
                             if let rating = viewModel.meta.imdbRating, !rating.isEmpty { ImdbBadge(rating: rating) }
                         }

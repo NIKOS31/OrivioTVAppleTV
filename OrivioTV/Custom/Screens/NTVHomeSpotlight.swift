@@ -121,11 +121,13 @@ struct NTVHomeSpotlight: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.75)
                 }
-                Text([item.year, item.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
-                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: metadataSize, weight: .medium))
-                    .foregroundStyle(NTVDesign.textSecondary)
-                    .lineLimit(1, reservesSpace: true)
+                NTVTinted { tint in
+                    Text([item.year, item.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(size: metadataSize, weight: .medium))
+                        .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary)
+                        .lineLimit(1, reservesSpace: true)
+                }
                 // Reserve text geometry even while metadata arrives.
                 Text(item.description ?? "")
                     .font(.system(size: synopsisSize))
@@ -182,10 +184,12 @@ struct NTVSpotlightAction: View {
                     .onExitCommand(perform: onBack)
                 if count > 1 { stepTarget(1) }
             }
-            HStack(spacing: 7) {
-                ForEach(0..<count, id: \.self) { value in
-                    Capsule().fill(.white.opacity(value == index ? 0.85 : 0.25))
-                        .frame(width: value == index ? 18 : 6, height: 4)
+            NTVTinted { tint in
+                HStack(spacing: 7) {
+                    ForEach(0..<count, id: \.self) { value in
+                        Capsule().fill(value == index ? (tint?.glow ?? .white.opacity(0.85)) : .white.opacity(0.25))
+                            .frame(width: value == index ? 18 : 6, height: 4)
+                    }
                 }
             }
             .accessibilityHidden(true)
@@ -268,8 +272,8 @@ struct NTVEmptyCatalog: View {
     }
 }
 
-/// A small secondary action on the artwork: a quiet translucent grey pill at
-/// rest, the solid off-white pill with dark text in focus.
+/// A small secondary action on the artwork: a quiet translucent pill at rest,
+/// a solid pill with dark text in focus, both in the title's own light.
 struct NTVQuietPillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Chrome(configuration: configuration) }
 
@@ -278,15 +282,18 @@ struct NTVQuietPillButtonStyle: ButtonStyle {
         let configuration: ButtonStyle.Configuration
 
         var body: some View {
-            configuration.label
-                .font(.system(size: 23, weight: .medium))
-                .foregroundStyle(focused ? NTVDesign.background : NTVDesign.textPrimary.opacity(0.9))
-                .padding(.horizontal, 20)
-                .frame(minHeight: 48)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(focused ? NTVDesign.textPrimary : Color.white.opacity(0.14))
-                }
+            NTVTinted { tint in
+                configuration.label
+                    .font(.system(size: 23, weight: .medium))
+                    .foregroundStyle(focused ? NTVDesign.background : (tint?.glow ?? NTVDesign.textPrimary.opacity(0.9)))
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 48)
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(focused ? (tint?.glow ?? NTVDesign.textPrimary)
+                                  : (tint?.glow.opacity(0.18) ?? Color.white.opacity(0.14)))
+                    }
+            }
                 .shadow(color: .black.opacity(focused ? 0.45 : 0), radius: 14, y: 6)
                 .contentShape(Capsule())
                 .focusLift(1.06, focused)

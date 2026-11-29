@@ -470,7 +470,7 @@ enum JellyfinService {
         }
         let name = await serverName(serverURL)
         return (MediaServerAccount(kind: .jellyfin, serverURL: serverURL, token: token, userID: userID,
-                                   serverName: name, username: auth.user?.name ?? username), "Connected.")
+                                   serverName: name, username: auth.user?.name ?? username), "Connecté.")
     }
 
     // MARK: Library

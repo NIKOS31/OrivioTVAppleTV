@@ -696,6 +696,20 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertEqual(manager.addons.first?.manifest.id, "ntv.fixture")
     }
 
+    /// A failed pull must never read as a success: the sync would then push
+    /// rows without the playback state Stremio holds, and empty it there.
+    @MainActor
+    func testUnreachableStremioPullIsAFailure() async throws {
+        let failed = await StremioSync.pull(authKey: "fixture-a", addonManager: AddonManager(startRefresh: false) { _ in throw CancellationError() },
+            library: LibraryStore(), progress: ProgressStore(), watched: WatchedStore(), isCurrent: { true },
+            libraryLoader: { _ in throw URLError(.notConnectedToInternet) }, addonLoader: { _ in [] })
+        XCTAssertFalse(StremioSync.pullSucceeded(failed), failed)
+        let empty = await StremioSync.pull(authKey: "fixture-a", addonManager: AddonManager(startRefresh: false) { _ in throw CancellationError() },
+            library: LibraryStore(), progress: ProgressStore(), watched: WatchedStore(), isCurrent: { true },
+            libraryLoader: { _ in [] }, addonLoader: { _ in [] })
+        XCTAssertTrue(StremioSync.pullSucceeded(empty), empty)
+    }
+
     @MainActor
     func testLateEmailLoginCannotUndoSignOut() async throws {
         let session = stubSession()

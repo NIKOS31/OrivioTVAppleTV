@@ -995,10 +995,10 @@ struct CollectionView: View {
             if !genres.isEmpty {
                 OrivioDropdown(
                     title: "Genre",
-                    selection: genreFilter ?? "Tous",
-                    options: [OrivioDropdownOption("Tous")] + genres.map { OrivioDropdownOption($0) },
+                    selection: genreFilter ?? "",
+                    options: [OrivioDropdownOption("", "Tous")] + genres.map { OrivioDropdownOption($0) },
                     triggerWidth: 260
-                ) { genreFilter = $0 == "All" ? nil : $0 }
+                ) { genreFilter = $0.isEmpty ? nil : $0 }
             }
         }
     }

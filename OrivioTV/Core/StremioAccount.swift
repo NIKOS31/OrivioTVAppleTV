@@ -143,7 +143,7 @@ enum StremioAccountService {
         do {
             let (data, response) = try await session.data(from: url)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                return .failed("Stremio returned a server error.")
+                return .failed("Le serveur Stremio a répondu par une erreur.")
             }
             let r = try JSONDecoder().decode(Resp.self, from: data)
             if let key = r.result?.authKey, !key.isEmpty {
@@ -183,7 +183,7 @@ enum StremioAccountService {
         // as "couldn't reach Stremio".
         try throwIfAPIError(data)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw StremioAccountError.server("Stremio returned a server error.")
+            throw StremioAccountError.server("Le serveur Stremio a répondu par une erreur.")
         }
         let decoded = try JSONDecoder().decode(Resp.self, from: data)
         guard let key = decoded.result?.authKey, !key.isEmpty else {
@@ -501,6 +501,12 @@ enum StremioSync {
     }
     private(set) static var lastPulledItemMeta: [String: PulledItemMeta] = [:]
 
+    /// The one result `pull` returns when nothing was read. A caller must not
+    /// push after it, and must not test the text itself: translating it once
+    /// made every failed pull look like a success (build 59, never installed).
+    static let unreachable = "Stremio est injoignable"
+    static func pullSucceeded(_ result: String) -> Bool { result != unreachable }
+
     /// Pull the Stremio library and merge it into Orivio's Library / Continue
     /// Watching / Watched stores. One-way (Stremio → Orivio); non-destructive
     /// (`reconcile: false`) so it never deletes local items. Returns a summary.
@@ -523,7 +529,7 @@ enum StremioSync {
             items = try await libraryFetch
             addonDescriptors = (try? await addonFetch) ?? []
         } catch {
-            return "Stremio est injoignable"
+            return unreachable
         }
         guard !Task.isCancelled, isCurrent() else { return "Synchronisation annulée" }
 

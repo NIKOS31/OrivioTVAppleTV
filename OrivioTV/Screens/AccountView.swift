@@ -576,7 +576,7 @@ struct AccountView: View {
                 if let status = stremioStatus ?? stremio.lastSyncStatus {
                     Text(status)
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(status.hasPrefix("Couldn't") ? OrivioPrimitives.error : theme.palette.textTertiary)
+                        .foregroundStyle(stremioStatus != nil || !StremioSync.pullSucceeded(status) ? OrivioPrimitives.error : theme.palette.textTertiary)
                         .lineLimit(2)
                 }
             }
@@ -1335,7 +1335,7 @@ private struct AccountBackupImportView: View {
                 if let status {
                     Text(status)
                         .font(.system(size: 21, weight: .medium))
-                        .foregroundStyle(status.hasPrefix("Couldn't") ? OrivioPrimitives.error : theme.palette.textSecondary)
+                        .foregroundStyle(status.hasPrefix("Import") ? theme.palette.textSecondary : OrivioPrimitives.error)
                 }
 
                 HStack(spacing: OrivioSpacing.md) {

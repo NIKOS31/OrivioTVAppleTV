@@ -13,7 +13,7 @@ struct MediaServerPane: View {
     let onPlay: (PlaybackRequest) -> Void
     let onOpenShow: (MediaServerItem) -> Void
 
-    private enum Section: String, CaseIterable { case movies = "Movies", shows = "Séries" }
+    private enum Section: String, CaseIterable { case movies = "Films", shows = "Séries" }
     @State private var section: Section = .movies
     @State private var movies: [MediaServerItem] = []
     @State private var shows: [MediaServerItem] = []

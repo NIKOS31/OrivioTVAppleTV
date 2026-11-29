@@ -323,7 +323,7 @@ private struct DebridKeyEditor: View {
                 if let status {
                     Text(status)
                         .font(.system(size: 20))
-                        .foregroundStyle(status.hasPrefix("Valid") ? OrivioPrimitives.success : OrivioPrimitives.error)
+                        .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
                 HStack(spacing: OrivioSpacing.lg) {
@@ -601,7 +601,7 @@ private struct TMDBKeyEditor: View {
                 if let status {
                     Text(status)
                         .font(.system(size: 20))
-                        .foregroundStyle(status.hasPrefix("Valid") ? OrivioPrimitives.success : OrivioPrimitives.error)
+                        .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
                 HStack(spacing: OrivioSpacing.lg) {
@@ -836,7 +836,7 @@ private struct MDBListKeyEditor: View {
                 if let status {
                     Text(status)
                         .font(.system(size: 20))
-                        .foregroundStyle(status.hasPrefix("Valid") ? OrivioPrimitives.success : OrivioPrimitives.error)
+                        .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
                 HStack(spacing: OrivioSpacing.lg) {

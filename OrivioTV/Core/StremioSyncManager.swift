@@ -281,7 +281,7 @@ final class StremioSyncManager: ObservableObject {
                     isCurrent: isCurrent
                 )
                 guard isCurrent() else { return }
-                succeeded = !pullResult.hasPrefix("Couldn't")
+                succeeded = StremioSync.pullSucceeded(pullResult)
                 if succeeded { lastPulledSignature = signature }
             } else {
                 // The signature covers the `libraryItem` collection only, and

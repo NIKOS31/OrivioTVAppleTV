@@ -267,7 +267,7 @@ private struct JellyfinConnectPage: View {
                 if let status {
                     Text(status)
                         .font(.system(size: 20))
-                        .foregroundStyle(status == "Connected." ? OrivioPrimitives.success : OrivioPrimitives.error)
+                        .foregroundStyle(status == "Connecté." ? OrivioPrimitives.success : OrivioPrimitives.error)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 900)
                 }

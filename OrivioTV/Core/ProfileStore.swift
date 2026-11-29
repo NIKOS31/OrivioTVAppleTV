@@ -142,6 +142,8 @@ struct PinVerifyOutcome {
     /// Specific failure reason (e.g. sign-in required). Nil = generic
     /// "Incorrect PIN".
     var message: String? = nil
+    /// The account did not answer: says nothing about the code itself.
+    var unreachable = false
 }
 
 enum PinSetOutcome: Equatable {
@@ -464,6 +466,16 @@ final class ProfileStore: ObservableObject {
         // Local hash first: instant, and keeps locked profiles usable offline.
         if let hash = profiles.first(where: { $0.id == id })?.pinHash,
            Self.hashPin(pin) == hash {
+            // Changed on another device: the account refuses the old code, so
+            // this device forgets it and asks the account next time.
+            if accountAvailable, let verifier = pinVerifier {
+                Task {
+                    let outcome = await verifier(id, pin)
+                    guard !outcome.unlocked, !outcome.unreachable, outcome.retryAfterSeconds == 0,
+                          profiles.first(where: { $0.id == id })?.pinHash == hash else { return }
+                    cachePinHash(id: id, pin: nil)
+                }
+            }
             return PinVerifyOutcome(unlocked: true, retryAfterSeconds: 0)
         }
         // Server verify covers PINs set on another device (and rate limits).

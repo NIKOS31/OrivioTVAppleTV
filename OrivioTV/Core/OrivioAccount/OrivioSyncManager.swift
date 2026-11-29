@@ -706,7 +706,8 @@ final class OrivioSyncManager: ObservableObject {
         }
         profileStore.pinVerifier = { [weak self] id, pin in
             (try? await self?.verifyProfilePin(id: id, pin: pin))
-                ?? PinVerifyOutcome(unlocked: false, retryAfterSeconds: 0)
+                ?? PinVerifyOutcome(unlocked: false, retryAfterSeconds: 0,
+                                    message: "Compte injoignable. Vérifiez la connexion.", unreachable: true)
         }
         profileStore.pinSetter = { [weak self] id, pin, current in
             await self?.setProfilePin(id: id, pin: pin, currentPin: current) ?? .failure("Not signed in.")

@@ -792,6 +792,38 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertTrue(String(decoding: body, as: UTF8.self).hasPrefix("#EXTM3U"))
     }
 
+    /// A profile code changed elsewhere must stop working here.
+    @MainActor
+    func testARefusedProfileCodeIsForgottenAndAnOutageIsNot() async throws {
+        let store = ProfileStore()
+        let id = store.activeProfileID
+        store.accountAvailable = true
+        store.pinSetter = { _, _, _ in .success }
+        store.pinClearer = { _, _ in true }
+        let set = await store.setPin(id: id, pin: "1234", currentPin: nil)
+        XCTAssertEqual(set, .success)
+        var calls = 0
+        func unlocks() async throws -> Bool {
+            let before = calls
+            let outcome = await store.verifyPin(id: id, pin: "1234")
+            for _ in 0..<50 {
+                if calls > before { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+            return outcome.unlocked
+        }
+        store.pinVerifier = { _, _ in calls += 1; return PinVerifyOutcome(unlocked: false, retryAfterSeconds: 0, unreachable: true) }
+        let first = try await unlocks(), offline = try await unlocks()
+        XCTAssertTrue(first)
+        XCTAssertTrue(offline, "An outage must not lock the viewer out.")
+        store.pinVerifier = { _, _ in calls += 1; return PinVerifyOutcome(unlocked: false, retryAfterSeconds: 0) }
+        _ = try await unlocks()
+        let after = try await unlocks()
+        XCTAssertFalse(after, "The account refused this code.")
+        _ = await store.clearPin(id: id, currentPin: nil)
+    }
+
     @MainActor
     func testLateEmailLoginCannotUndoSignOut() async throws {
         let session = stubSession()

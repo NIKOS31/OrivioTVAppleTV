@@ -133,7 +133,7 @@ final class StreamBadgeStore: ObservableObject {
     /// Manual account sync, surfacing the result in `lastStatus`.
     func syncFromAccount() async {
         guard let remoteSync else {
-            lastStatus = "La synchronisation n’est pas encore prête"
+            lastStatus = "Account sync isn't ready yet"
             return
         }
         lastStatus = await remoteSync()
@@ -215,7 +215,7 @@ final class StreamBadgeStore: ObservableObject {
         // pastebin.com/<id> link (which serves an HTML page) fetches the JSON.
         let trimmed = Self.normalizePasteURL(urlString.trimmingCharacters(in: .whitespacesAndNewlines))
         guard let url = URL(string: trimmed), url.scheme?.hasPrefix("http") == true else {
-            lastStatus = "Saisissez une adresse http(s) valide"
+            lastStatus = "Enter a valid http(s) URL"
             return lastStatus
         }
         do {
@@ -224,7 +224,7 @@ final class StreamBadgeStore: ObservableObject {
             let (data, _) = try await URLSession.shared.data(for: request)
             let count = try Self.parseFilters(from: data).count
             guard count > 0 else {
-                lastStatus = "Ce pack ne contient aucun filtre utilisable"
+                lastStatus = "No usable filters in that config"
                 return lastStatus
             }
             NTVSecurePreferences.standard.set(trimmed, forKey: scopedURLKey)
@@ -235,7 +235,7 @@ final class StreamBadgeStore: ObservableObject {
             if !suppressChange { onLocalChange?() }
             return nil
         } catch {
-            lastStatus = "Échec de l’importation : \(error.localizedDescription)"
+            lastStatus = "Import failed: \(error.localizedDescription)"
             return lastStatus
         }
     }

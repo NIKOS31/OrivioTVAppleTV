@@ -397,7 +397,7 @@ enum TraktService {
             }
             return .authorized(access: token.access_token, refresh: token.refresh_token)
         case 400: return .pending            // authorization pending
-        case 404: return .failed("Code d’appareil incorrect")
+        case 404: return .failed("Invalid device code")
         case 409: return .pending            // already used, keep polling briefly
         case 410: return .expired            // code expired
         case 418: return .failed("Login denied")

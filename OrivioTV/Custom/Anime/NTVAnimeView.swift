@@ -507,9 +507,11 @@ private struct NTVAnimeFeature: View {
             Text(media.displayTitle)
                 .font(.system(size: titleSize, weight: .semibold))
                 .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.75)
-            Text([media.formatLabel, media.episodes.map { "\($0) épisodes" }].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 25, weight: .medium))
-                .foregroundStyle(NTVDesign.textSecondary).lineLimit(1)
+            NTVTinted { tint in
+                Text([media.formatLabel, media.episodes.map { "\($0) épisodes" }].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary).lineLimit(1)
+            }
             Text(verbatim: media.summary)
                 .font(.system(size: synopsisSize)).lineLimit(2, reservesSpace: true)
                 .foregroundStyle(NTVDesign.textSecondary)

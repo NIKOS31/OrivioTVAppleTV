@@ -922,6 +922,8 @@ struct StreamsView: View {
 
     /// Set once an automatic flow has finished with the loading screen; until
     /// then `autoLinkResolving` follows `autoLinkArmed`.
+    /// Colour of this title's artwork (Lumière), observed by the backdrop only.
+    @State private var artworkTint = NTVCanvasTint()
     @State private var autoLinkResolvingLatch: Bool?
 
     /// An automatic pick fired and this page has asked to be popped. The pop is
@@ -1818,14 +1820,24 @@ struct StreamsView: View {
     private var backdrop: some View {
         GeometryReader { geo in
             ZStack {
+                NTVTintObserver(store: artworkTint) { $0?.deep ?? Color.clear }
                 if !isNTV || perf.settings.heroBackdrop {
-                    RemoteImage(url: viewModel.meta.background ?? viewModel.meta.poster,
-                            maxPixels: PerformanceProfile.backdropPixelCap)
+                    let artwork = viewModel.meta.background ?? viewModel.meta.poster
+                    RemoteImage(url: artwork, maxPixels: PerformanceProfile.backdropPixelCap,
+                                onImage: { image in
+                                    guard isNTV, let artwork else { return }
+                                    artworkTint.show(artwork)
+                                    await artworkTint.learn(image, for: artwork)
+                                })
                     .frame(width: geo.size.width, height: geo.size.height)
                     .opacity(isNTV ? 0.24 : 0.5)
                 }
-                HeroGradient(background: theme.palette.background, fullBleed: true)
-                if isNTV { NTVDesign.background.opacity(0.28) }
+                NTVTintObserver(store: artworkTint) { tint in
+                    HeroGradient(background: tint?.deep ?? theme.palette.background, fullBleed: true)
+                }
+                if isNTV {
+                    NTVTintObserver(store: artworkTint) { ($0?.deep ?? NTVDesign.background).opacity(0.28) }
+                }
             }
         }
         .ignoresSafeArea()

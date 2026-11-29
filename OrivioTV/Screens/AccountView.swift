@@ -370,8 +370,14 @@ struct AccountView: View {
                     syncStremioNow()
                 }
                 actionRow("Se déconnecter", icon: "rectangle.portrait.and.arrow.right", focus: .stremioDisconnect) {
-                    stremio.signOut()
-                    focusedControl = .stremioSignIn
+                    confirmStremioSignOut = true
+                }
+                .alert("Se déconnecter de Stremio ?", isPresented: $confirmStremioSignOut) {
+                    Button("Se déconnecter", role: .destructive) {
+                        stremio.signOut()
+                        focusedControl = .stremioSignIn
+                    }
+                    Button("Annuler", role: .cancel) {}
                 }
             } else {
                 actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", icon: "qrcode", focus: .stremioSignIn) {
@@ -462,6 +468,7 @@ struct AccountView: View {
     }
 
     @State private var confirmSignOut = false
+    @State private var confirmStremioSignOut = false
     @State private var syncing = false
     @State private var syncStatus: String?
     @State private var syncLog: [OrivioSyncLogEntry] = []

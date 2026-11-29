@@ -185,16 +185,16 @@ final class TraktSyncManager: ObservableObject {
             return
         }
         var parts: [String] = []
+        var failed = false
         if trakt.syncWatchHistory {
-            let n = await syncWatchHistory(token: token, profile: profile)
-            parts.append("\(n) history")
+            if let n = await syncWatchHistory(token: token, profile: profile) { parts.append("\(n) vus") } else { failed = true }
             // Next Up is built from this history, so the dropped list rides
             // the same switch.
             await refreshDroppedShows(token: token, profile: profile)
         }
         if trakt.syncPlayback {
             let n = await pullPlayback(token: token, profile: profile)
-            if n > 0 { parts.append("\(n) in-progress") }
+            if let n { if n > 0 { parts.append("\(n) à reprendre") } } else { failed = true }
         }
         guard profileStillActive(profile) else {
             NSLog("[OrivioTrakt] runSync abandoned — profile switched mid-run")
@@ -204,20 +204,23 @@ final class TraktSyncManager: ObservableObject {
         // the two phases above (LibraryStore and RatingsStore respectively), so
         // they run together. History and playback stay sequential: both write
         // progress/watched state and the order between them is load-bearing.
-        async let watchlistCount: Int? = trakt.syncWatchlist ? await syncWatchlist(token: token, profile: profile) : nil
+        let wantsWatchlist = trakt.syncWatchlist
+        async let watchlistCount: Int? = wantsWatchlist ? await syncWatchlist(token: token, profile: profile) : nil
         async let ratingsCount: Int? = trakt.syncRatings ? await syncRatings(token: token, profile: profile) : nil
-        if let n = await watchlistCount { parts.append("\(n) watchlist") }
-        if let n = await ratingsCount { parts.append("\(n) ratings") }
+        if let n = await watchlistCount { parts.append("\(n) à voir") } else if wantsWatchlist { failed = true }
+        if let n = await ratingsCount { parts.append("\(n) notes") }
         NSLog("[OrivioTrakt] runSync done: %@", parts.joined(separator: ", "))
-        trakt.setSyncStatus(parts.isEmpty ? "Trakt: nothing to sync" : "Trakt synced (\(parts.joined(separator: ", ")))")
+        trakt.setSyncStatus(failed ? "Trakt n’a pas répondu partout, nouvel essai automatique"
+                            : parts.isEmpty ? "Rien à synchroniser avec Trakt"
+                            : "Trakt à jour : \(parts.joined(separator: ", "))")
     }
 
     /// Two-way watch history. Pull Trakt → add missing locally; push local
     /// items Trakt doesn't have. Returns the count pulled.
-    private func syncWatchHistory(token: String, profile: Int) async -> Int {
+    private func syncWatchHistory(token: String, profile: Int) async -> Int? {
         // nil = the fetch FAILED. Skip the phase rather than treat an outage as
         // an empty history, which would push every local row to Trakt.
-        guard let remote = await TraktService.watchedHistory(accessToken: token) else { return 0 }
+        guard let remote = await TraktService.watchedHistory(accessToken: token) else { return nil }
         guard profileStillActive(profile) else { return 0 }
         let clearedAt = WatchHistoryClearState.clearedAt
         // The transform is O(remote × local) value work — struct building,
@@ -304,12 +307,12 @@ final class TraktSyncManager: ObservableObject {
     /// with meta for artwork + runtime — then push LOCAL Continue Watching rows
     /// Trakt is missing (scrobble-pause sets their playback position there).
     /// Returns count pulled.
-    private func pullPlayback(token: String, profile: Int) async -> Int {
+    private func pullPlayback(token: String, profile: Int) async -> Int? {
         // Keep anything genuinely in progress — dropping ≤1% hid barely-started
         // titles that Trakt showed. ≥95% still counts as finished, matching the
         // player's own auto-clear threshold. nil = the fetch FAILED — bail out
         // entirely rather than mistaking an outage for an empty list.
-        guard let remote = await TraktService.playbackProgress(accessToken: token) else { return 0 }
+        guard let remote = await TraktService.playbackProgress(accessToken: token) else { return nil }
         guard profileStillActive(profile) else { return 0 }
         let clearedAt = WatchHistoryClearState.clearedAt
         let items = remote.filter { item in
@@ -498,7 +501,7 @@ final class TraktSyncManager: ObservableObject {
         // other source (Stremio imports carry their original watch time), which
         // is a far bigger hammer than the user asked for.
         NSLog("[OrivioTrakt] cleared %d of %d playback rows", removed, rows.count)
-        trakt.setSyncStatus("Cleared \(removed) Trakt continue-watching rows")
+        trakt.setSyncStatus("\(removed) titres retirés de « Continuer à regarder » sur Trakt")
         return removed
     }
 
@@ -518,9 +521,9 @@ final class TraktSyncManager: ObservableObject {
 
     /// Two-way watchlist ↔ Library. Pull Trakt → add missing to Library
     /// (enriched); push local-only Library items to the watchlist.
-    private func syncWatchlist(token: String, profile: Int) async -> Int {
+    private func syncWatchlist(token: String, profile: Int) async -> Int? {
         // nil = the fetch failed; see syncWatchHistory.
-        guard let remote = await TraktService.watchlist(accessToken: token) else { return 0 }
+        guard let remote = await TraktService.watchlist(accessToken: token) else { return nil }
         guard profileStillActive(profile) else { return 0 }
         let missing: [(item: TraktService.SyncItem, id: String)] = remote.compactMap { s in
             guard let id = localID(from: s), !library.contains(id: id, type: s.type) else { return nil }
@@ -574,10 +577,18 @@ final class TraktSyncManager: ObservableObject {
         // every title it knows — an unrated one should still receive ours.
         let remoteIDs = Set(remote.filter { $0.rating != nil }.flatMap(localIDs(from:)))
         let pushable = ratings.allForSync()
-            .filter { !remoteIDs.contains($0.metaID) }
+            .filter { !remoteIDs.contains($0.metaID) && Self.ratingsWereRead(remote, type: $0.type) }
             .compactMap { r -> TraktService.SyncItem? in syncItem(metaID: r.metaID, type: r.type, rating: r.rating) }
         if !pushable.isEmpty { _ = await TraktService.addRatings(pushable, accessToken: token) }
         return remote.count
+    }
+
+    /// `TraktService.ratings` answers a failed fetch with an empty list, and
+    /// pushing over it would replace newer ratings made elsewhere.
+    /// shortcut: a kind with no rating yet on Trakt only receives new ones, not
+    /// the backlog; lift once the service reports failures.
+    nonisolated static func ratingsWereRead(_ remote: [TraktService.SyncItem], type: String) -> Bool {
+        remote.contains { ($0.type == "movie") == (type == "movie") }
     }
 
     // MARK: - Immediate push (watchlist / ratings)
@@ -691,9 +702,13 @@ final class TraktSyncManager: ObservableObject {
         if let existing = refreshTask {
             return await existing.value ?? trakt.accessToken
         }
+        let profile = trakt.profileID
         let task = Task { [trakt] () -> String? in
             guard let refresh = trakt.refreshToken,
                   let fresh = await TraktService.refreshToken(refresh) else { return nil }
+            // The store now belongs to another profile's login: writing here
+            // would sign that profile into this one's Trakt account.
+            guard !trakt.perProfileAccounts || trakt.profileID == profile else { return nil }
             trakt.store(access: fresh.access, refresh: fresh.refresh)
             return fresh.access
         }

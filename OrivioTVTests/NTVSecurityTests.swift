@@ -710,6 +710,52 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertTrue(StremioSync.pullSucceeded(empty), empty)
     }
 
+    /// Stremio answers an error with HTTP 200: unread is never empty.
+    func testStremioErrorBodiesAreNotEmptyCollections() throws {
+        for body in [#"{"error":{"message":"internal"},"result":null}"#, #"{"result":null}"#, "{}", "[]", "oops"] {
+            XCTAssertThrowsError(try StremioAccountService.decodeLibrary(Data(body.utf8)), body)
+            XCTAssertThrowsError(try StremioAccountService.decodeAddons(Data(body.utf8)), body)
+        }
+        XCTAssertTrue(try StremioAccountService.decodeLibrary(Data(#"{"result":[]}"#.utf8)).isEmpty)
+        XCTAssertEqual(try StremioAccountService.decodeLibrary(Data(#"{"result":[{"_id":"tt1","type":"movie","name":"A"}]}"#.utf8)).map(\.id), ["tt1"])
+        XCTAssertTrue(try StremioAccountService.decodeAddons(Data(#"{"result":{"addons":[]}}"#.utf8)).isEmpty)
+        XCTAssertEqual(try StremioAccountService.decodeAddons(Data(#"{"result":{"addons":[{"transportUrl":"https://a.example.invalid/manifest.json"}]}}"#.utf8)).count, 1)
+    }
+
+    /// `addonCollectionSet` replaces the account's list on every device.
+    @MainActor
+    func testStremioAddonsArePushedOnlyOverAFullyReadList() throws {
+        let url = "https://a.example.invalid/manifest.json"
+        let manifest = try JSONDecoder().decode(AddonManifest.self, from: Data(#"{"id":"a","name":"A","version":"1","resources":[],"types":[],"catalogs":[]}"#.utf8))
+        let ready = InstalledAddon(manifestURL: url, manifest: manifest, enabled: true)
+        let unreachable = InstalledAddon(manifestURL: url, manifest: .placeholder(manifestURL: url), enabled: true)
+        XCTAssertFalse(StremioSync.mayPushAddons([ready], pulled: nil), "The account's list was never read.")
+        XCTAssertTrue(StremioSync.mayPushAddons([ready], pulled: [ready.baseURL]))
+        XCTAssertTrue(StremioSync.mayPushAddons([ready], pulled: []))
+        XCTAssertFalse(StremioSync.mayPushAddons([unreachable], pulled: [unreachable.baseURL]),
+                       "An add-on that is down must not be removed from the account.")
+        XCTAssertTrue(StremioSync.mayPushAddons([unreachable], pulled: []), "A local-only dead add-on blocks nothing.")
+    }
+
+    /// SIMKL's watchlist push moves titles: a malformed library is not empty.
+    func testMalformedSimklLibraryIsNotEmpty() {
+        XCTAssertNil(SimklService.decodeItems(Data(#"{"movies":{"unexpected":true}}"#.utf8)))
+        XCTAssertNil(SimklService.decodeItems(Data("oops".utf8)))
+        XCTAssertEqual(SimklService.decodeItems(Data())?.count, 0)
+        XCTAssertEqual(SimklService.decodeItems(Data(#"{"movies":null}"#.utf8))?.count, 0)
+        let one = SimklService.decodeItems(Data(#"{"movies":[{"status":"completed","movie":{"title":"A","ids":{"imdb":"tt1"}}}]}"#.utf8))
+        XCTAssertEqual(one?.first?.imdb, "tt1")
+        XCTAssertEqual(one?.first?.status, "completed")
+    }
+
+    /// A failed Trakt ratings fetch looks empty: nothing may be pushed over it.
+    func testTraktRatingsArePushedOnlyForKindsThatWereRead() {
+        let movie = TraktService.SyncItem(imdb: "tt1", type: "movie", title: "A", rating: 8)
+        XCTAssertFalse(TraktSyncManager.ratingsWereRead([], type: "movie"))
+        XCTAssertTrue(TraktSyncManager.ratingsWereRead([movie], type: "movie"))
+        XCTAssertFalse(TraktSyncManager.ratingsWereRead([movie], type: "series"))
+    }
+
     @MainActor
     func testLateEmailLoginCannotUndoSignOut() async throws {
         let session = stubSession()

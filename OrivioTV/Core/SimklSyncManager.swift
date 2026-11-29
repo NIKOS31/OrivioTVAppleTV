@@ -197,7 +197,7 @@ final class SimklSyncManager: ObservableObject {
         if !pushRetryNeeded, let stamp, let last = lastCleanRunActivity,
            last.token == token, last.profile == profile, last.stamp == stamp {
             NSLog("[OrivioSimkl] runSync skipped — no SIMKL activity since the last clean sync")
-            simkl.setSyncStatus("SIMKL: up to date")
+            simkl.setSyncStatus("SIMKL à jour")
             return
         }
         // This run reconciles in full; failures below re-arm the flag.
@@ -238,7 +238,7 @@ final class SimklSyncManager: ObservableObject {
             // would send someone to check their network over and over when the
             // fix is to sign in again.
             let reason = await SimklService.checkToken(token) == .unauthorized
-                ? "SIMKL rejected this login — sign in again"
+                ? "Session SIMKL expirée, reconnectez-vous"
                 : "SIMKL injoignable, rien n’a été modifié"
             NSLog("[OrivioSimkl] runSync aborted — %@", reason)
             simkl.setSyncStatus(reason)
@@ -251,24 +251,24 @@ final class SimklSyncManager: ObservableObject {
         }
         var parts: [String] = []
         if simkl.syncWatchHistory {
-            parts.append("\(await syncWatchHistory(remote: remote, token: token, profile: profile)) history")
+            parts.append("\(await syncWatchHistory(remote: remote, safeToPush: pushableTypes, token: token, profile: profile)) vus")
         }
         if simkl.syncWatchlist {
             guard profileStillActive(profile) else { return }
-            parts.append("\(await syncWatchlist(remote: remote, safeToPush: pushableTypes, token: token, profile: profile)) watchlist")
+            parts.append("\(await syncWatchlist(remote: remote, safeToPush: pushableTypes, token: token, profile: profile)) à voir")
         }
         if simkl.syncRatings {
             guard profileStillActive(profile) else { return }
-            parts.append("\(await syncRatings(remote: remote, token: token)) ratings")
+            parts.append("\(await syncRatings(remote: remote, safeToPush: pushableTypes, token: token)) notes")
         }
         if simkl.syncContinueWatching {
             guard profileStillActive(profile) else { return }
-            parts.append("\(await syncContinueWatching(remote: remote, profile: profile)) continue watching")
+            parts.append("\(await syncContinueWatching(remote: remote, profile: profile)) à reprendre")
         }
         NSLog("[OrivioSimkl] runSync done: %@", parts.joined(separator: ", "))
         simkl.setSyncStatus(parts.isEmpty
-                            ? "SIMKL: nothing to sync"
-                            : "SIMKL synced (\(parts.joined(separator: ", ")))")
+                            ? "Rien à synchroniser avec SIMKL"
+                            : "SIMKL à jour : \(parts.joined(separator: ", "))")
 
         // Only a clean run earns the gate: all three libraries read, no push
         // failed (a concurrent hook push can flip the flag mid-run — that
@@ -300,7 +300,7 @@ final class SimklSyncManager: ObservableObject {
     /// both the shows AND anime fetches — SIMKL files anime separately, and a
     /// series absent from a successful shows fetch could still be sitting in
     /// an anime bucket that failed.
-    private struct SafePushTypes {
+    private struct SafePushTypes: Sendable {
         let movies: Bool
         let series: Bool
         func allows(_ type: String) -> Bool { type == "movie" ? movies : series }
@@ -308,7 +308,8 @@ final class SimklSyncManager: ObservableObject {
 
     /// Two-way watch history. Pull SIMKL → add anything missing locally; push
     /// local items SIMKL doesn't have. Returns the count pulled.
-    private func syncWatchHistory(remote: [SimklService.SyncItem], token: String, profile: Int) async -> Int {
+    private func syncWatchHistory(remote: [SimklService.SyncItem], safeToPush: SafePushTypes,
+                                  token: String, profile: Int) async -> Int {
         guard profileStillActive(profile) else { return 0 }
         let clearedAt = WatchHistoryClearState.clearedAt
         // Snapshot local rows BEFORE the merge below: a row the merge adds is
@@ -343,7 +344,7 @@ final class SimklSyncManager: ObservableObject {
                 localIDs(from: s).map { WatchedItem.key(contentID: $0, season: s.season, episode: s.episode) }
             })
             let pushable = localRows
-                .filter { !remoteKeys.contains($0.key) }
+                .filter { !remoteKeys.contains($0.key) && safeToPush.allows($0.contentType) }
                 .compactMap(syncItem(from:))
             return (remoteItems, pushable)
         }.value
@@ -421,7 +422,7 @@ final class SimklSyncManager: ObservableObject {
     /// which now spans every status bucket, so a rating on a show still being
     /// watched (or on hold) pulls in too, and blocks the push from stamping a
     /// local rating over it.
-    private func syncRatings(remote: [SimklService.SyncItem], token: String) async -> Int {
+    private func syncRatings(remote: [SimklService.SyncItem], safeToPush: SafePushTypes, token: String) async -> Int {
         let mapped: [(metaID: String, type: String, rating: Int)] = remote.compactMap { s in
             // Show-level rows only — SIMKL rates titles, not episodes.
             guard s.season == nil, let id = localID(from: s), let r = s.rating else { return nil }
@@ -437,7 +438,7 @@ final class SimklSyncManager: ObservableObject {
         let remoteIDs = Set(remote.filter { $0.season == nil && $0.rating != nil }
                                   .flatMap(localIDs(from:)))
         let pushable = ratings.allForSync()
-            .filter { !remoteIDs.contains($0.metaID) }
+            .filter { !remoteIDs.contains($0.metaID) && safeToPush.allows($0.type) }
             .compactMap { syncItem(metaID: $0.metaID, type: $0.type, rating: $0.rating) }
         if !pushable.isEmpty, !(await SimklService.addRatings(pushable, accessToken: token)) {
             pushRetryNeeded = true

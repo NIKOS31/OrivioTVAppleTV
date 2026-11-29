@@ -243,24 +243,36 @@ enum StremioAccountService {
 
     /// The full `libraryItem` datastore (library + progress + watched, all in one).
     static func fetchLibrary(authKey: String) async throws -> [StremioLibraryItem] {
-        struct Resp: Decodable { let result: [StremioLibraryItem]? }
         let (data, _) = try await post("/api/datastoreGet",
             ["authKey": authKey, "collection": "libraryItem", "all": true])
-        let decoder = JSONDecoder()
-        return (try decoder.decode(Resp.self, from: data)).result ?? []
+        return try decodeLibrary(data)
+    }
+
+    /// Stremio reports an error with HTTP 200 and no `result`. That is an
+    /// unread library, never an empty one: the push that follows would replace
+    /// every row without the playback state it holds there.
+    static func decodeLibrary(_ data: Data) throws -> [StremioLibraryItem] {
+        struct Resp: Decodable { let result: [StremioLibraryItem]? }
+        try throwIfAPIError(data)
+        guard let items = try JSONDecoder().decode(Resp.self, from: data).result else {
+            throw StremioAccountError.server("Réponse Stremio illisible.")
+        }
+        return items
     }
 
     static func fetchAddonCollection(authKey: String) async throws -> [StremioAddonDescriptor] {
-        struct AddonCollection: Decodable { let addons: [StremioAddonDescriptor?]? }
-        struct APIError: Decodable { let message: String? }
-        struct Resp: Decodable { let result: AddonCollection?; let error: APIError? }
-
         let (data, _) = try await post("/api/addonCollectionGet", ["authKey": authKey])
-        let response = try JSONDecoder().decode(Resp.self, from: data)
-        if let message = response.error?.message, !message.isEmpty {
-            throw StremioAccountError.server("Stremio a refusé la requête. Vérifiez votre connexion ou vos identifiants.")
+        return try decodeAddons(data)
+    }
+
+    static func decodeAddons(_ data: Data) throws -> [StremioAddonDescriptor] {
+        struct AddonCollection: Decodable { let addons: [StremioAddonDescriptor?]? }
+        struct Resp: Decodable { let result: AddonCollection? }
+        try throwIfAPIError(data)
+        guard let result = try JSONDecoder().decode(Resp.self, from: data).result else {
+            throw StremioAccountError.server("Réponse Stremio illisible.")
         }
-        return (response.result?.addons ?? [])
+        return (result.addons ?? [])
             .compactMap { $0 }
             .filter { !$0.transportUrl.isEmpty }
     }
@@ -527,7 +539,9 @@ enum StremioSync {
         let addonDescriptors: [StremioAddonDescriptor]
         do {
             items = try await libraryFetch
-            addonDescriptors = (try? await addonFetch) ?? []
+            let fetched = try? await addonFetch
+            if let fetched, !Task.isCancelled, isCurrent() { noteAddonsRead(fetched) }
+            addonDescriptors = fetched ?? []
         } catch {
             return unreachable
         }
@@ -729,7 +743,8 @@ enum StremioSync {
             .map(\.manifestURL)
             .joined(separator: "\n")
         var addonsSent = false
-        if addonSignature != lastPushedAddonSignature {
+        if addonSignature != lastPushedAddonSignature,
+           mayPushAddons(addonManager.addons, pulled: pulledAddons) {
             do {
                 try await StremioAccountService.setAddonCollection(authKey: authKey, addons: addonManager.addons)
                 guard !Task.isCancelled, isCurrent() else { return cancelled }
@@ -817,8 +832,25 @@ enum StremioSync {
     private(set) static var lastPushedRowHashes: [String: String] = [:]
     private(set) static var lastPushedAddonSignature: String?
 
+    /// Add-ons this account listed when last read; nil until a read succeeds.
+    private(set) static var pulledAddons: Set<String>?
+
+    static func noteAddonsRead(_ descriptors: [StremioAddonDescriptor]) {
+        pulledAddons = Set(descriptors.map { InstalledAddon.baseURL(forManifestURL: $0.transportUrl) })
+    }
+
+    /// `addonCollectionSet` replaces the account's whole list, so it must not
+    /// run before that list was read, nor while an add-on of the account is
+    /// unreachable: a placeholder is left out of the payload, which would
+    /// remove it from Stremio for every device.
+    static func mayPushAddons(_ addons: [InstalledAddon], pulled: Set<String>?) -> Bool {
+        guard let pulled else { return false }
+        return !addons.contains { $0.manifest.isPlaceholder && pulled.contains($0.baseURL) }
+    }
+
     /// A different Stremio account signed in: nothing sent before applies.
     static func resetPushCache() {
+        pulledAddons = nil
         lastPushedRowHashes = [:]
         lastPushedAddonSignature = nil
         lastPulledStates = [:]

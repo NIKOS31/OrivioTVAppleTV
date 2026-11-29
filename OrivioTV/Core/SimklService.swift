@@ -491,6 +491,11 @@ extension SimklService {
             NSLog("[OrivioSimkl] all-items %@ → HTTP %d", path, http.statusCode)
             return nil
         }
+        return decodeItems(data)
+    }
+
+    /// nil = unreadable, never an empty library.
+    static func decodeItems(_ data: Data) -> [SyncItem]? {
         guard !data.isEmpty else { return [] }
         // Decode straight into lightweight structs rather than
         // JSONSerialization's `[String: Any]`. That object graph is several
@@ -570,15 +575,15 @@ extension SimklService {
 
         enum CodingKeys: String, CodingKey { case movies, shows, anime }
 
-        // Each bucket independently, so a malformed one (a shape SIMKL changed)
-        // yields nil for THAT bucket and leaves the other two usable — the
-        // tolerance the old `root[bucket] as? [[String: Any]] else continue`
-        // gave. A synthesized init would fail the whole response instead.
+        // A missing bucket is empty, a malformed one fails the response: read
+        // as empty, it would push every local title of that kind, and the
+        // watchlist push MOVES titles to plan-to-watch. Each request asks for
+        // one bucket, so the others stay usable.
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            movies = try? c.decode([Row].self, forKey: .movies)
-            shows = try? c.decode([Row].self, forKey: .shows)
-            anime = try? c.decode([Row].self, forKey: .anime)
+            movies = try c.decodeIfPresent([Row].self, forKey: .movies)
+            shows = try c.decodeIfPresent([Row].self, forKey: .shows)
+            anime = try c.decodeIfPresent([Row].self, forKey: .anime)
         }
 
         struct Row: Decodable {

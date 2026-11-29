@@ -289,9 +289,9 @@ final class StremioSyncManager: ObservableObject {
                 // on stremio.com never changes it. Fetch that (one small
                 // request) even on an "unchanged" tick, or add-ons added on
                 // another device never arrive here.
-                if let descriptors = try? await StremioAccountService.fetchAddonCollection(authKey: key),
-                   !descriptors.isEmpty {
+                if let descriptors = try? await StremioAccountService.fetchAddonCollection(authKey: key) {
                     guard isCurrent() else { return }
+                    StremioSync.noteAddonsRead(descriptors)
                     let states = descriptors
                         .filter { !$0.transportUrl.isEmpty }
                         .map { AddonManager.RemoteAddonState(manifestURL: $0.transportUrl, enabled: true) }

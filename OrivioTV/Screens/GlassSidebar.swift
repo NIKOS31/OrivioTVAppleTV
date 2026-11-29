@@ -356,10 +356,13 @@ struct GlassSidebar: View {
         // Opening dims the page's leading edge so the labels read over any
         // artwork; opacity only, nothing behind it is laid out again.
         .background(alignment: .leading) {
-            LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0),
-                                   .init(color: .black.opacity(0.80), location: 0.38),
-                                   .init(color: .black.opacity(0.35), location: 0.7),
-                                   .init(color: .clear, location: 1)],
+            // Opaque behind the labels: page text must never show through them.
+            LinearGradient(stops: [.init(color: .black, location: 0),
+                                   .init(color: .black.opacity(0.99), location: 0.36),
+                                   .init(color: .black.opacity(0.86), location: 0.52),
+                                   .init(color: .black.opacity(0.48), location: 0.72),
+                                   .init(color: .black.opacity(0.16), location: 0.88),
+                                   .init(color: .black.opacity(0), location: 1)],
                            startPoint: .leading, endPoint: .trailing)
                 .frame(width: NTVDesign.sidebarExpandedWidth + 640)
                 .frame(maxHeight: .infinity)

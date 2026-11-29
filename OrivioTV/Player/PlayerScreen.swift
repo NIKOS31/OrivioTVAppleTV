@@ -1023,7 +1023,7 @@ struct UpNextOverlay: View {
                     .clipShape(RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous))
 
                 VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
-                    Text("Up Next")
+                    Text("À suivre")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(theme.palette.secondary)
                     if let line = viewModel.upNextLine {
@@ -1060,9 +1060,9 @@ struct UpNextOverlay: View {
                             HStack(spacing: OrivioSpacing.sm) {
                                 Image(systemName: "play.fill")
                                 if let count = viewModel.upNextCountdown {
-                                    Text("Play Next Episode · \(count)s")
+                                    Text("Épisode suivant · \(count) s")
                                 } else {
-                                    Text("Play Next Episode")
+                                    Text("Épisode suivant")
                                 }
                             }
                             .font(.system(size: 24, weight: .semibold))
@@ -1074,15 +1074,15 @@ struct UpNextOverlay: View {
                             Button {
                                 viewModel.playUpNextChoosingSource()
                             } label: {
-                                Label("Select Source", systemImage: "list.bullet")
+                                Label("Choisir une source", systemImage: "list.bullet")
                             }
                             Button {
                                 viewModel.markUpNextWatched()
                             } label: {
-                                Label("Mark as Watched", systemImage: "checkmark.circle")
+                                Label("Marquer comme vu", systemImage: "checkmark.circle")
                             }
                         }
-                        Button("Cancel") { viewModel.dismissUpNext() }
+                        Button("Annuler") { viewModel.dismissUpNext() }
                             .font(.system(size: 24, weight: .semibold))
                     }
                     .padding(.top, OrivioSpacing.xs)
@@ -1109,20 +1109,20 @@ struct StillWatchingOverlay: View {
                 Image(systemName: "eye.fill")
                     .font(.system(size: 52))
                     .foregroundStyle(theme.palette.secondary)
-                Text("Still watching?")
+                Text("Vous regardez toujours ?")
                     .font(.system(size: 42, weight: .bold))
                     .foregroundStyle(.white)
                 if let line = viewModel.upNextLine {
-                    Text("Up next: \(line)")
+                    Text("À suivre : \(line)")
                         .font(.system(size: 24))
                         .foregroundStyle(.white.opacity(0.8))
                         .multilineTextAlignment(.center)
                 }
                 HStack(spacing: OrivioSpacing.lg) {
-                    Button("Continue Watching") { viewModel.confirmStillWatching() }
+                    Button("Continuer") { viewModel.confirmStillWatching() }
                         .font(.system(size: 25, weight: .semibold))
                         .focused($continueFocused)
-                    Button("Exit", action: exit)
+                    Button("Quitter", action: exit)
                         .font(.system(size: 25, weight: .semibold))
                 }
                 .padding(.top, OrivioSpacing.md)
@@ -1149,17 +1149,17 @@ struct PostPlayOverlay: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                Text("Finished")
+                Text("Lecture terminée")
                     .font(.system(size: 24))
                     .foregroundStyle(.white.opacity(0.7))
                 HStack(spacing: OrivioSpacing.lg) {
                     Button {
                         viewModel.replay()
                     } label: {
-                        Label("Replay", systemImage: "arrow.counterclockwise")
+                        Label("Revoir", systemImage: "arrow.counterclockwise")
                             .font(.system(size: 25, weight: .semibold))
                     }
-                    Button("Close", action: exit)
+                    Button("Fermer", action: exit)
                         .font(.system(size: 25, weight: .semibold))
                         .focused($closeFocused)
                 }

@@ -63,7 +63,7 @@ struct NTVTwitchView: View {
                     .buttonStyle(NTVActionButtonStyle())
                     .focused($focused, equals: .connect)
                     .accessibilityIdentifier("ntv.twitch.connect")
-                Text("Les directs publics se lisent dans nTV. La lecture Twitch est expérimentale et peut être temporairement indisponible.")
+                Text("Les directs publics se lisent dans nTV.")
                     .font(.system(size: 21)).foregroundStyle(NTVDesign.textSecondary)
                 Spacer()
             case .authorizing:
@@ -156,8 +156,6 @@ struct NTVTwitchView: View {
                     .focused($focused, equals: .search)
                     .accessibilityIdentifier("ntv.twitch.search")
                 Spacer()
-                Text("Directs publics · lecture expérimentale")
-                    .font(.system(size: 19)).foregroundStyle(NTVDesign.textSecondary)
             }
             .buttonStyle(NTVActionButtonStyle())
             if searching {

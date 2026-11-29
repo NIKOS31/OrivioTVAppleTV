@@ -9,10 +9,10 @@ struct StremioConnectPage: View {
     var body: some View {
         VStack(spacing: OrivioSpacing.xl) {
             VStack(spacing: OrivioSpacing.sm) {
-                Text("Connect Stremio")
+                Text("Connecter Stremio")
                     .font(.system(size: 48, weight: .heavy))
                     .foregroundStyle(theme.palette.textPrimary)
-                Text("Scan the code with your phone, or open \(code.link) and sign in to your Stremio account.")
+                Text("Scannez le code avec votre téléphone, ou ouvrez \(code.link) et connectez-vous à votre compte Stremio.")
                     .font(.system(size: 24))
                     .foregroundStyle(theme.palette.textSecondary)
                     .multilineTextAlignment(.center)

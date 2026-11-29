@@ -435,7 +435,7 @@ struct InfuseInfoPanel: View {
 
     private static func bytes(_ count: Int64) -> String {
         let mb = Double(count) / 1_048_576
-        return mb >= 1024 ? String(format: "%.1f GB", mb / 1024)
+        return mb >= 1024 ? String(format: "%.1f Go", mb / 1024).replacingOccurrences(of: ".", with: ",")
             : String(format: "%.0f MB", mb)
     }
 

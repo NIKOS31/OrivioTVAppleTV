@@ -322,23 +322,28 @@ struct SettingsDetailHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: OrivioSpacing.md) {
-                // Accent spine — a bold vertical bar that anchors the title and
-                // sets the new, more editorial header rhythm.
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(theme.palette.secondary)
-                    .frame(width: 6, height: 44)
+                // Accent spine: legacy looks only. In nTV it read as a stray
+                // selection mark and pushed the title off the rows' column.
+                if !isNTV {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(theme.palette.secondary)
+                        .frame(width: 6, height: 44)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.system(size: 40, weight: .heavy))
+                        .font(.system(size: 40, weight: isNTV ? .semibold : .heavy))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(subtitle)
-                        .font(.system(size: theme.palette.id == NTVDesign.palette.id ? 24 : 21))
+                        .font(.system(size: isNTV ? 24 : 21))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
         }
+        .padding(.horizontal, isNTV ? OrivioSpacing.lg : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
 }
 
 /// A grouped settings section rendered as a rounded card (title + optional
@@ -378,7 +383,8 @@ struct SettingsGroupCard<Content: View>: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.horizontal, 8)
+                // nTV: one text column, titles and rows alike.
+                .padding(.horizontal, isNTV ? OrivioSpacing.lg : 8)
                 .padding(.bottom, 2)
             }
             // The rows live in one shared surface; each row is flat until
@@ -386,7 +392,7 @@ struct SettingsGroupCard<Content: View>: View {
             VStack(spacing: 4) {
                 content
             }
-            .padding(OrivioSpacing.sm)
+            .padding(isNTV ? 0 : OrivioSpacing.sm)
             .frame(maxWidth: .infinity, alignment: .leading)
             // nTV: no translucent card. Rows sit straight on the opaque pane;
             // three stacked alpha layers over the full-screen artwork were the
@@ -765,6 +771,7 @@ private struct ToggleCardLabel: View {
             OrivioSwitch(isOn: isOn, onLight: ink.onLight)
         }
         .padding(.horizontal, OrivioSpacing.lg)
+        .padding(.vertical, ink.isNTV ? 8 : 0)
         .frame(minHeight: 68)
         .background(
             RoundedRectangle(cornerRadius: theme.settingsRowRadius, style: .continuous)

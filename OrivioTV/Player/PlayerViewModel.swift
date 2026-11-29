@@ -189,9 +189,9 @@ enum AspectMode: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .fit: return "Fit"
-        case .zoom: return "Zoom"
-        case .stretch: return "Stretch"
+        case .fit: return "Ajuster"
+        case .zoom: return "Remplir"
+        case .stretch: return "Étirer"
         }
     }
 
@@ -1056,7 +1056,7 @@ final class PlayerViewModel: ObservableObject {
                 format: "STALL TIMEOUT — buffering %ds with the clock stuck at %.1f",
                 Int(timeout), self.position))
             PlayerProbe.count("watchdog.stall")
-            self.showToast("Playback stalled — trying another source")
+            self.showToast("Lecture bloquée, essai d’une autre source")
             self.attemptFailover(
                 afterError: NSError(
                     domain: "Orivio", code: -3,
@@ -3778,8 +3778,8 @@ final class PlayerViewModel: ObservableObject {
         // running picture (the next ⏯ would then pause instead of resume).
         // The sibling reload paths (switchSource / switchEngine) do the same.
         if overlay == .pauseInfo { overlay = .none }
-        showToast(airPlay ? "Audio moved to AirPlay — reconnecting"
-                          : "Audio output changed — reconnecting")
+        showToast(airPlay ? "Son envoyé sur AirPlay, reconnexion"
+                          : "Sortie audio modifiée, reconnexion")
         load(entry: currentEntry)
     }
 
@@ -5781,7 +5781,7 @@ final class PlayerViewModel: ObservableObject {
 
     func resyncDisplay() {
         overlay = .none
-        showToast("Re-syncing display…")
+        showToast("Synchronisation de l’écran…")
         // One implementation, shared with the remote command and usable with no
         // player open (see DisplayResync). The session's mode comes from
         // `DisplayResync.sessionTarget`, which this model installs.
@@ -7434,7 +7434,7 @@ final class PlayerViewModel: ObservableObject {
             // Addon subtitles are downloaded + parsed on selection, which can
             // take a few seconds — say so instead of appearing dead.
             if info as? URLSubtitleInfo != nil {
-                showToast("Loading subtitles…")
+                showToast("Chargement des sous-titres…")
             }
             subtitleModel.selectedSubtitleInfo = info
             // Embedded track: tell the engine which stream to demux+decode.
@@ -7482,7 +7482,7 @@ final class PlayerViewModel: ObservableObject {
     /// lands. An embedded track is simply re-selected.
     func reloadSubtitles() {
         let wanted = selectedSubtitleID
-        showToast("Reloading subtitles…")
+        showToast("Rechargement des sous-titres…")
         if usingVLC {
             // VLC owns its slave tracks and can't shed them; re-select the
             // current one AND fetch the addon wave again — a slave whose
@@ -7541,7 +7541,7 @@ final class PlayerViewModel: ObservableObject {
             startAtmosPassthroughIfEligible(engine: engine, entry: entry,
                                             resume: engine.currentClockSeconds)
         }
-        showToast("Speed \(speed == 1 ? "Normal" : String(format: "%gx", speed))")
+        showToast("Vitesse \(speed == 1 ? "normale" : String(format: "%g×", speed).replacingOccurrences(of: ".", with: ","))")
     }
 
     // MARK: Audio sync (lip-sync offset)
@@ -7560,9 +7560,9 @@ final class PlayerViewModel: ObservableObject {
         [-2, -1, -0.5, -0.25, -0.1, -0.05, 0, 0.05, 0.1, 0.25, 0.5, 1, 2]
 
     static func audioSyncLabel(_ offset: Double) -> String {
-        guard offset != 0 else { return "Off" }
+        guard offset != 0 else { return "aucun" }
         let ms = Int((offset * 1000).rounded())
-        return ms > 0 ? "Voices +\(ms) ms later" : "Voices \(ms) ms earlier"
+        return ms > 0 ? "voix +\(ms) ms" : "voix −\(-ms) ms"
     }
 
     /// Audio Sync is only offered where the knob it writes is actually read.
@@ -7589,7 +7589,7 @@ final class PlayerViewModel: ObservableObject {
         // engine is applied here and at creation, never from there).
         dvDirectEngine?.setAudioDelay(offset)
         PlaybackMemory.update(meta.id) { $0.audioSyncOffset = offset == 0 ? nil : offset }
-        showToast("Audio sync \(Self.audioSyncLabel(offset))")
+        showToast("Décalage audio : \(Self.audioSyncLabel(offset))")
     }
 
     /// Re-applied wherever an engine (re)opens — the options object and the
@@ -7658,7 +7658,7 @@ final class PlayerViewModel: ObservableObject {
         let scale = next.scale(video: videoNaturalSize, container: tv)
         if next != .fit, videoNaturalSize != .zero,
            abs(scale.width - 1) < 0.01, abs(scale.height - 1) < 0.01 {
-            showToast("\(next.label) — video already fills the screen")
+            showToast("\(next.label) : l’image remplit déjà l’écran")
         } else {
             showToast(next.label)
         }
@@ -7729,7 +7729,7 @@ final class PlayerViewModel: ObservableObject {
     /// "Chapter 03" for untitled chapters, the file's own title otherwise.
     static func chapterLabel(_ chapter: Chapter, index: Int) -> String {
         let title = chapter.title.trimmingCharacters(in: .whitespaces)
-        return title.isEmpty ? String(format: "Chapter %02d", index + 1) : title
+        return title.isEmpty ? "Chapitre \(index + 1)" : title
     }
 
     func seek(toChapter chapter: Chapter) {
@@ -8033,20 +8033,20 @@ final class PlayerViewModel: ObservableObject {
         subtitleDelay = value == 0 ? 0 : (value * 10).rounded() / 10
         subtitleModel.subtitleDelay = subtitleDelay
         vlcEngine?.setSubtitleDelay(seconds: subtitleDelay)
-        showToast("Subtitle delay \(Self.formatDelay(subtitleDelay))")
+        showToast("Décalage des sous-titres : \(Self.formatDelay(subtitleDelay))")
     }
 
     func resetSubtitleDelay() {
         subtitleDelay = 0
         subtitleModel.subtitleDelay = 0
         vlcEngine?.setSubtitleDelay(seconds: 0)
-        showToast("Subtitle delay 0.0 s")
+        showToast("Décalage des sous-titres : 0 s")
     }
 
     /// "+1.5 s" / "0.0 s" / "−2.0 s" for the delay HUD.
     static func formatDelay(_ seconds: Double) -> String {
         let sign = seconds > 0 ? "+" : (seconds < 0 ? "−" : "")
-        return "\(sign)\(String(format: "%.1f", abs(seconds))) s"
+        return "\(sign)\(String(format: "%.1f", abs(seconds)).replacingOccurrences(of: ".", with: ",")) s"
     }
 
     /// Decoded video dimensions, published for the aspect-mode transform.
@@ -8487,7 +8487,7 @@ final class PlayerViewModel: ObservableObject {
                                              position, intro.end + Self.skipOvershoot))
             PlayerProbe.count("skip.auto")
             seek(to: intro.end + Self.skipOvershoot)
-            showToast("Skipped intro")
+            showToast("Intro passée")
             return
         }
         // Otherwise show the pill (if enabled) while inside the chapter.
@@ -8524,7 +8524,7 @@ final class PlayerViewModel: ObservableObject {
         PlayerProbe.count("skip.manual")
         seek(to: intro.end + Self.skipOvershoot)
         setSkipIntroActive(false)
-        showToast("Skipped intro")
+        showToast("Intro passée")
     }
 
     private func showToast(_ text: String) {
@@ -8597,7 +8597,7 @@ final class PlayerViewModel: ObservableObject {
         countdownTask?.cancel()
         upNextCountdown = nil
         pendingResume = resumeAt > 10 ? resumeAt : nil
-        showToast("Engine: \(engine.label)")
+        showToast("Moteur : \(engine.label)")
         load(entry: currentEntry)
     }
 
@@ -8717,7 +8717,7 @@ final class PlayerViewModel: ObservableObject {
                 PlayerProbe.event("watchdog", "LOAD TIMEOUT (DV) — falling back to FFmpeg after \(timeout)s")
                 PlayerProbe.count("watchdog.dv-timeout")
                 Self.dvTrail("DV-first: nothing playing after \(timeout)s — FFmpeg reload")
-                self.showToast("Dolby Vision didn't start — using the standard engine")
+                self.showToast("Dolby Vision indisponible, lecture standard")
                 self.fallBackFromDirect(
                     entry: self.currentEntry,
                     reason: "no playback within \(timeout)s"
@@ -8731,7 +8731,7 @@ final class PlayerViewModel: ObservableObject {
             // engine. Retry the SAME source on Auto first, and clear the
             // per-title engine memory so the trap doesn't re-arm next time.
             if self.effectiveEngine != .auto, self.sessionEngine != nil || PlaybackMemory.memory(for: self.meta.id)?.engine != nil {
-                self.showToast("\(self.effectiveEngine.label) engine didn't start — retrying on Auto")
+                self.showToast("\(self.effectiveEngine.label) ne démarre pas, retour en automatique")
                 Self.dvTrail("forced engine \(self.effectiveEngine.label) never started — clearing memory, retrying on Auto")
                 self.sessionEngine = nil
                 PlaybackMemory.update(self.meta.id) { $0.engine = nil }
@@ -8740,7 +8740,7 @@ final class PlayerViewModel: ObservableObject {
             }
             PlayerProbe.event("watchdog", "LOAD TIMEOUT — \(timeout)s with no playback")
             PlayerProbe.count("watchdog.load-timeout")
-            self.showToast("Source didn't load — trying another")
+            self.showToast("Source injoignable, essai d’une autre")
             self.attemptFailover(
                 afterError: NSError(
                     domain: "Orivio", code: -2,
@@ -8811,7 +8811,7 @@ final class PlayerViewModel: ObservableObject {
             PlayerProbe.event("watchdog", "FIRST-FRAME TIMEOUT — open for 25s, never played")
             PlayerProbe.count("watchdog.first-frame")
             Self.dvTrail("first-frame watchdog: opened but never played — failing over")
-            self.showToast("Source opened but never played — trying another")
+            self.showToast("Source sans image, essai d’une autre")
             self.attemptFailover(
                 afterError: NSError(
                     domain: "Orivio", code: -4,
@@ -9135,7 +9135,7 @@ final class PlayerViewModel: ObservableObject {
             // often re-resolves to a working one — then re-evaluate.
             if candidates.isEmpty, !self.didFailoverRefetch {
                 self.didFailoverRefetch = true
-                self.showToast("Re-checking sources…")
+                self.showToast("Nouvelle recherche de sources…")
                 self.allEntries = await self.fetchAvailableSources(forceRefresh: true)
                 candidates = self.viableFailoverCandidates()
             }
@@ -9201,8 +9201,8 @@ final class PlayerViewModel: ObservableObject {
             // otherwise. (`currentSourceIsNoticeClip` still describes the
             // OUTGOING source here — `load` below is what clears it.)
             self.showToast(self.currentSourceIsNoticeClip
-                ? "That link returned a message, not the title — trying \(next.addonName)"
-                : "Source failed — trying \(next.addonName)")
+                ? "Lien indisponible, essai de \(next.addonName)"
+                : "Échec de la source, essai de \(next.addonName)")
             PlayerProbe.event("fail", String(
                 format: "SWITCHING to %@ / %@ at %.1f (notice-clip=%@)",
                 next.addonName, String(next.displayName.prefix(40)), resumeAt,
@@ -9351,7 +9351,7 @@ final class PlayerViewModel: ObservableObject {
         // previously dead-ended with "no playable link").
         if entry.stream.isTorrent {
             guard let resolver = torrentResolver else {
-                showToast("Add a debrid key in Settings to play torrent sources")
+                showToast("Ajoutez une clé debrid dans les Réglages pour lire cette source")
                 return
             }
             overlay = .none
@@ -9365,7 +9365,7 @@ final class PlayerViewModel: ObservableObject {
                 guard let self else { return }
                 defer { self.isSwitchingSource = false }
                 guard let resolved = await resolver(entry.stream) else {
-                    self.showToast("Couldn't resolve this source — try another")
+                    self.showToast("Source indisponible, choisissez-en une autre")
                     return
                 }
                 // Debrid resolution takes seconds; the viewer may have left, or
@@ -10028,7 +10028,7 @@ final class PlayerViewModel: ObservableObject {
     var markWatched: ((MetaVideo) -> Void)?
     func markEpisodeWatched(_ episode: MetaVideo) {
         markWatched?(episode)
-        showToast("Marked \(episode.seasonEpisodeCode) as watched")
+        showToast("\(episode.seasonEpisodeCode) marqué comme vu")
     }
 
     // MARK: - Progress persistence
@@ -12018,7 +12018,7 @@ extension PlayerViewModel: KSPlayerLayerDelegate {
             seekRecoveryInFlight = true
             lastUserSeekAt = nil
             let safe = max(0, min(position, buffered > 2 ? buffered - 2 : position))
-            showToast("Couldn't skip that far — resuming")
+            showToast("Saut impossible, reprise de la lecture")
             position = safe
             clock.position = safe
             // RELOAD, don't seek. By the time `finish(error:)` reaches us the

@@ -94,9 +94,20 @@ struct NTVCanvasBackdrop: View {
                     RemoteImage(url: url, maxDimension: geometry.size.width,
                                 maxPixels: PerformanceProfile.backdropPixelCap)
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                    LinearGradient(colors: [NTVDesign.background.opacity(0.94), NTVDesign.background.opacity(0.52)],
+                    // Dark under the titles, open on the right; a shade at the
+                    // top keeps the page controls readable on bright artwork.
+                    LinearGradient(stops: [.init(color: NTVDesign.background.opacity(0.94), location: 0),
+                                           .init(color: NTVDesign.background.opacity(0.84), location: 0.28),
+                                           .init(color: NTVDesign.background.opacity(0.62), location: 0.48),
+                                           .init(color: NTVDesign.background.opacity(0.34), location: 0.68),
+                                           .init(color: NTVDesign.background.opacity(0.18), location: 0.84),
+                                           .init(color: NTVDesign.background.opacity(0.12), location: 1)],
                                    startPoint: .leading, endPoint: .trailing)
-                    LinearGradient(colors: [NTVDesign.background.opacity(0.12), NTVDesign.background.opacity(0.98)],
+                    LinearGradient(stops: [.init(color: NTVDesign.background.opacity(0.50), location: 0),
+                                           .init(color: NTVDesign.background.opacity(0.22), location: 0.18),
+                                           .init(color: NTVDesign.background.opacity(0.34), location: 0.36),
+                                           .init(color: NTVDesign.background.opacity(0.78), location: 0.62),
+                                           .init(color: NTVDesign.background.opacity(0.98), location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
             }

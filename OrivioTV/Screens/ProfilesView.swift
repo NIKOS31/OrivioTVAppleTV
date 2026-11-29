@@ -535,9 +535,7 @@ struct ProfileEditView: View {
                         ProfileAvatarView(profile: current, size: 120)
                         TextField("Nom", text: $name)
                             .font(.system(size: 28))
-                            .padding(.horizontal, OrivioSpacing.lg)
-                            .padding(.vertical, OrivioSpacing.md)
-                            .background(theme.palette.field, in: RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous))
+                            // tvOS already draws the field: no second box.
                             .frame(maxWidth: 560)
                             .focused($editorFocus, equals: .name)
                             .accessibilityIdentifier("ntv.profile.name")

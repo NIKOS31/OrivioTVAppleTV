@@ -601,18 +601,17 @@ struct MetaItem: Codable, Identifiable, Hashable {
         }
     }
 
-    /// Runtime in the APK's "1h 49m" format (Cinemeta sends "109 min").
+    /// French runtime, "1 h 49 min", from the addon's free text ("109 min").
     var runtimeFormatted: String? {
         guard let runtime else { return nil }
-        let trimmed = runtime.trimmingCharacters(in: .whitespaces)
-        if trimmed.contains("h") { return trimmed }   // already "1h 49m"-ish
-        let digits = trimmed.prefix { $0.isNumber }
-        guard let total = Int(digits), total > 0 else { return trimmed }
-        if total >= 60 {
-            let h = total / 60, m = total % 60
-            return m > 0 ? "\(h)h \(m)m" : "\(h)h"
-        }
-        return "\(total)m"
+        guard let seconds = runtimeSeconds else { return runtime.trimmingCharacters(in: .whitespaces) }
+        return Self.durationLabel(minutes: Int((seconds / 60).rounded()))
+    }
+
+    static func durationLabel(minutes: Int) -> String {
+        let (h, m) = (minutes / 60, minutes % 60)
+        if h == 0 { return "\(m) min" }
+        return m > 0 ? "\(h) h \(m) min" : "\(h) h"
     }
 
     /// Runtime in SECONDS from the addon's free-text field ("109 min",
@@ -1252,7 +1251,7 @@ struct Stream: Codable, Hashable {
         pattern: #"(\d+(?:\.\d+)?)\s*(GB|GiB|MB|MiB)"#, options: [.caseInsensitive]
     )
 
-    /// File size, e.g. "55.3 GB". Prefers the addon's exact byte count
+    /// File size, e.g. "55,3 Go". Prefers the addon's exact byte count
     /// (behaviorHints.videoSize — Torrentio and friends set it), otherwise
     /// parses the "💾 55.3 GB"-style text most stream addons embed.
     /// NOTE: string/regex work — read it via StreamEntry's precomputed copy in
@@ -1261,10 +1260,10 @@ struct Stream: Codable, Hashable {
         if let bytes = behaviorHints?.videoSize, bytes > 0 {
             let gb = Double(bytes) / 1_073_741_824
             if gb >= 1 {
-                return String(format: gb >= 100 ? "%.0f GB" : "%.1f GB", gb)
+                return String(format: gb >= 100 ? "%.0f Go" : "%.1f Go", gb).replacingOccurrences(of: ".", with: ",")
             }
             let mb = Double(bytes) / 1_048_576
-            return String(format: "%.0f MB", mb)
+            return String(format: "%.0f Mo", mb)
         }
         let haystack = "\(name ?? "") \(title ?? "") \(description ?? "")"
         guard let regex = Self.sizeRegex,
@@ -1274,8 +1273,9 @@ struct Stream: Codable, Hashable {
               ),
               let range = Range(match.range, in: haystack) else { return nil }
         let matched = haystack[range]
-        let unit = matched.lowercased().contains("m") ? "MB" : "GB"
+        let unit = matched.lowercased().contains("m") ? "Mo" : "Go"
         let number = matched.trimmingCharacters(in: CharacterSet(charactersIn: " GgBbIiMm"))
+            .replacingOccurrences(of: ".", with: ",")
         return "\(number) \(unit)"
     }
 

@@ -63,7 +63,7 @@ struct NTVAnimeSavedLibrary: View {
                 if current.isEmpty && followed.isEmpty {
                     VStack(alignment: .leading, spacing: 20) {
                         Text("Ta liste commence ici").font(.system(size: 36, weight: .semibold))
-                        Text("Ouvre un animé depuis cet espace et retrouve ici ta progression et tes favoris enregistrés dans nTV.")
+                        Text("Ouvrez un animé depuis cet espace : votre progression et vos favoris apparaîtront ici.")
                             .font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
                     }
                     .padding(36).frame(maxWidth: .infinity, alignment: .leading)

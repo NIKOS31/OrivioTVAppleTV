@@ -1142,19 +1142,19 @@ struct RootView: View {
         // role so a Menu press is a REFUSAL — the safe default for a prompt
         // the viewer may not have asked for.
         .alert(
-            pendingAddonInstall?.isUpdate == true ? "Update add-on?" : "Install add-on?",
+            pendingAddonInstall?.isUpdate == true ? "Mettre à jour l’addon ?" : "Installer l’addon ?",
             isPresented: Binding(
                 get: { pendingAddonInstall != nil },
                 set: { if !$0 { pendingAddonInstall = nil } }
             ),
             presenting: pendingAddonInstall
         ) { pending in
-            Button(pending.isUpdate ? "Update" : "Install") { confirmAddonInstall(pending) }
-            Button("Cancel", role: .cancel) { pendingAddonInstall = nil }
+            Button(pending.isUpdate ? "Mettre à jour" : "Installer") { confirmAddonInstall(pending) }
+            Button("Annuler", role: .cancel) { pendingAddonInstall = nil }
         } message: { pending in
-            Text("\(pending.name)\n\(pending.manifestURL)\n\nThis add-on will be able to supply catalogs, metadata and stream links to Orivio.")
+            Text("\(pending.name)\n\(pending.manifestURL)\n\nCet addon pourra fournir des catalogues, des métadonnées et des sources à nTV.")
         }
-        .alert("Can't play this channel",
+        .alert("Chaîne indisponible",
                isPresented: Binding(get: { liveChannelError != nil },
                                     set: { if !$0 { liveChannelError = nil } })) {
             Button("OK", role: .cancel) { liveChannelError = nil }

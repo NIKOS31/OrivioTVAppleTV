@@ -563,11 +563,11 @@ struct TrailerPlayerView: View {
             } else if failed {
                 OrivioEmptyState(
                     icon: "play.slash.fill",
-                    title: "Trailer unavailable",
-                    message: "This trailer couldn't be loaded. Press Menu to go back."
+                    title: "Bande-annonce indisponible",
+                    message: "Impossible de charger cette bande-annonce. Retour pour revenir à la fiche."
                 )
             } else {
-                OrivioLoadingView(label: "Loading trailer")
+                OrivioLoadingView(label: "Chargement de la bande-annonce")
             }
         }
         .onExitCommand { dismiss() }

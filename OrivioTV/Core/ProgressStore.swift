@@ -101,12 +101,7 @@ struct WatchProgress: Codable, Identifiable, Hashable {
               fraction > 0,
               fraction < 0.95 else { return nil }
         let minutes = max(1, Int(((durationSeconds - positionSeconds) / 60).rounded(.up)))
-        if minutes >= 60 {
-            let hours = minutes / 60
-            let remainder = minutes % 60
-            return remainder > 0 ? "\(hours)h \(remainder)m" : "\(hours)h"
-        }
-        return "\(minutes)m"
+        return MetaItem.durationLabel(minutes: minutes)
     }
 
     static func shouldReplaceTitle(_ title: String, id: String) -> Bool {

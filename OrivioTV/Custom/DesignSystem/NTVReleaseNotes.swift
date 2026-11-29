@@ -8,7 +8,7 @@ struct NTVReleaseNotes: Sendable {
 
     // Keep this entry and the app/extension build number together at release.
     static let current = NTVReleaseNotes(build: "59", improvements: [
-        "Version alternative de la 58, qui reste la version de secours.",
+        "Images de fond plus présentes sur l’Accueil, Films, Séries et les fiches.",
         "Nouveau look : boutons sans bulles grises, la sélection devient une pilule blanche partout.",
         "Affiches plus grandes, soulevées sans cadre ; seul le titre de l’affiche sélectionnée s’affiche.",
         "Films et Séries : défilement fluide sans saut, bandeau fixe en haut avec Catégories et le titre sélectionné.",

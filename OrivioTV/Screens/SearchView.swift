@@ -20,10 +20,10 @@ enum NTVSearchOutcome: Equatable {
     }
     var emptyMessage: String {
         switch self {
-        case .noCatalogs: return "Ajoute ou active un addon proposant la recherche dans les réglages des addons."
-        case .unavailable: return "Les catalogues de tes addons n’ont pas pu être interrogés. Vérifie ta connexion puis réessaie."
-        case .partial: return "Aucune correspondance dans les catalogues qui ont répondu. D’autres catalogues sont en échec : réessaie pour compléter la recherche."
-        default: return "Aucun titre correspondant dans les résultats affichables de tes addons."
+        case .noCatalogs: return "Ajoutez ou activez dans Addons un addon qui propose la recherche."
+        case .unavailable: return "Vos addons n’ont pas répondu. Vérifiez la connexion, puis réessayez."
+        case .partial: return "Rien dans les catalogues qui ont répondu. D’autres n’ont pas répondu : réessayez pour compléter la recherche."
+        default: return "Aucun titre ne correspond dans vos addons."
         }
     }
     var canRetry: Bool {
@@ -498,7 +498,7 @@ struct SearchView: View {
                                 spacing: usesNTVLayout ? NTVViewport.posterGap : OrivioSpacing.lg, alignment: .top)]
         return VStack(alignment: .leading, spacing: OrivioSpacing.md) {
             RowHeader(title: title)
-                .padding(.leading, -OrivioSpacing.huge)   // RowHeader pads itself
+                .padding(.leading, -contentInset)   // RowHeader pads itself
             LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
                 ForEach(items) { item in
                     GridPosterCell(

@@ -214,7 +214,7 @@ enum StremioAccountService {
             throw StremioAccountError.server("Unexpected datastoreMeta response")
         }
         if let error = root["error"] as? [String: Any], let message = error["message"] as? String, !message.isEmpty {
-            throw StremioAccountError.server("Stremio a refusé la requête. Vérifie ta connexion ou tes identifiants.")
+            throw StremioAccountError.server("Stremio a refusé la requête. Vérifiez votre connexion ou vos identifiants.")
         }
         guard let result = root["result"] as? [Any] else {
             throw StremioAccountError.server("datastoreMeta returned no result")
@@ -258,7 +258,7 @@ enum StremioAccountService {
         let (data, _) = try await post("/api/addonCollectionGet", ["authKey": authKey])
         let response = try JSONDecoder().decode(Resp.self, from: data)
         if let message = response.error?.message, !message.isEmpty {
-            throw StremioAccountError.server("Stremio a refusé la requête. Vérifie ta connexion ou tes identifiants.")
+            throw StremioAccountError.server("Stremio a refusé la requête. Vérifiez votre connexion ou vos identifiants.")
         }
         return (response.result?.addons ?? [])
             .compactMap { $0 }
@@ -319,7 +319,7 @@ enum StremioAccountService {
         guard let response = try? JSONDecoder().decode(Resp.self, from: data),
               let message = response.error?.message,
               !message.isEmpty else { return }
-        throw StremioAccountError.server("Stremio a refusé la requête. Vérifie ta connexion ou tes identifiants.")
+        throw StremioAccountError.server("Stremio a refusé la requête. Vérifiez votre connexion ou vos identifiants.")
     }
 
     private static func post(_ path: String, _ body: [String: Any]) async throws -> (Data, URLResponse) {

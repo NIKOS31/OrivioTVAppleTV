@@ -2020,7 +2020,7 @@ private struct NTVSourceContext: View {
                         .lineLimit(2)
                 }
             }
-            Text("Choisis une source selon la qualité souhaitée.")
+            Text("Choisissez une source selon la qualité souhaitée.")
                 .font(.body)
                 .foregroundStyle(NTVDesign.textSecondary)
                 .lineLimit(3)

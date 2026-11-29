@@ -43,18 +43,18 @@ struct LiveStreamOptions: Codable, Hashable {
         guard let type = licenseType?.lowercased(), !type.isEmpty else { return nil }
         if type.contains("clearkey") { return nil }
         if type.contains("widevine") {
-            return "This channel is protected by Widevine DRM, which tvOS doesn't let third-party apps decrypt."
+            return "Cette chaîne est protégée par Widevine, que tvOS ne permet pas de lire."
         }
         if type.contains("playready") {
-            return "This channel is protected by PlayReady DRM, which tvOS doesn't support."
+            return "Cette chaîne est protégée par PlayReady, que tvOS ne prend pas en charge."
         }
         if type.contains("fairplay") {
             // FairPlay IS an Apple scheme, but it needs a certificate exchange
             // with the provider's key server that a generic IPTV playlist
             // never supplies. Honest message beats a silent failure.
-            return "This channel uses FairPlay DRM and needs credentials this playlist doesn't include."
+            return "Cette chaîne utilise FairPlay et sa playlist ne fournit pas l’accès nécessaire."
         }
-        return "This channel is protected by DRM (\(type)), which isn't supported."
+        return "Cette chaîne est protégée (\(type)) et ne peut pas être lue."
     }
 
     /// Merge another set in, with `other` winning on conflicts. Used to layer

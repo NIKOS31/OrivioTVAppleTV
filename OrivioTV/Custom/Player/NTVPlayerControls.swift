@@ -81,7 +81,7 @@ struct NTVPlayerControls: View {
 
                 Group {
                     if viewModel.isScrubbing {
-                        Text("Glisser pour parcourir   ·   OK Valider   ·   Retour Annuler")
+                        Text("Glissez pour parcourir, OK pour valider, Retour pour annuler")
                             .font(.system(size: 18, weight: .medium))
                             .foregroundStyle(.white.opacity(0.7))
                             .frame(maxWidth: .infinity, alignment: .leading)

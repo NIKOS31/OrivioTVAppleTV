@@ -962,7 +962,7 @@ struct DetailView: View {
                                     .font(.callout.weight(.medium))
                                     .lineLimit(1)
                             }
-                            if let rating = viewModel.meta.imdbRating { ImdbBadge(rating: rating) }
+                            if let rating = viewModel.meta.imdbRating, !rating.isEmpty { ImdbBadge(rating: rating) }
                         }
                         .frame(height: metadataLineHeight, alignment: .leading)
                         Text(secondaryMetaSegments.joined(separator: " · "))

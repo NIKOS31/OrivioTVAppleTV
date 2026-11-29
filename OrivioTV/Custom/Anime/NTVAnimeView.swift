@@ -333,7 +333,7 @@ struct NTVAnimeView: View {
                 .accessibilityIdentifier("ntv.anime.nextWeek")
             Spacer(minLength: 10)
             if let first = days.first, let last = days.last {
-                Text(first.start.formatted(.dateTime.day().month(.abbreviated)) + " – " + last.start.formatted(.dateTime.day().month(.abbreviated).year()))
+                Text(first.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).day().month(.abbreviated)) + " – " + last.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).day().month(.abbreviated).year()))
                     .font(.system(size: 25)).foregroundStyle(NTVDesign.textSecondary)
             }
             Button { followingOnly.toggle() } label: {
@@ -410,7 +410,7 @@ struct NTVAnimeView: View {
                         Text(followingOnly && section == .calendar ? "Aucun animé suivi dans les pages chargées" : section == .calendar ? "Aucune diffusion renseignée" : "Aucun animé dans cette sélection")
                             .font(.system(size: 30, weight: .semibold))
                         Text(followingOnly && section == .calendar
-                             ? "Ajoute des animés à suivre depuis leur fiche. Tu peux aussi charger la suite ou afficher toutes les diffusions."
+                             ? "Ajoutez des animés à suivre depuis leur fiche, ou affichez toutes les diffusions."
                              : "Change de date ou de saison. Le planning peut encore évoluer.")
                             .font(.system(size: 26)).foregroundStyle(NTVDesign.textSecondary)
                     }.padding(.vertical, 28)
@@ -434,10 +434,10 @@ struct NTVAnimeView: View {
                 .accessibilityIdentifier("ntv.anime.loadMore")
                 .padding(.top, 24)
                 if model.snapshot.pageLimitReached {
-                    Text("Limite de chargement atteinte. Affine ta sélection pour parcourir d’autres titres.")
+                    Text("Affinez votre sélection pour parcourir d’autres titres.")
                         .font(.system(size: 24)).foregroundStyle(NTVDesign.textSecondary).padding(.top, 16)
                 }
-                Text("Informations de diffusion : AniList · Disponibilité à vérifier dans tes addons")
+                Text("Diffusions : AniList")
                     .font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary).padding(.top, 20)
                 }
                 .padding(12)
@@ -612,8 +612,6 @@ private struct NTVAnimeDetail: View {
                 Text(media.displayTitle).font(.system(size: 46, weight: .semibold)).lineLimit(3)
                 ScrollView { Text(verbatim: media.summary).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary) }
                     .frame(maxHeight: 260)
-                Text("La numérotation et la disponibilité peuvent varier selon les sources.")
-                    .font(.system(size: 24)).foregroundStyle(NTVDesign.textSecondary)
                 HStack(spacing: 24) {
                     Button("Chercher dans mes addons", action: search)
                         .buttonStyle(NTVActionButtonStyle(capsule: true)).focused($searchFocused)

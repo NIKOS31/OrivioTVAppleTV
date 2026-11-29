@@ -55,7 +55,7 @@ struct PosterHoldMenu: ViewModifier {
             // tvOS only evaluates this closure when it is about to PRESENT the
             // menu, so reaching this line proves the hold was accepted.
             let _ = HoldProbe.log("MENU BUILT — poster \(item.name)")
-            Button { onDetails() } label: { Label("Go to Details", systemImage: "info.circle") }
+            Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
             Button { library.toggle(item) } label: {
                 Label(inLibrary ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque",
                       systemImage: inLibrary ? "bookmark.slash" : "bookmark")
@@ -206,7 +206,7 @@ struct ContinueHoldMenu: ViewModifier {
                           key: "\(progress.id)|\(progress.metaID)|\(progress.type)|\(isEpisode)") {
             let _ = HoldProbe.log("MENU BUILT — CW \(progress.name)")
             Button { onPlayManually() } label: { Label("Choisir une source", systemImage: "list.and.film") }
-            Button { onDetails() } label: { Label("Go to Details", systemImage: "info.circle") }
+            Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
             if isEpisode {
                 Button { markEpisodeWatched() } label: {
                     Label("Marquer l’épisode comme vu", systemImage: "checkmark.circle")

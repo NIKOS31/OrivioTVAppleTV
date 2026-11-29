@@ -1858,10 +1858,15 @@ struct HeroGradient: View {
             LinearGradient(
                 stops: protectsText
                     ? [
-                        .init(color: background.opacity(0.96), location: 0),
-                        .init(color: background.opacity(0.90), location: 0.45),
-                        .init(color: background.opacity(0.82), location: 0.78),
-                        .init(color: background.opacity(0.30), location: 1)
+                        // Dark under the text column, then an eased ramp:
+                        // a single steep step drew a vertical edge on the art.
+                        .init(color: background.opacity(0.94), location: 0),
+                        .init(color: background.opacity(0.88), location: 0.28),
+                        .init(color: background.opacity(0.72), location: 0.46),
+                        .init(color: background.opacity(0.46), location: 0.62),
+                        .init(color: background.opacity(0.22), location: 0.78),
+                        .init(color: background.opacity(0.08), location: 0.90),
+                        .init(color: background.opacity(0), location: 1)
                     ]
                     : isLight
                     ? [

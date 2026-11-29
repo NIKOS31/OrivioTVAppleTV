@@ -53,6 +53,7 @@ final class AddonImportServer: ObservableObject {
     var pagePlaceholder = "https://…/manifest.json"
     var pageButton = "Ajouter à nTV"
     var pageEmptyMessage = "Entrez le lien de votre addon."
+    var pageFailureMessage = "Ajout impossible : vérifiez le lien et la connexion."
 
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
@@ -205,7 +206,7 @@ final class AddonImportServer: ObservableObject {
                     accepted.insert(addon, at: 0)
                     results.append("Ajouté : \(addon.name)")
                 case .failure:
-                    results.append("Ajout impossible : vérifiez le lien et la connexion.")
+                    results.append(pageFailureMessage)
                 }
             }
             body = page(accepted: accepted,

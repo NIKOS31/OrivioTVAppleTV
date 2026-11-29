@@ -534,7 +534,7 @@ extension SimklService {
                 let tmdb = ids.tmdb
                 guard imdb != nil || tmdb != nil else { continue }
                 let title = node.title ?? ""
-                let rating = row.userRating.map { Int($0) }
+                let rating = row.userRating.flatMap { Int(exactly: $0.rounded()) }
                 let watched = row.lastWatchedAt.flatMap(parseDate)
                 let listStatus = row.status
 

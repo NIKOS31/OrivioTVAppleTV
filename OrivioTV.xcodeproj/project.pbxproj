@@ -71,7 +71,6 @@
 		5661971DB8D72E70B847E90E /* AppGroupResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D2D0D7E27B31C1E68A3ED79 /* AppGroupResolver.swift */; };
 		56AD007C1B823D73EFE33BA4 /* CollectionsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7CC5D924D08555D8ACFF24 /* CollectionsStore.swift */; };
 		583279EE3E57669ED7A67503 /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 119C781EECEF85666AEC01CE /* PlusJakartaSans-Regular.ttf */; };
-		5B92169ECD18C125BDB6AE93 /* KeyHandoffServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D08955441C9D04BF1287261 /* KeyHandoffServer.swift */; };
 		5BBFA0DB39A7AB048D94098B /* ProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1639EF6E2E535C2EA4F17C0E /* ProfileStore.swift */; };
 		5D28CF7126E4195FA1D31F1E /* CommunityCollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C036F9B662E506AB37E1DC31 /* CommunityCollectionsView.swift */; };
 		5FD2A7388C94F8762C94E849 /* MDBListService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982A17F7BFDAF29112D21D73 /* MDBListService.swift */; };
@@ -267,7 +266,6 @@
 		9BBE97BCD49F9A7D427F1055 /* TraktSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraktSyncManager.swift; sourceTree = "<group>"; };
 		9CA01E5B5F2B455310635A9A /* YouTubeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = YouTubeKit; path = Vendor/YouTubeKit; sourceTree = SOURCE_ROOT; };
 		9CA2E1DC6623EFAE372FDE28 /* OrivioTopShelf-Debug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "OrivioTopShelf-Debug.entitlements"; sourceTree = "<group>"; };
-		9D08955441C9D04BF1287261 /* KeyHandoffServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyHandoffServer.swift; sourceTree = "<group>"; };
 		9D1CE0249C1AE5940C106667 /* M3UService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = M3UService.swift; sourceTree = "<group>"; };
 		9D2952EE61E74C62C1F3FB32 /* PlayerSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSettingsStore.swift; sourceTree = "<group>"; };
 		9D5D90DE05390256E6F7CD6F /* SimklService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimklService.swift; sourceTree = "<group>"; };
@@ -479,7 +477,6 @@
 				1481D5DA93138EF519229BD0 /* ExternalPlayers.swift */,
 				BED9E0C97DCB4240CADEDF48 /* HoldProbe.swift */,
 				65E0E4F5D1EDBE641A28EA18 /* HomeCatalogSettingsStore.swift */,
-				9D08955441C9D04BF1287261 /* KeyHandoffServer.swift */,
 				566DD166887289DA3E16AEC5 /* LibraryStore.swift */,
 				1FAADB1B651568F3D34F2AA7 /* LiveChannelFavorites.swift */,
 				E88D00D03AED294885C65EFB /* LiveStreamOptions.swift */,
@@ -834,7 +831,6 @@
 				E0BE3820BDB022ACC16AD04D /* HomeCatalogSettingsStore.swift in Sources */,
 				D987A89C54B10CF806337C0D /* HomeView.swift in Sources */,
 				608E73BB7DCAFADA39450840 /* InfuseInfoPanel.swift in Sources */,
-				5B92169ECD18C125BDB6AE93 /* KeyHandoffServer.swift in Sources */,
 				6B400962DD5E6385BD53E357 /* LibraryStore.swift in Sources */,
 				3EA4E4F978DE16D7EDE66BCC /* LibraryView.swift in Sources */,
 				C5013BAB07FB14A364E0776D /* LiveChannelFavorites.swift in Sources */,

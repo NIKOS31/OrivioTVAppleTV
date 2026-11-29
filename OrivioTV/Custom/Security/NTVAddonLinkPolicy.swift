@@ -22,6 +22,14 @@ enum NTVAddonLinkPolicy {
         return true
     }
 
+    /// For code the viewer did not write (plugins): Internet hosts only, never
+    /// this device, the router or another machine at home.
+    static func isPublic(_ url: URL) -> Bool {
+        guard NTVAddonTransportPolicy.permits(url) else { return false }
+        let host = canonicalHost(url.host ?? "")
+        return !host.isEmpty && !isNonPublicHost(host)
+    }
+
     private static func effectivePort(_ url: URL) -> Int {
         url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
     }

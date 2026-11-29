@@ -8428,12 +8428,11 @@ final class PlayerViewModel: ObservableObject {
     /// Fetch AnimeSkip op/ed intervals for the current episode once, after the
     /// duration is known (sharpens AniSkip matching). Series episodes only.
     private func loadAnimeSkipIfNeeded() {
-        guard !animeSkipFetched, settings.animeSkipEnabled else { return }
+        guard !animeSkipFetched, settings.animeSkipEnabled, let length = Int(exactly: duration.rounded(.down)) else { return }
         guard let video = currentVideo, let season = video.season, let episode = video.episode,
               meta.id.hasPrefix("tt"), duration > 0 else { return }
         animeSkipFetched = true
         let imdbID = meta.id
-        let length = Int(duration)
         let generation = loadGeneration
         Task { [weak self] in
             let intervals = await AnimeSkipService.intervals(

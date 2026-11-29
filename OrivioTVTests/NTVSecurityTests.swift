@@ -756,6 +756,42 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertFalse(TraktSyncManager.ratingsWereRead([movie], type: "series"))
     }
 
+    func testPluginsReachOnlyPublicAddresses() throws {
+        for raw in ["https://example.com/a", "http://93.184.216.34/a", "https://api.example.org:8443/x?y=1"] {
+            XCTAssertTrue(NTVAddonLinkPolicy.isPublic(try XCTUnwrap(URL(string: raw))), raw)
+        }
+        for raw in ["http://127.0.0.1:8097/m", "http://localhost/", "http://192.168.1.1/", "http://10.0.0.2/", "http://172.16.0.1/",
+                    "http://169.254.169.254/", "http://[::1]/", "http://[fe80::1]/", "http://[fd00::1]/", "http://2130706433/",
+                    "http://0x7f.1/", "http://router/", "http://nas.local/", "file:///etc/passwd", "https://user:p@example.com/"] {
+            guard let url = URL(string: raw) else { continue }
+            XCTAssertFalse(NTVAddonLinkPolicy.isPublic(url), raw)
+        }
+    }
+
+    /// A number from a service must never stop the app.
+    func testOutOfRangeNumbersFromServicesAreIgnored() {
+        let rows = SimklService.decodeItems(Data(#"{"movies":[{"user_rating":1e300,"movie":{"title":"A","ids":{"imdb":"tt1"}}},{"user_rating":8,"movie":{"title":"B","ids":{"imdb":"tt2"}}}]}"#.utf8))
+        XCTAssertEqual(rows?.count, 2)
+        XCTAssertNil(rows?.first?.rating)
+        XCTAssertEqual(rows?.last?.rating, 8)
+    }
+
+    /// The Atmos remux is for this app's player only.
+    func testAtmosServerAnswersOnLoopback() async throws {
+        let server = AtmosHLSServer()
+        XCTAssertTrue(server.start())
+        defer { server.stop() }
+        for _ in 0..<50 {
+            if server.port != 0 { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertNotEqual(server.port, 0)
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(server.port)/playlist.m3u8"))
+        let (body, response) = try await URLSession(configuration: .ephemeral).data(from: url)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        XCTAssertTrue(String(decoding: body, as: UTF8.self).hasPrefix("#EXTM3U"))
+    }
+
     @MainActor
     func testLateEmailLoginCannotUndoSignOut() async throws {
         let session = stubSession()

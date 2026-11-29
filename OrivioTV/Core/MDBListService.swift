@@ -151,7 +151,7 @@ enum MDBListProvider: String, CaseIterable, Identifiable {
             return String(format: "%.1f", rating)
         default:
             return rating.truncatingRemainder(dividingBy: 1) == 0
-                ? String(Int(rating))
+                ? String(format: "%.0f", rating)
                 : String(format: "%.1f", rating)
         }
     }

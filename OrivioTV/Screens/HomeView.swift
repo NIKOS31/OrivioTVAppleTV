@@ -2245,7 +2245,7 @@ struct HomeView: View {
         var watchedHash = 0, progressHash = 0, dismissedHash = 0
         for key in watched.items.keys { watchedHash ^= key.hashValue }
         for item in progressStore.continueWatching(sortMode: .recentlyWatched) {
-            progressHash ^= item.id.hashValue &+ Int(item.positionSeconds)
+            progressHash ^= item.id.hashValue &+ (Int(exactly: item.positionSeconds.rounded(.down)) ?? 0)
         }
         for show in progressStore.dismissedNextUpShows { dismissedHash ^= show.hashValue }
         // Dropped on Trakt frees a Next Up slot for another show, which only a

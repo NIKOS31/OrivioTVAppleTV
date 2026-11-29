@@ -220,6 +220,9 @@ final class PluginRuntime: @unchecked Sendable {
             guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
                 reject.call(withArguments: ["Unsupported URL scheme"]); return
             }
+            guard NTVAddonLinkPolicy.isPublic(url) else {
+                reject.call(withArguments: ["Private address"]); return
+            }
             var request = URLRequest(url: url)
             request.httpMethod = method.isEmpty ? "GET" : method
             if let data = headersJson.data(using: .utf8),
@@ -435,6 +438,13 @@ private final class BoundedFetchDelegate: NSObject, URLSessionDataDelegate, @unc
         }
         lock.unlock()
         if tooBig { dataTask.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        // A public address must not lead to a private one.
+        completionHandler(request.url.map(NTVAddonLinkPolicy.isPublic) == true ? request : nil)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {

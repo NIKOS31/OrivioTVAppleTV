@@ -707,6 +707,8 @@ final class AtmosHLSServer {
         guard let nwPort = NWEndpoint.Port(rawValue: 0) else { return false }
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
+        // Only this app's AVPlayer reads it: never the local network.
+        params.requiredInterfaceType = .loopback
         guard let listener = try? NWListener(using: params, on: nwPort) else { return false }
         listener.newConnectionHandler = { [weak self] connection in
             connection.start(queue: .main)

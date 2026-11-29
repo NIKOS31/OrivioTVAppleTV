@@ -99,8 +99,8 @@ enum ExternalPlayers {
                 for item in h.items {
                     s += "\(separator)url=\(encode(item.streamURL))"
                     separator = "&"
-                    if let position = item.resumeSeconds, position >= 1 {
-                        s += "&position=\(Int(position))"
+                    if let seconds = item.resumeSeconds, seconds >= 1, let position = Int(exactly: seconds.rounded(.down)) {
+                        s += "&position=\(position)"
                     }
                     if let filename = item.filename { s += "&filename=\(encode(filename))" }
                     if let sub = item.subtitleURL { s += "&sub=\(encode(sub))" }

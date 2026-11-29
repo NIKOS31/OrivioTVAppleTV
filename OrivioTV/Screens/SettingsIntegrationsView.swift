@@ -665,13 +665,8 @@ private struct TMDBKeyHandoffPage: View {
     /// `true` when a key was accepted and saved.
     let onDone: (Bool) -> Void
 
-    @StateObject private var server = KeyHandoffServer(
-        title: "TMDB API key",
-        blurb: "Open <a href=\"https://www.themoviedb.org/settings/api\" target=\"_blank\" "
-             + "rel=\"noopener\">themoviedb.org/settings/api</a>, copy your "
-             + "<strong>API Key (v3 auth)</strong>, and paste it below.",
-        placeholder: "Collez votre clé API TMDB"
-    )
+    @StateObject private var server = AddonImportServer()
+    private var saved: Bool { !server.accepted.isEmpty }
 
     var body: some View {
         ZStack {
@@ -681,7 +676,7 @@ private struct TMDBKeyHandoffPage: View {
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(theme.palette.textPrimary)
 
-                if server.accepted {
+                if saved {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 90))
                         .foregroundStyle(OrivioPrimitives.success)
@@ -689,16 +684,13 @@ private struct TMDBKeyHandoffPage: View {
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(theme.palette.textPrimary)
                 } else if let address = server.address {
-                    Text("Scannez le QR avec votre téléphone, ou ouvrez \(address) dans son navigateur. Les deux appareils doivent être sur le même réseau.")
+                    Text("Scannez le code QR avec votre téléphone. Les deux appareils doivent être sur le même réseau. Le code expire au bout de 15 minutes.")
                         .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textSecondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 900)
                         .fixedSize(horizontal: false, vertical: true)
                     QRCodeView(string: address, side: 360)
-                    Text(address)
-                        .font(.system(size: 24, weight: .medium, design: .monospaced))
-                        .foregroundStyle(theme.palette.secondary)
                 } else if let error = server.lastError {
                     Text(error)
                         .font(.system(size: 22))
@@ -711,7 +703,7 @@ private struct TMDBKeyHandoffPage: View {
                         .frame(height: 360)
                 }
 
-                Button(server.accepted ? "Terminé" : "Annuler") { onDone(server.accepted) }
+                Button(saved ? "Terminé" : "Annuler") { onDone(saved) }
                     .font(.system(size: 24, weight: .semibold))
                     .padding(.top, OrivioSpacing.sm)
             }
@@ -719,20 +711,26 @@ private struct TMDBKeyHandoffPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear {
-            server.onSubmit = { value in
+            server.pageTitle = "Clé API TMDB"
+            server.pagePrompt = "Sur themoviedb.org/settings/api, copiez votre clé API (v3 auth) et collez-la ici."
+            server.pagePlaceholder = "Clé API TMDB"
+            server.pageButton = "Envoyer à la TV"
+            server.pageEmptyMessage = "Aucune saisie."
+            server.pageFailureMessage = "Cette clé est invalide. Vérifiez que vous avez copié la clé API v3."
+            server.onInstall = { value in
                 // Verified before saving, exactly like on-TV entry — a typo
                 // should say so on the phone, where it can be fixed, rather
                 // than quietly emptying every TMDB-backed row.
                 guard await TMDBService.validate(apiKey: value) else {
-                    return (false, "Cette clé est invalide. Vérifiez que vous avez copié la clé API v3.")
+                    return .failure(StremioAPIError.invalidResponse)
                 }
                 tmdb.setAPIKey(value)
-                return (true, "Clé enregistrée. Vous pouvez fermer cette page.")
+                return .success(.init(manifestURL: "tmdb", name: "Clé TMDB", logo: nil, description: nil))
             }
             server.start()
         }
         .onDisappear { server.stop() }
-        .onExitCommand { onDone(server.accepted) }
+        .onExitCommand { onDone(saved) }
     }
 }
 

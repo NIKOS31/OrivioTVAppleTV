@@ -1574,9 +1574,8 @@ final class NTVDesignSmoke: XCTestCase {
         defer { app.terminate() }
         let remote = XCUIRemote.shared
         let screen = app.windows.firstMatch.frame
-        let focusedAction = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true",
-                                                             "ntv.account.action.")).firstMatch
-        for (index, name) in ["orivio", "stremio", "sync", "backups"].enumerated() {
+        let sections = [("orivio", "orivioSignIn"), ("stremio", "stremioSignIn"), ("sync", "mergeSync"), ("backups", "exportBackup")]
+        for (index, (name, first)) in sections.enumerated() {
             let section = app.buttons["ntv.account.section." + name]
             XCTAssertTrue(section.waitForExistence(timeout: 25), name)
             if index > 0 { remote.press(.down) }
@@ -1584,8 +1583,9 @@ final class NTVDesignSmoke: XCTestCase {
             XCTAssertTrue(screen.contains(section.frame), name)
             capture("ntv-account-" + name)
             remote.press(.right)
-            XCTAssertTrue(focusedAction.waitForExistence(timeout: 5), "Right must enter the open section (\(name)).")
-            XCTAssertTrue(screen.contains(focusedAction.frame), name)
+            let action = app.buttons["ntv.account.action." + first]
+            XCTAssertTrue(focused(action, timeout: 5), "Right must enter the open section by its first action (\(name)).")
+            XCTAssertTrue(screen.contains(action.frame), name)
             capture("ntv-account-" + name + "-action")
             remote.press(.left)
             XCTAssertTrue(focused(section, timeout: 5), "Left must return to the open section (\(name)).")

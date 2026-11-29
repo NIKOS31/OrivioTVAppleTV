@@ -199,12 +199,12 @@ final class StremioSyncManager: ObservableObject {
     private func runSync(reason: String, logSkippedBusy: Bool, key: String? = nil) {
         guard let key = key ?? stremio.authKey, !key.isEmpty else {
             stremio.setStatus("Connectez d’abord Stremio.")
-            OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Sync skipped because Stremio is not connected.")
+            OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Synchronisation ignorée : Stremio n’est pas connecté.")
             return
         }
         guard syncTask == nil else {
             if logSkippedBusy {
-                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Sync skipped because another Stremio sync is already running.")
+                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Synchronisation ignorée : une autre est déjà en cours.")
             }
             return
         }

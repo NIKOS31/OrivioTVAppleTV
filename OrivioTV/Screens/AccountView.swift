@@ -387,7 +387,7 @@ struct AccountView: View {
                     beginStremioEmailSignIn()
                 }
             }
-            if let status = stremioStatus ?? stremio.lastSyncStatus {
+            if let status = stremioStatus ?? (stremio.isSignedIn ? stremio.lastSyncStatus : nil) {
                 statusLabel(frenchSyncStatus(status), isError: stremioStatus != nil || !StremioSync.pullSucceeded(status))
             }
         }
@@ -542,6 +542,12 @@ struct AccountView: View {
 
     private func correctSkippedFocus(_ oldFocus: AccountFocus?, _ newFocus: AccountFocus?) {
         guard let newFocus else { return }
+        // Right enters a section by its first action, not by the row that
+        // happens to face the rail (it was "send this TV's data").
+        if let oldFocus, railSection(for: oldFocus) != nil, railSection(for: newFocus) == nil {
+            focusedControl = firstAction
+            return
+        }
         if let section = railSection(for: newFocus), selectedSection != section {
             // Left from the pane lands on the nearest row: return to the open
             // section instead of switching to another one.
@@ -550,6 +556,15 @@ struct AccountView: View {
             } else {
                 selectedSection = section
             }
+        }
+    }
+
+    private var firstAction: AccountFocus {
+        switch selectedSection {
+        case .orivio: return account.authState.isSignedIn ? .signOut : .orivioSignIn
+        case .stremio: return stremio.isSignedIn ? .stremioSync : .stremioSignIn
+        case .sync: return .mergeSync
+        case .backups: return .exportBackup
         }
     }
 
@@ -887,7 +902,7 @@ private struct AccountSyncLogRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: OrivioSpacing.lg) {
-            Text(entry.timeLabel)
+            Text(entry.date.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).hour().minute().second()))
                 .monospacedDigit()
                 .foregroundStyle(theme.palette.textSecondary)
             Text(entry.message)

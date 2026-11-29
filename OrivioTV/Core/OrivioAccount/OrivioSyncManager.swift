@@ -1040,7 +1040,7 @@ final class OrivioSyncManager: ObservableObject {
             return
         }
         NSLog("[OrivioSync] syncNow starting")
-        OrivioSyncDiagnostics.record(.info, area: "Orivio", "Full sync started for profile \(pid).")
+        OrivioSyncDiagnostics.record(.info, area: "Orivio", "Synchronisation lancée (profil \(pid)).")
         isSyncing = true
         lastSyncError = nil
         libraryGrewDuringSync = false
@@ -1186,7 +1186,7 @@ final class OrivioSyncManager: ObservableObject {
             OrivioSyncDiagnostics.record(.failure, area: "Orivio", lastSyncError ?? "Échec de la synchronisation.")
             return
         }
-        OrivioSyncDiagnostics.record(.success, area: "Orivio", "Full sync finished for profile \(pid).")
+        OrivioSyncDiagnostics.record(.success, area: "Orivio", "Synchronisation terminée (profil \(pid)).")
     }
 
     // MARK: Per-store chains (run concurrently by syncNow)

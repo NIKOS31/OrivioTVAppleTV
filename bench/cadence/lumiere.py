@@ -7,7 +7,7 @@ import pathlib
 import sys
 
 tree, variant = pathlib.Path(sys.argv[1]), sys.argv[2]
-if variant not in ("on", "off"):
+if variant not in ("on", "off", "snap"):
     raise SystemExit("Unknown variant.")
 
 
@@ -44,6 +44,15 @@ if variant == "off":
     edit("OrivioTV/Custom/DesignSystem/NTVViewport.swift", [(
         "let tint = performance.settings.lumiere ? store.value : nil",
         "let tint: NTVArtworkTint? = nil // bench 59n: colour off")])
+
+if variant == "snap":
+    edit("OrivioTV/Custom/DesignSystem/NTVViewport.swift", [(
+        "            .animation(performance.artworkFadeInEffective
+"
+        "                       ? performance.motion(.easeOut(duration: 0.35)) : nil, value: tint)
+",
+        "            .animation(nil, value: tint) // bench 59s: colour changes at once
+")])
 
 probe = tree / "OrivioTV/Components/NTVCadenceProbe.swift"
 probe.write_bytes(probe.read_bytes() + b'''

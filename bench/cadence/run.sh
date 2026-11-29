@@ -14,7 +14,7 @@ mkdir -p "$out/logs"
 # parallax: builds 57 and 57f (card tilt off), cadence rounds only.
 mode=${BENCH_MODE:-full}
 [[ $mode == full || $mode == profile || $mode == parallax || $mode == lumiere ]]
-commit_of() { case $1 in 56) echo f2382df9d6ec04acbad6a8b2bee65802ca387b26 ;; 57|57b|57c|57f) echo 24e09dc7f3231478add084769e74854811307096 ;; 59|59n) echo bc53c3a1fafc0abf9bc05f7f01e9e22d6f6500c0 ;; *) exit 2 ;; esac; }
+commit_of() { case $1 in 56) echo f2382df9d6ec04acbad6a8b2bee65802ca387b26 ;; 57|57b|57c|57f) echo 24e09dc7f3231478add084769e74854811307096 ;; 59|59n|59s) echo bc53c3a1fafc0abf9bc05f7f01e9e22d6f6500c0 ;; *) exit 2 ;; esac; }
 
 xcrun simctl list devices available --json > "$out/simulators.json"
 simulator=$(python3 - "$out/simulators.json" <<'PY'
@@ -54,6 +54,7 @@ PY
   fi
   # 59: generated artwork; 59n: same artwork, Lumiere off.
   if [[ $label == 59 ]]; then python3 "$bench_src/lumiere.py" "$tree" on; fi
+  if [[ $label == 59s ]]; then python3 "$bench_src/lumiere.py" "$tree" snap; fi
   if [[ $label == 59n ]]; then python3 "$bench_src/lumiere.py" "$tree" off; fi
   if [[ $label == 57* ]]; then
     python3 "$bench_src/patch_container.py" "$tree/OrivioTV/Custom/Screens/NTVNativeCatalogScroll.swift" "${label/57[cf]/57}"
@@ -92,7 +93,7 @@ test_options=(
 case $mode in
   full) labels="56 57 57c"; rounds="56 57 57c 57c 57 56" ;;
   parallax) labels="57 57f"; rounds="57 57f 57f 57 57 57f" ;;
-  lumiere) labels="59 59n"; rounds="59 59n 59n 59 59 59n" ;;
+  lumiere) labels="59 59s 59n"; rounds="59 59s 59n 59n 59 59s 59s 59n 59" ;;
   *) labels="56 57"; rounds="" ;;
 esac
 for label in $labels; do prepare "$label"; done

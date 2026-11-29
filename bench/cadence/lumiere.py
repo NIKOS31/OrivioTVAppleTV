@@ -47,12 +47,9 @@ if variant == "off":
 
 if variant == "snap":
     edit("OrivioTV/Custom/DesignSystem/NTVViewport.swift", [(
-        "            .animation(performance.artworkFadeInEffective
-"
-        "                       ? performance.motion(.easeOut(duration: 0.35)) : nil, value: tint)
-",
-        "            .animation(nil, value: tint) // bench 59s: colour changes at once
-")])
+        "            .animation(performance.artworkFadeInEffective\n"
+        "                       ? performance.motion(.easeOut(duration: 0.35)) : nil, value: tint)\n",
+        "            .animation(nil, value: tint) // bench 59s: colour changes at once\n")])
 
 probe = tree / "OrivioTV/Components/NTVCadenceProbe.swift"
 probe.write_bytes(probe.read_bytes() + b'''

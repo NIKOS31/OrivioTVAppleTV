@@ -1415,6 +1415,16 @@ final class NTVPlayerComfortTests: XCTestCase {
             reached: [SeasonEpisode(season: 1, episode: 1)], now: now), .none)
         XCTAssertEqual(NTVEpisodeReleaseStatus.resolve(episodes: [], startedAt: nil, reached: [], now: now), .none)
     }
+    func testRuntimeUsesOneFrenchFormatForEveryAddonSpelling() {
+        func label(_ runtime: String) -> String? {
+            MetaItem(id: "r", type: "movie", name: "R", runtime: runtime).runtimeFormatted
+        }
+        XCTAssertEqual(label("109 min"), "1 h 49 min")
+        XCTAssertEqual(label("1h49min"), "1 h 49 min")
+        XCTAssertEqual(label("2 hr"), "2 h")
+        XCTAssertEqual(label("55"), "55 min")
+        XCTAssertEqual(label("inconnue"), "inconnue")
+    }
     func testAbsoluteEpisodeDisplayRequiresExplicitMetadataAndRoundTrips() throws {
         let base = MetaVideo(id: "anime", title: nil, season: 2, episode: 2, originalEpisode: 26)
         XCTAssertEqual(base.displayEpisodeCode, "S2:E2", "Linked-special numbering is not an absolute anime number.")

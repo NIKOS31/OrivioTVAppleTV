@@ -72,7 +72,7 @@ final class OrivioAccountManager: ObservableObject {
             session = nil
             OrivioSession.clear()
             authState = .signedOut
-            errorMessage = "Your saved sign-in could not be restored. Please sign in again."
+            errorMessage = "Votre session a expiré. Reconnectez-vous."
             return
         }
         authState = .signedIn(
@@ -105,7 +105,7 @@ final class OrivioAccountManager: ObservableObject {
                 )
                 guard generation == authGeneration else { return }
                 guard let start = rows.first, !start.code.isEmpty, !start.webURL.isEmpty else {
-                    throw OrivioAuthError.message("The server returned an incomplete login session.")
+                    throw OrivioAuthError.message("Réponse de connexion incomplète.")
                 }
                 qrLogin = QRLoginState(
                     code: start.code,
@@ -435,7 +435,7 @@ final class OrivioAccountManager: ObservableObject {
 
         let (data, response) = try await urlSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw OrivioAuthError.message("No response from the server.")
+            throw OrivioAuthError.message("Aucune réponse du serveur.")
         }
         guard (200..<300).contains(http.statusCode) else {
             throw OrivioAuthError.http(http.statusCode, "")
@@ -500,7 +500,7 @@ final class OrivioAccountManager: ObservableObject {
     /// surfacing any server-provided error message.
     private static func parseTokens(from data: Data) throws -> (access: String, refresh: String) {
         guard let root = try? JSONSerialization.jsonObject(with: data) else {
-            throw OrivioAuthError.message("The sign-in response was not valid JSON.")
+            throw OrivioAuthError.message("Réponse de connexion illisible.")
         }
 
         func tokens(in any: Any?) -> (String, String)? {

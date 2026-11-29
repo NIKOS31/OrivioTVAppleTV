@@ -676,7 +676,7 @@ final class OrivioSyncManager: ObservableObject {
         homeCatalogSettings.onLocalChange = { [weak self] in self?.scheduleHomeCatalogPush() }
         streamBadges?.onLocalChange = { [weak self] in self?.scheduleBadgeSettingsPush() }
         streamBadges?.remoteSync = { [weak self] in
-            guard let self else { return "Account sync isn't ready yet" }
+            guard let self else { return "La synchronisation n’est pas encore prête" }
             return await self.pullBadgeSettings(profile: self.pid)
         }
         // App preferences (player / TMDB / theme) share one own-feature blob.
@@ -1183,7 +1183,7 @@ final class OrivioSyncManager: ObservableObject {
             // later pull/push in this run.
             NSLog("[OrivioSync] syncNow FAILED: %@", String(describing: error))
             lastSyncError = describe(error)
-            OrivioSyncDiagnostics.record(.failure, area: "Orivio", lastSyncError ?? "Sync failed.")
+            OrivioSyncDiagnostics.record(.failure, area: "Orivio", lastSyncError ?? "Échec de la synchronisation.")
             return
         }
         OrivioSyncDiagnostics.record(.success, area: "Orivio", "Full sync finished for profile \(pid).")
@@ -3283,7 +3283,7 @@ final class OrivioSyncManager: ObservableObject {
     @discardableResult
     private func pullBadgeSettings(profile: Int) async -> String {
         guard let streamBadges else { return "Badge store unavailable" }
-        guard account.accessToken != nil else { return "Sign in to your Orivio account first" }
+        guard account.accessToken != nil else { return "Connectez-vous d’abord à votre compte" }
         guard pid == profile else { return "Profile changed" }
         // Collect EVERY platform blob that carries a badge config, so the user
         // can pick between badge profiles instead of silently taking the first.
@@ -3335,14 +3335,14 @@ final class OrivioSyncManager: ObservableObject {
         guard !found.isEmpty else {
             NSLog("[OrivioBadges] no badge rules in any settings blob (sawAnyBlob=%d)", sawAnyBlob ? 1 : 0)
             return sawAnyBlob
-                ? "Your account has settings, but no badge config — import one in any Orivio app first"
-                : "No synced settings found on this account"
+                ? "Votre compte ne contient aucun pack de badges."
+                : "Aucun réglage synchronisé sur ce compte"
         }
         NSLog("[OrivioBadges] %d badge profiles found across %d blobs", streamBadges.remoteProfiles.count, found.count)
         streamBadges.applyChosenRemoteProfile()
         return streamBadges.isConfigured
             ? "Synced \(streamBadges.filterCount) badge filters (\(streamBadges.remoteProfiles.count) profiles on account)"
-            : "Badge config had no usable filters"
+            : "Ce pack de badges ne contient aucun filtre utilisable"
     }
 
 
@@ -4004,7 +4004,7 @@ final class OrivioSyncManager: ObservableObject {
         try Task.checkCancellation()
         guard generation == account.sessionGeneration else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else {
-            throw OrivioAuthError.message("No response from sync server.")
+            throw OrivioAuthError.message("Aucune réponse du serveur de synchronisation.")
         }
         if http.statusCode == 401 && !isRetry {
             // Access token likely expired — refresh once and retry.
@@ -4022,9 +4022,9 @@ final class OrivioSyncManager: ObservableObject {
 
     private func describe(_ error: Error) -> String {
         switch error {
-        case OrivioAuthError.http(let code, _): return "Sync failed (HTTP \(code))."
+        case OrivioAuthError.http(let code, _): return "Échec de la synchronisation (HTTP \(code))."
         case OrivioAuthError.message(let m): return m
-        default: return "Sync failed."
+        default: return "Échec de la synchronisation."
         }
     }
 }

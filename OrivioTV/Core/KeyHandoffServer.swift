@@ -70,7 +70,7 @@ final class KeyHandoffServer: ObservableObject {
                     case .ready:
                         self?.address = Self.lanAddress().map { "http://\($0):\(Self.port)" }
                         if self?.address == nil {
-                            self?.lastError = "This Apple TV isn't on a network."
+                            self?.lastError = "Cette Apple TV n’est pas connectée à un réseau."
                         }
                     case .failed(let error):
                         self?.lastError = error.localizedDescription
@@ -136,7 +136,7 @@ final class KeyHandoffServer: ObservableObject {
             let value = Self.formValue("value", in: request.body)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if value.isEmpty {
-                message = "Nothing entered."
+                message = "Aucune saisie."
             } else if let onSubmit {
                 let result = await onSubmit(value)
                 ok = result.accepted

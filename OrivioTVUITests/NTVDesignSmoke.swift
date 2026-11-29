@@ -765,6 +765,26 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(play.label, "Lecture", "The bare-video skip must also preserve playback.")
     }
 
+    /// Cards shown at the end of a title were never captured (audit, 29 Nov 2026).
+    func testPlayerEndCardsFocusTheirMainAction() {
+        for (kind, identifier) in [("upNext", "ntv.player.upNext.play"),
+                                   ("stillWatching", "ntv.player.stillWatching.continue"),
+                                   ("postPlay", "ntv.player.postPlay.close"),
+                                   ("error", "ntv.player.error.retry")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ntvPlayerDemo", "-ntvEndCard-" + kind]
+            app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+            app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+            app.launch()
+            let action = app.buttons[identifier]
+            XCTAssertTrue(action.waitForExistence(timeout: 25), kind)
+            XCTAssertTrue(focused(action, timeout: 8), "The \(kind) card must never leave the remote without focus.")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(action.frame), kind)
+            capture("ntv-player-end-card-" + kind)
+            app.terminate()
+        }
+    }
+
     func testSkipIntroIsReachableFromTheTransportAndReturnsFocus() {
         continueAfterFailure = false
         let app = XCUIApplication()

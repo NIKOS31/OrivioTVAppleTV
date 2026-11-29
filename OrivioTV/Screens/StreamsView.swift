@@ -1415,8 +1415,8 @@ struct StreamsView: View {
                     // Explain any addon that wasn't even queried, so an addon
                     // that silently failed to install isn't a mystery here.
                     ForEach(viewModel.skippedAddons, id: \.id) { skip in
-                        Text("\(skip.name): \(skip.reason)")
-                            .font(.system(size: 18, weight: .semibold))
+                        Text("\(skip.name) : \(skip.reason)")
+                            .font(.system(size: 22, weight: .medium))
                             .foregroundStyle(theme.palette.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, OrivioSpacing.huge)
@@ -1625,7 +1625,7 @@ struct StreamsView: View {
            let url = URL(string: ext) {
             UIApplication.shared.open(url, options: [:]) { ok in
                 if !ok {
-                    resolveError = "Apple TV can't open this cast link directly. Open Debrid Media Manager on your phone or computer to cast."
+                    resolveError = "L’Apple TV ne peut pas ouvrir ce lien. Utilisez Debrid Media Manager sur votre téléphone ou votre ordinateur."
                 }
             }
             return
@@ -1753,7 +1753,7 @@ struct StreamsView: View {
     private func resolveViaP2P(_ entry: StreamEntry, _ all: [StreamEntry]) {
         guard let magnet = entry.stream.magnetURI
             ?? entry.stream.infoHash.map({ "magnet:?xt=urn:btih:\($0)" }) else {
-            resolveError = "This source has no magnet link to hand to TorrServer."
+            resolveError = "Cette source ne contient aucun lien pour TorrServer."
             return
         }
         resolving = true
@@ -1798,7 +1798,7 @@ struct StreamsView: View {
                 onSelect(resolvedEntry, all)
             case .notConfigured:
                 if autoAdvance(after: entry, all) { return }
-                resolveError = "Turn on P2P and set a TorrServer URL in Settings → Integrations."
+                resolveError = "Activez le P2P et l’adresse TorrServer dans Réglages → Intégrations."
             case .failed(let message):
                 if autoAdvance(after: entry, all) { return }
                 resolveError = message

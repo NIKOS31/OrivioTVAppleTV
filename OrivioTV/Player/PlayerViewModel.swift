@@ -1060,7 +1060,7 @@ final class PlayerViewModel: ObservableObject {
             self.attemptFailover(
                 afterError: NSError(
                     domain: "Orivio", code: -3,
-                    userInfo: [NSLocalizedDescriptionKey: "Playback stalled for \(timeout)s."]
+                    userInfo: [NSLocalizedDescriptionKey: "Lecture bloquée pendant \(timeout) s."]
                 ),
                 preferResolution: self.currentEntry.resolutionLabel
             )
@@ -8744,7 +8744,7 @@ final class PlayerViewModel: ObservableObject {
             self.attemptFailover(
                 afterError: NSError(
                     domain: "Orivio", code: -2,
-                    userInfo: [NSLocalizedDescriptionKey: "The source didn't start within \(self.loadTimeoutSeconds) seconds."]
+                    userInfo: [NSLocalizedDescriptionKey: "La source n’a pas démarré en \(self.loadTimeoutSeconds) secondes."]
                 ),
                 preferResolution: self.currentEntry.resolutionLabel
             )
@@ -8816,7 +8816,7 @@ final class PlayerViewModel: ObservableObject {
                 afterError: NSError(
                     domain: "Orivio", code: -4,
                     userInfo: [NSLocalizedDescriptionKey:
-                        "The source opened but never started playing."]
+                        "La source s’ouvre mais ne joue aucune image."]
                 ),
                 preferResolution: self.currentEntry.resolutionLabel
             )
@@ -9651,7 +9651,7 @@ final class PlayerViewModel: ObservableObject {
         // than on the stream that finished — the same reason `play(episode:)`
         // records it on an empty source lookup.
         episodeAwaitingSources = episode
-        overlay = .error("Couldn't start \(episode.seasonEpisodeCode).")
+        overlay = .error("Impossible de lancer \(episode.seasonEpisodeCode).")
     }
 
     private func endAdvanceLadder() {
@@ -9722,6 +9722,24 @@ final class PlayerViewModel: ObservableObject {
         upNextEpisode = nil
         overlay = isPlaying ? .none : .controls
     }
+
+    #if DEBUG
+    /// Shows one end card over the local fixture, for the UI tests.
+    func showEndCardFixtureIfRequested() async {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-ntvPlayerDemo"),
+              let kind = ["upNext", "stillWatching", "postPlay", "error"]
+                .first(where: { arguments.contains("-ntvEndCard-" + $0) }) else { return }
+        try? await Task.sleep(for: .seconds(4))
+        upNextEpisode = MetaVideo(id: "fixture", title: "Le dernier train", season: 1, episode: 4)
+        switch kind {
+        case "upNext": upNextTotalSeconds = 10; upNextCountdown = 7; overlay = .upNext
+        case "stillWatching": overlay = .stillWatching
+        case "postPlay": overlay = .postPlay
+        default: overlay = .error("La source n’a pas démarré en 30 secondes.")
+        }
+    }
+    #endif
 
     /// "I'm still here" — reset the counter and continue into the next episode.
     func confirmStillWatching() {
@@ -9906,7 +9924,7 @@ final class PlayerViewModel: ObservableObject {
                 // names, or the error screen's buttons act on the stream that
                 // just ended instead of on the one that has no sources.
                 episodeAwaitingSources = episode
-                overlay = .error("No playable sources found for \(episode.seasonEpisodeCode).")
+                overlay = .error("Aucune source lisible pour \(episode.seasonEpisodeCode).")
                 return
             }
             // Curate the panel list (size tiers, cached first) like the Sources

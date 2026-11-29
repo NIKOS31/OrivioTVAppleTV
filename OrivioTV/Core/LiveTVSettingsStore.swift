@@ -160,7 +160,7 @@ final class LiveTVSettingsStore: ObservableObject {
     struct Option: Identifiable { let code: String; let name: String; var id: String { code } }
 
     static let countries: [Option] = [
-        .init(code: "", name: "All countries"),
+        .init(code: "", name: "Tous les pays"),
         .init(code: "us", name: "United States"),
         .init(code: "gb", name: "United Kingdom"),
         .init(code: "ca", name: "Canada"),
@@ -188,7 +188,7 @@ final class LiveTVSettingsStore: ObservableObject {
     ]
 
     static let languages: [Option] = [
-        .init(code: "", name: "All languages"),
+        .init(code: "", name: "Toutes les langues"),
         .init(code: "eng", name: "English"),
         .init(code: "spa", name: "Spanish"),
         .init(code: "fra", name: "French"),

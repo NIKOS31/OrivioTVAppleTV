@@ -2713,7 +2713,7 @@ struct RootView: View {
             guard let manifest = try? await StremioAPI.manifest(url: normalized) else {
                 // Previously this failure was swallowed entirely — the link
                 // just did nothing and the viewer had no idea why.
-                ToastCenter.shared.show("Couldn't read that add-on's manifest", icon: "exclamationmark.triangle")
+                ToastCenter.shared.show("Addon illisible", icon: "exclamationmark.triangle")
                 return
             }
             pendingAddonInstall = PendingAddonInstall(
@@ -2736,7 +2736,7 @@ struct RootView: View {
                     icon: "checkmark.circle"
                 )
             } catch {
-                ToastCenter.shared.show("Couldn't install \(pending.name)", icon: "exclamationmark.triangle")
+                ToastCenter.shared.show("Installation de \(pending.name) impossible", icon: "exclamationmark.triangle")
             }
         }
     }
@@ -2773,7 +2773,7 @@ struct RootView: View {
                                                               fromBeginning: fromBeginning) {
                 startPlayback(request)
             } else {
-                ToastCenter.shared.show("Couldn't reach the media server", icon: "exclamationmark.triangle")
+                ToastCenter.shared.show("Serveur multimédia injoignable", icon: "exclamationmark.triangle")
             }
             return
         }

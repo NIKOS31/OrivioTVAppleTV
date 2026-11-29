@@ -961,7 +961,7 @@ private struct ProfileCollectionRow: View {
                     .font(.system(size: 25, weight: .medium))
                     .foregroundStyle(isFocused ? theme.palette.textPrimary : theme.palette.textSecondary)
                 Text(detail)
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
             Spacer()

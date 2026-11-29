@@ -130,10 +130,9 @@ struct AddonDiscoverView: View {
     @ViewBuilder
     private func section(_ title: String, items: [DiscoverItem]) -> some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
-            Text(title.uppercased())
-                .font(.system(size: 18, weight: .bold))
-                .tracking(1.6)
-                .foregroundStyle(theme.palette.secondary)
+            Text(title)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(theme.palette.textPrimary)
                 .padding(.horizontal, 8)
             ForEach(items) { item in
                 let installed = isInstalled(item.url)

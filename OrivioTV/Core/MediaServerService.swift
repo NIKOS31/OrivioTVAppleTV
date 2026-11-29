@@ -453,20 +453,20 @@ enum JellyfinService {
             private enum CodingKeys: String, CodingKey { case accessToken = "AccessToken", user = "User" }
         }
         guard let url = URL(string: serverURL + "/Users/AuthenticateByName") else {
-            return (nil, "That server address doesn't look right.")
+            return (nil, "Cette adresse de serveur semble incorrecte.")
         }
         let body = try? JSONSerialization.data(withJSONObject: ["Username": username, "Pw": password])
         let req = request(url, method: "POST", body: body)
         guard let (data, response) = try? await session.data(for: req),
               let http = response as? HTTPURLResponse else {
-            return (nil, "Couldn't reach the server. Check the address and that it's on.")
+            return (nil, "Serveur injoignable. Vérifiez l’adresse et qu’il est allumé.")
         }
         guard (200..<300).contains(http.statusCode) else {
-            return (nil, http.statusCode == 401 ? "Wrong username or password." : "The server answered HTTP \(http.statusCode).")
+            return (nil, http.statusCode == 401 ? "Identifiant ou mot de passe incorrect." : "Le serveur a répondu HTTP \(http.statusCode).")
         }
         guard let auth = try? JSONDecoder().decode(Auth.self, from: data),
               let token = auth.accessToken, let userID = auth.user?.id else {
-            return (nil, "The server's reply couldn't be read.")
+            return (nil, "Réponse du serveur illisible.")
         }
         let name = await serverName(serverURL)
         return (MediaServerAccount(kind: .jellyfin, serverURL: serverURL, token: token, userID: userID,

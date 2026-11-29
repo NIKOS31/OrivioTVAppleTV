@@ -138,7 +138,7 @@ enum StremioAccountService {
         struct LinkError: Decodable { let code: Int?; let message: String? }
         struct Resp: Decodable { let result: AuthKey?; let error: LinkError? }
         guard let url = URL(string: "\(linkBase)/api/read?type=Read&code=\(code)") else {
-            return .failed("Bad Stremio link code.")
+            return .failed("Code Stremio incorrect.")
         }
         do {
             let (data, response) = try await session.data(from: url)
@@ -156,7 +156,7 @@ enum StremioAccountService {
             }
             return .pending
         } catch {
-            return .failed("Couldn't reach Stremio Link.")
+            return .failed("Stremio est injoignable.")
         }
     }
 
@@ -174,7 +174,7 @@ enum StremioAccountService {
 
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !email.isEmpty, !password.isEmpty else {
-            throw StremioAccountError.server("Enter your Stremio email and password.")
+            throw StremioAccountError.server("Saisissez votre e-mail et votre mot de passe Stremio.")
         }
         let (data, response) = try await post("/api/login",
                                               ["type": "Login", "email": email, "password": password])
@@ -187,7 +187,7 @@ enum StremioAccountService {
         }
         let decoded = try JSONDecoder().decode(Resp.self, from: data)
         guard let key = decoded.result?.authKey, !key.isEmpty else {
-            throw StremioAccountError.server("Stremio didn't return a session for that account.")
+            throw StremioAccountError.server("Stremio n’a pas ouvert de session pour ce compte.")
         }
         let u = decoded.result?.user
         return (key, StremioUser(email: u?.email ?? email, avatar: u?.avatar))
@@ -523,7 +523,7 @@ enum StremioSync {
             items = try await libraryFetch
             addonDescriptors = (try? await addonFetch) ?? []
         } catch {
-            return "Couldn't reach Stremio"
+            return "Stremio est injoignable"
         }
         guard !Task.isCancelled, isCurrent() else { return "Synchronisation annulée" }
 

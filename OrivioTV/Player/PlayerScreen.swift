@@ -327,6 +327,9 @@ struct PlayerScreen: View {
         // The first frame appearing is a page-scale moment, not a control one.
         .animation(FusionMotion.pageEnter, value: viewModel.hasStartedPlayback)
         .onAppear { viewModel.usesNTVControls = usesNTVControls }
+        #if DEBUG
+        .task { await viewModel.showEndCardFixtureIfRequested() }
+        #endif
         .onChange(of: usesNTVControls) { _, enabled in viewModel.usesNTVControls = enabled }
         .onPlayPauseCommand {
             if viewModel.isScrubbing {
@@ -1024,8 +1027,8 @@ struct UpNextOverlay: View {
 
                 VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
                     Text("À suivre")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(theme.palette.secondary)
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(NTVDesign.textSecondary)
                     if let line = viewModel.upNextLine {
                         Text(line)
                             .font(.system(size: 30, weight: .semibold))
@@ -1065,9 +1068,10 @@ struct UpNextOverlay: View {
                                     Text("Épisode suivant")
                                 }
                             }
-                            .font(.system(size: 24, weight: .semibold))
                         }
+                        .buttonStyle(NTVActionButtonStyle())
                         .focused($playFocused)
+                        .accessibilityIdentifier("ntv.player.upNext.play")
                         // Same long-press actions as the Episodes list, for the
                         // queued next episode.
                         .contextMenu {
@@ -1083,7 +1087,7 @@ struct UpNextOverlay: View {
                             }
                         }
                         Button("Annuler") { viewModel.dismissUpNext() }
-                            .font(.system(size: 24, weight: .semibold))
+                            .buttonStyle(NTVActionButtonStyle())
                     }
                     .padding(.top, OrivioSpacing.xs)
                 }
@@ -1106,11 +1110,8 @@ struct StillWatchingOverlay: View {
         ZStack {
             Color.black.opacity(0.9).ignoresSafeArea()
             VStack(spacing: OrivioSpacing.xl) {
-                Image(systemName: "eye.fill")
-                    .font(.system(size: 52))
-                    .foregroundStyle(theme.palette.secondary)
                 Text("Vous regardez toujours ?")
-                    .font(.system(size: 42, weight: .bold))
+                    .font(.system(size: 46, weight: .semibold))
                     .foregroundStyle(.white)
                 if let line = viewModel.upNextLine {
                     Text("À suivre : \(line)")
@@ -1120,11 +1121,11 @@ struct StillWatchingOverlay: View {
                 }
                 HStack(spacing: OrivioSpacing.lg) {
                     Button("Continuer") { viewModel.confirmStillWatching() }
-                        .font(.system(size: 25, weight: .semibold))
                         .focused($continueFocused)
+                        .accessibilityIdentifier("ntv.player.stillWatching.continue")
                     Button("Quitter", action: exit)
-                        .font(.system(size: 25, weight: .semibold))
                 }
+                .buttonStyle(NTVActionButtonStyle())
                 .padding(.top, OrivioSpacing.md)
             }
             .padding(OrivioSpacing.huge)
@@ -1145,24 +1146,24 @@ struct PostPlayOverlay: View {
             Color.black.opacity(0.9).ignoresSafeArea()
             VStack(spacing: OrivioSpacing.xl) {
                 Text(viewModel.displayTitle)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.system(size: 46, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 Text("Lecture terminée")
-                    .font(.system(size: 24))
+                    .font(.system(size: 26))
                     .foregroundStyle(.white.opacity(0.7))
                 HStack(spacing: OrivioSpacing.lg) {
                     Button {
                         viewModel.replay()
                     } label: {
                         Label("Revoir", systemImage: "arrow.counterclockwise")
-                            .font(.system(size: 25, weight: .semibold))
                     }
                     Button("Fermer", action: exit)
-                        .font(.system(size: 25, weight: .semibold))
                         .focused($closeFocused)
+                        .accessibilityIdentifier("ntv.player.postPlay.close")
                 }
+                .buttonStyle(NTVActionButtonStyle())
                 .padding(.top, OrivioSpacing.md)
             }
             .padding(OrivioSpacing.huge)
@@ -1184,11 +1185,11 @@ struct PlayerErrorOverlay: View {
         ZStack {
             Color.black.opacity(0.88).ignoresSafeArea()
             VStack(spacing: OrivioSpacing.xl) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(OrivioPrimitives.warning)
+                Text("Lecture impossible")
+                    .font(.system(size: 46, weight: .semibold))
+                    .foregroundStyle(.white)
                 Text(message)
-                    .font(.system(size: 25))
+                    .font(.system(size: 29))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 900)
@@ -1200,6 +1201,7 @@ struct PlayerErrorOverlay: View {
                     // viewer to leave the film and start over from the browser.
                     Button("Réessayer") { viewModel.retryPlayback() }
                         .focused($retryFocused)
+                        .accessibilityIdentifier("ntv.player.error.retry")
                     if viewModel.allEntries.count > 1 {
                         Button("Autres sources") {
                             viewModel.showSourcesFromError()
@@ -1209,6 +1211,7 @@ struct PlayerErrorOverlay: View {
                     Button("Fermer le lecteur", action: dismiss)
                         .focused($closeFocused)
                 }
+                .buttonStyle(NTVActionButtonStyle())
                 // Land focus explicitly. Left to the engine, the first pass on
                 // a screen whose only focusables are these two buttons picked
                 // by geometry, and on the one-button variant it sometimes

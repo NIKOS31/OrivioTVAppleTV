@@ -310,7 +310,7 @@ enum SimklService {
         // otherwise fine; the caller's deadline still bounds the spinning.
         if http.statusCode >= 500 { return .pending }
         guard let r = try? JSONDecoder().decode(Response.self, from: data) else {
-            return .failed(serviceMessage(data) ?? "Bad response from SIMKL")
+            return .failed(serviceMessage(data) ?? "Réponse SIMKL illisible")
         }
         // A rejected client id answers 412 with the envelope above, not with a
         // pending result — surface SIMKL's own wording rather than guessing.

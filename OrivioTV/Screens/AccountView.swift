@@ -392,7 +392,7 @@ struct AccountView: View {
             if let syncStatus {
                 Text(syncStatus)
                     .font(.system(size: 20))
-                    .foregroundStyle(syncStatus.hasPrefix("Sync failed")
+                    .foregroundStyle(syncStatus.hasPrefix("Échec")
                                      ? OrivioPrimitives.error : theme.palette.textTertiary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: 760, alignment: .leading)
@@ -973,7 +973,7 @@ struct AccountView: View {
             ? "no debrid"
             : "\(debrid.configuredProviders.count) debrid"
 
-        providerStatus = "\(addonFailures) addon failed, \(addonSlow) slow · \(pluginFailures) plugin repo failed · \(traktStatus) · \(debridStatus)"
+        providerStatus = "\(addonFailures) addon en échec, \(addonSlow) lent · \(pluginFailures) dépôt de plugins en échec · \(traktStatus) · \(debridStatus)"
         OrivioSyncDiagnostics.record(.info, area: "Health", providerStatus ?? "Vérification des fournisseurs terminée.")
         syncLog = OrivioSyncDiagnostics.entries()
     }
@@ -985,8 +985,8 @@ struct AccountView: View {
         Task {
             await action(sync)
             syncing = false
-            syncStatus = sync.lastSyncError.map { "\(label) failed: \($0)" }
-                ?? "\(label) finished"
+            syncStatus = sync.lastSyncError.map { "Échec : \(label). \($0)" }
+                ?? "\(label) : terminé"
             syncLog = OrivioSyncDiagnostics.entries()
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             syncStatus = nil

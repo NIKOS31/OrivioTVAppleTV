@@ -510,7 +510,7 @@ enum DebridService {
         guard (200..<300).contains(http.statusCode),
               let creds = try? JSONDecoder().decode(Creds.self, from: data) else { return .pending }
         guard let token = try? await rdToken(clientID: creds.client_id, clientSecret: creds.client_secret, code: code.pollPrimary) else {
-            return .failed("Couldn't complete Real-Debrid sign-in.")
+            return .failed("Connexion à Real-Debrid impossible.")
         }
         return .success(DebridAuthSuccess(
             apiKey: token.access_token,
@@ -560,7 +560,7 @@ enum DebridService {
                             .init(name: "pin", value: code.pollSecondary)]
         guard let (data, _) = try? await session.data(from: comps.url!),
               let d = (try? JSONDecoder().decode(Resp.self, from: data))?.data else { return .pending }
-        if d.expired == true { return .failed("Code expired — try again.") }
+        if d.expired == true { return .failed("Code expiré, réessayez.") }
         if d.activated == true, let key = d.apikey, !key.isEmpty {
             return .success(DebridAuthSuccess(apiKey: key, refresh: nil))
         }
@@ -607,8 +607,8 @@ enum DebridService {
         switch r.error {
         case "authorization_pending", "slow_down", nil: return .pending
         case "access_denied": return .failed("Sign-in was denied.")
-        case "expired_token": return .failed("Code expired — try again.")
-        default: return .failed("Couldn't complete Premiumize sign-in.")
+        case "expired_token": return .failed("Code expiré, réessayez.")
+        default: return .failed("Connexion à Premiumize impossible.")
         }
     }
 

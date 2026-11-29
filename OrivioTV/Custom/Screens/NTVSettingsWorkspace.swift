@@ -29,7 +29,7 @@ struct NTVSettingsWorkspace: View {
                         ProfileAvatarView(profile: profiles.active, size: 54)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(profiles.active.name).font(.system(size: 23, weight: .medium))
-                            Text("Personnaliser mon profil").font(.system(size: 18))
+                            Text("Personnaliser mon profil").font(.system(size: 22))
                         }
                     }
                     .padding(.horizontal, 18)

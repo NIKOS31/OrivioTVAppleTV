@@ -972,10 +972,9 @@ struct InfuseWrapRow: Layout {
 struct InfuseColumnHeader: View {
     let text: String
     var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 22, weight: .medium))
-            .kerning(0.8)
-            .foregroundStyle(.white.opacity(0.55))
+        Text(text)
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.7))
             .padding(.top, 10)
             .padding(.bottom, 14)
     }

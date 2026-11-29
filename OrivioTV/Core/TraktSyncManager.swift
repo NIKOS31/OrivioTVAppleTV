@@ -177,7 +177,7 @@ final class TraktSyncManager: ObservableObject {
         let profile = trakt.profileID
         guard let token = await validToken() else {
             NSLog("[OrivioTrakt] runSync aborted — no valid token")
-            trakt.setSyncStatus("Trakt session expired — sign in again")
+            trakt.setSyncStatus("Session Trakt expirée, reconnectez-vous")
             return
         }
         guard profileStillActive(profile) else {

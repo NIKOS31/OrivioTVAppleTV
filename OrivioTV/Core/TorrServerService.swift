@@ -45,12 +45,12 @@ enum TorrServerService {
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
             guard let file = selectFile(files, season: season, episode: episode, fileIdx: fileIdx) else {
-                return .failed("No video file found in the torrent")
+                return .failed("Aucune vidéo dans ce torrent")
             }
             let url = streamURL(base: base, magnet: magnet, index: file.id)
             return .success(url: url, filename: (file.path as NSString).lastPathComponent)
         } catch {
-            return .failed("Can't reach TorrServer at \(base)")
+            return .failed("TorrServer injoignable à \(base)")
         }
     }
 

@@ -315,9 +315,9 @@ enum TMDBService {
         var errorDescription: String? {
             switch self {
             case .badResponse(let code): return "TMDB returned HTTP \(code)"
-            case .missing: return "TMDB item not found"
+            case .missing: return "Titre introuvable sur TMDB"
             case .badPath(let path): return "TMDB request path is not a valid URL: \(path)"
-            case .missingKey: return "No TMDB API key — add yours in Settings → Integrations → TMDB"
+            case .missingKey: return "Aucune clé TMDB. Ajoutez la vôtre dans Réglages → Intégrations → TMDB"
             }
         }
     }

@@ -239,7 +239,7 @@ final class SimklSyncManager: ObservableObject {
             // fix is to sign in again.
             let reason = await SimklService.checkToken(token) == .unauthorized
                 ? "SIMKL rejected this login — sign in again"
-                : "Couldn't reach SIMKL — nothing was changed"
+                : "SIMKL injoignable, rien n’a été modifié"
             NSLog("[OrivioSimkl] runSync aborted — %@", reason)
             simkl.setSyncStatus(reason)
             return

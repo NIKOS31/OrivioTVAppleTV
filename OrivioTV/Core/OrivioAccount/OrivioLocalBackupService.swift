@@ -73,13 +73,13 @@ enum OrivioLocalBackupService {
         decoder.dateDecodingStrategy = .iso8601
         guard let data = text.data(using: .utf8),
               let backup = try? decoder.decode(OrivioLocalBackup.self, from: data) else {
-            return "Couldn't read backup JSON."
+            return "Sauvegarde illisible."
         }
         // `version` was decoded and then ignored: a file written by a future
         // build imported "successfully" while silently dropping whatever it
         // added. Refuse it instead of half-restoring the user's data.
         guard backup.version > 0, backup.version <= currentVersion else {
-            return "This backup was made by a newer version of Orivio (format \(backup.version)) — update the app first."
+            return "Cette sauvegarde vient d’une version plus récente. Mettez l’app à jour d’abord."
         }
 
         var addonInstalled = 0

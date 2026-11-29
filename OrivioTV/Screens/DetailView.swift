@@ -1836,7 +1836,7 @@ struct CastChip: View {
                 .lineLimit(1)
             if let character, !character.isEmpty {
                 Text(character)
-                    .font(.system(size: 17))
+                    .font(.system(size: 20))
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
             }
@@ -1890,12 +1890,12 @@ struct CommentCard: View {
                 .foregroundStyle(theme.palette.textTertiary)
             }
             if comment.spoiler && !isFocused {
-                Text("Image masquée : sélectionner pour afficher")
-                    .font(.system(size: 19, weight: .medium))
+                Text("Contient des révélations : sélectionnez pour lire")
+                    .font(.system(size: 23, weight: .medium))
                     .foregroundStyle(theme.palette.secondary)
             } else {
                 Text(comment.text)
-                    .font(.system(size: 19))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(6)
             }
@@ -2127,17 +2127,17 @@ private struct ParentalGuideRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.xs) {
-            Text(isNTV ? "GUIDE PARENTAL" : "PARENTAL GUIDE")
-                .font(.system(size: 17, weight: .heavy))
-                .foregroundStyle(theme.palette.textTertiary)
+            Text("Guide parental")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(theme.palette.textSecondary)
             HStack(spacing: OrivioSpacing.sm) {
                 ForEach(entries.sorted { $0.severity.rank > $1.severity.rank }) { entry in
                     HStack(spacing: 6) {
                         Text(isNTV ? NTVFrench.label(entry.label) : entry.label)
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(theme.palette.textPrimary)
                         Text(isNTV ? NTVFrench.label(entry.severity.display) : entry.severity.display)
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(tint(entry.severity))
                     }
                     .padding(.horizontal, OrivioSpacing.md)
@@ -2257,9 +2257,9 @@ private struct DescriptionOverlay: View {
                 }
                 .clipped()
 
-                Text(maxOffset > 0 ? "Glisser pour défiler · Retour pour fermer"
+                Text(maxOffset > 0 ? "Glissez pour défiler, Retour pour fermer"
                                    : "Retour pour fermer")
-                    .font(.system(size: 18))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
             .padding(.horizontal, 220)
@@ -2344,7 +2344,7 @@ private struct RatingPickerOverlay: View {
                 }
 
                 Text("Retour pour annuler")
-                    .font(.system(size: 18))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
             .padding(OrivioSpacing.huge)

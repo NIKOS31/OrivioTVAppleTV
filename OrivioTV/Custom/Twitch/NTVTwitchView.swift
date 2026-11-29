@@ -253,7 +253,7 @@ private struct NTVTwitchCard: View {
                 .frame(width: width, height: width * 9 / 16)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(alignment: .topLeading) {
-                    Text("EN DIRECT").font(.system(size: 14, weight: .semibold))
+                    Text("En direct").font(.system(size: 20, weight: .semibold))
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Color(red: 0.65, green: 0.16, blue: 0.19), in: Capsule()).padding(12)
                 }
@@ -261,7 +261,7 @@ private struct NTVTwitchCard: View {
             Text(name).font(.system(size: 24, weight: .semibold)).lineLimit(1)
             Text(title).font(.system(size: 20)).foregroundStyle(NTVDesign.textSecondary)
                 .lineLimit(2, reservesSpace: true)
-            Text(subtitle).font(.system(size: 18)).foregroundStyle(NTVDesign.textSecondary).lineLimit(1)
+            Text(subtitle).font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary).lineLimit(1)
         }
         .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .combine)

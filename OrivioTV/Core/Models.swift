@@ -733,6 +733,7 @@ enum ReleaseDateParser {
     static let mediumDisplay: DateFormatter = {
         let f = DateFormatter()
         f.dateStyle = .medium
+        f.locale = Locale(identifier: "fr_FR")
         return f
     }()
     /// Full ISO 8601 (with or without fractional seconds), else bare date.
@@ -858,16 +859,16 @@ struct MetaVideo: Codable, Identifiable, Hashable {
     /// app has, so this is what an upcoming episode can honestly say.
     var airCountdownText: String? {
         guard !hasAired else { return nil }
-        guard let date = airedDate else { return "Not aired yet" }
+        guard let date = airedDate else { return "Pas encore diffusé" }
         let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day],
             from: calendar.startOfDay(for: Date()),
             to: calendar.startOfDay(for: date)
         ).day ?? 0
-        if days <= 0 { return "Airs today" }
-        if days == 1 { return "Airs tomorrow" }
-        return "Airs in \(days) days"
+        if days <= 0 { return "Diffusé aujourd’hui" }
+        if days == 1 { return "Diffusé demain" }
+        return "Diffusé dans \(days) jours"
     }
 }
 

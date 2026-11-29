@@ -560,6 +560,56 @@ final class NTVDesignSmoke: XCTestCase {
         capture("ntv-search-history-cleared-focus-restored")
     }
 
+    /// Owner's report (29 Nov 2026): recent searches could not be selected.
+    func testRecentSearchesAreReachableAndRunAgain() {
+        continueAfterFailure = false
+        for topMenu in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-homeDemo", "-searchDemo", "-ntvSearchLayoutFixture", "-ntvRecentSearchesFixture"]
+                + (topMenu ? ["-ntvTopMenuDemo"] : [])
+            app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+            app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+            app.launch()
+            let field = app.buttons["ntv.search.field"]
+            let clear = app.buttons["ntv.search.recent.clear"]
+            let dune = app.buttons["ntv.search.recent.query.Dune"]
+            let silo = app.buttons["ntv.search.recent.query.Silo"]
+            XCTAssertTrue(field.waitForExistence(timeout: 20))
+            XCTAssertTrue(dune.waitForExistence(timeout: 10))
+            let recents = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true",
+                                                           "ntv.search.recent.query."))
+            let remote = XCUIRemote.shared
+            for _ in 0..<6 {
+                if field.hasFocus { break }
+                remote.press(topMenu ? .down : .right)
+                if focused(field, timeout: 2) { break }
+            }
+            XCTAssertTrue(focused(field, timeout: 5), "topMenu=\(topMenu)")
+            // Field, then the history block, before any poster.
+            for _ in 0..<2 {
+                remote.press(.down)
+                if recents.firstMatch.waitForExistence(timeout: 2) { break }
+                XCTAssertTrue(clear.hasFocus, "Down must not skip the recent searches for the posters (topMenu=\(topMenu)).")
+            }
+            XCTAssertTrue(recents.firstMatch.exists, "A recent search must be reachable with Down (topMenu=\(topMenu)).")
+            for _ in 0..<2 {
+                if dune.hasFocus { break }
+                remote.press(.left)
+                _ = focused(dune, timeout: 2)
+            }
+            XCTAssertTrue(dune.hasFocus)
+            capture("ntv-search-recent-query-focused")
+            remote.press(.right)
+            XCTAssertTrue(focused(silo, timeout: 5), "Each recent search is its own focus stop.")
+            remote.press(.select)
+            let value = NSPredicate(format: "value == %@", "Silo")
+            expectation(for: value, evaluatedWith: field)
+            waitForExpectations(timeout: 8)
+            XCTAssertFalse(app.textFields["ntv.search.editor"].exists, "Running a recent search never opens the keyboard.")
+            app.terminate()
+        }
+    }
+
     func testAdvancedSubtitleOptionsStayNearTransportAndRestoreFocus() {
         continueAfterFailure = false
         let app = XCUIApplication()

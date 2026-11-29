@@ -1256,7 +1256,7 @@ struct DetailView: View {
     private var primaryMetaSegments: [String] {
         var segments: [String] = []
         if let genres = viewModel.meta.genres, !genres.isEmpty {
-            segments.append(genres.prefix(3).map { isNTV ? NTVFrench.genre($0) : $0 }.joined(separator: " • "))
+            segments.append(genres.prefix(3).map { isNTV ? NTVFrench.genre($0) : $0 }.joined(separator: ", "))
         }
         if let contentRating = viewModel.contentRating {
             segments.append(contentRating)

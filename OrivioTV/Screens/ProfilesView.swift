@@ -535,7 +535,9 @@ struct ProfileEditView: View {
                         ProfileAvatarView(profile: current, size: 120)
                         TextField("Nom", text: $name)
                             .font(.system(size: 28))
-                            // tvOS already draws the field: no second box.
+                            // tvOS already draws the field: no second box,
+                            // only an outline to find it at rest.
+                            .overlay { Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1).allowsHitTesting(false) }
                             .frame(maxWidth: 560)
                             .focused($editorFocus, equals: .name)
                             .accessibilityIdentifier("ntv.profile.name")

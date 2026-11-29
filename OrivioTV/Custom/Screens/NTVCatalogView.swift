@@ -233,7 +233,9 @@ struct NTVCatalogView: View {
                                 // Written to an object the catalog body does
                                 // not observe: a row move redraws the band only.
                                 .onGeometryChange(for: Bool.self) { geometry in
-                                    geometry.frame(in: .scrollView).maxY < 150
+                                    // Once the title itself is under the band: judged by
+                                    // the bottom, the title could be hidden and unnamed.
+                                    geometry.frame(in: .scrollView).minY < -60
                                 } action: { collapsed in
                                     band.collapsed = collapsed
                                 }
@@ -283,7 +285,7 @@ struct NTVCatalogView: View {
                     // instead of being cut (build 59 audit, P3). An overlay,
                     // not a mask: no offscreen pass over the page.
                     .overlay(alignment: .top) {
-                        NTVCatalogBandScrim(state: band, darkEdge: .top).frame(height: 40)
+                        NTVCatalogBandScrim(state: band, darkEdge: .top).frame(height: 72)
                     }
                     .focusSection()
                     .disabled(menuVisible)
@@ -727,7 +729,11 @@ private struct NTVCatalogBandScrim: View {
     var body: some View {
         NTVTinted { tint in
             let shade = tint?.deep ?? NTVDesign.background
-            LinearGradient(colors: [shade.opacity(0.85), shade.opacity(0)],
+            // Opaque where the shelves are cut, so the cut itself is never seen.
+            LinearGradient(stops: [.init(color: shade, location: 0),
+                                   .init(color: shade.opacity(0.74), location: 0.28),
+                                   .init(color: shade.opacity(0.28), location: 0.64),
+                                   .init(color: shade.opacity(0), location: 1)],
                            startPoint: darkEdge, endPoint: darkEdge == .top ? .bottom : .top)
         }
             // Past the screen edges, so the shade has no vertical border.

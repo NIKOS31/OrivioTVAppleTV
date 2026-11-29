@@ -187,7 +187,7 @@ struct NTVSpotlightAction: View {
             NTVTinted { tint in
                 HStack(spacing: 7) {
                     ForEach(0..<count, id: \.self) { value in
-                        Capsule().fill(value == index ? (tint?.glow ?? .white.opacity(0.85)) : .white.opacity(0.25))
+                        Capsule().fill(value == index ? (tint?.glow ?? Color.white.opacity(0.85)) : Color.white.opacity(0.25))
                             .frame(width: value == index ? 18 : 6, height: 4)
                     }
                 }

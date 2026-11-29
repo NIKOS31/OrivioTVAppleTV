@@ -283,16 +283,16 @@ struct NTVCatalogView: View {
                     // instead of being cut (build 59 audit, P3). An overlay,
                     // not a mask: no offscreen pass over the page.
                     .overlay(alignment: .top) {
-                        LinearGradient(colors: [NTVDesign.background.opacity(0.85), .clear],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: 40)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        NTVCatalogBandScrim(state: band, darkEdge: .top).frame(height: 40)
                     }
                     .focusSection()
                     .disabled(menuVisible)
                     .overlay {
-                        if menuVisible { Color.black.opacity(0.3).allowsHitTesting(false) }
+                        // Past every screen edge and over the band: no visible
+                        // border. The side rail is drawn later and stays lit.
+                        if menuVisible {
+                            Color.black.opacity(0.3).padding(-300).allowsHitTesting(false)
+                        }
                     }
                     if menuVisible {
                         // Overlay the gallery: opening the menu never changes
@@ -407,6 +407,7 @@ struct NTVCatalogView: View {
         .padding(.horizontal, NTVViewport.horizontalInset)
         .padding(.top, 26)
         .padding(.bottom, 4)
+        .background { NTVCatalogBandScrim(state: band, darkEdge: .bottom) }
         .focusSection()
     }
     /// Categories, at the trailing end of the fixed band.
@@ -493,7 +494,7 @@ struct NTVCatalogView: View {
         }
         .padding(20).frame(maxHeight: 760)
         .background {
-            RoundedRectangle(cornerRadius: 20).fill(NTVDesign.surface.opacity(0.98))
+            RoundedRectangle(cornerRadius: 20).fill(NTVDesign.surface)
                 .overlay { RoundedRectangle(cornerRadius: 20)
                     .strokeBorder(.white.opacity(0.12), lineWidth: 1) }
         }
@@ -715,6 +716,24 @@ private struct NTVCatalogShelf: View {
 /// Whether the catalog recommendation has scrolled out of view (build 59).
 final class NTVCatalogBandState: ObservableObject {
     @Published var collapsed = false
+}
+
+/// Half of the shade where shelves pass under the band: darkest where the two
+/// halves meet, clear at both ends, and gone while the recommendation shows.
+private struct NTVCatalogBandScrim: View {
+    @ObservedObject var state: NTVCatalogBandState
+    let darkEdge: UnitPoint
+
+    var body: some View {
+        LinearGradient(colors: [NTVDesign.background.opacity(0.85), NTVDesign.background.opacity(0)],
+                       startPoint: darkEdge, endPoint: darkEdge == .top ? .bottom : .top)
+            // Past the screen edges, so the shade has no vertical border.
+            .padding(.horizontal, -300)
+            .opacity(state.collapsed ? 1 : 0)
+            .animation(PerformanceSettingsStore.shared.motion(.easeOut(duration: 0.2)), value: state.collapsed)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 /// The selected title in the fixed catalog band, shown once the full

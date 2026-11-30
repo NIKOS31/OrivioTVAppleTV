@@ -110,7 +110,8 @@ private struct NTVAnimeSavedCard: View {
                 }
                 // Same focus as every nTV poster: lifted with a shadow, no white frame.
                 .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(focused ? 0 : 0.08), lineWidth: 1) }
-                .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 22, y: 12)
+                .ntvFocusSurface(RoundedRectangle(cornerRadius: 16), focused, fill: NTVDesign.raised,
+                                 shadow: 0.55, radius: 22, y: 12)
             Text(meta.name).font(.system(size: 29, weight: .semibold)).lineLimit(2)
                 .frame(height: 70, alignment: .topLeading)
             Text(progress.map { row in

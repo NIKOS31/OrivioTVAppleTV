@@ -185,15 +185,13 @@ private struct NTVAddonLabel: View {
         .foregroundStyle(focused ? NTVDesign.background : NTVDesign.textPrimary)
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(NTVDesign.textPrimary).opacity(focused ? 1 : 0))
+        .ntvFocusSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), focused)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                 .padding(.horizontal, 24)
                 .opacity(focused ? 0 : 1)
                 .accessibilityHidden(true)
         }
-        .shadow(color: .black.opacity(focused ? 0.45 : 0), radius: 18, y: 10)
         .opacity(addon.enabled || focused ? 1 : 0.7)
     }
 }

@@ -286,10 +286,9 @@ private struct LibraryChip: View {
             .foregroundStyle(isFocused ? NTVDesign.background : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
             .padding(.horizontal, 22)
             .frame(minHeight: 56)
-            .background(Capsule(style: .continuous).fill(NTVDesign.textPrimary).opacity(isFocused ? 1 : 0))
+            .ntvFocusSurface(Capsule(style: .continuous), isFocused, shadow: 0.4, radius: 14, y: 6)
             .overlay(Capsule(style: .continuous)
                 .strokeBorder(NTVDesign.textPrimary.opacity(selected && !isFocused ? 0.8 : 0), lineWidth: 2))
-            .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 14, y: 6)
             .focusLift(1.06, isFocused)
     }
 

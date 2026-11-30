@@ -520,10 +520,18 @@ private struct NTVTopNavigationLabel: View {
         }
         .frame(minHeight: 56)
         .frame(maxWidth: iconOnly ? nil : .infinity)
-        .foregroundStyle(focused || selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
-        .background {
-            Capsule(style: .continuous)
-                .fill(.white.opacity(focused ? 0.18 : 0))
+        // The same language as the side rail: the solid pill in focus (grey on
+        // grey did not read from the sofa), a dot under the open section.
+        .foregroundStyle(focused ? NTVDesign.background
+                         : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
+        .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0.4, radius: 12, y: 6)
+        .overlay(alignment: .bottom) {
+            Circle()
+                .fill(NTVDesign.textPrimary)
+                .frame(width: 6, height: 6)
+                .offset(y: -4)
+                .opacity(selected && !focused ? 1 : 0)
+                .accessibilityHidden(true)
         }
         .focusLift(1.035, focused)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -537,8 +545,7 @@ private struct NTVTopProfileLabel: View {
     var body: some View {
         ProfileAvatarView(profile: profile, size: 38)
             .frame(width: 48, height: 48)
-            .background(Circle().fill(.white.opacity(focused ? 0.22 : 0)))
-            .overlay(Circle().strokeBorder(.white.opacity(focused ? 0.65 : 0), lineWidth: 1.5))
+            .ntvFocusSurface(Circle(), focused, shadow: 0.4, radius: 12, y: 6)
     }
 }
 

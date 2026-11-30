@@ -299,9 +299,9 @@ struct NTVQuietPillButtonStyle: ButtonStyle {
                         Capsule(style: .continuous)
                             .fill(focused ? (tint?.glow ?? NTVDesign.textPrimary)
                                   : (tint?.glow.opacity(0.18) ?? Color.white.opacity(0.14)))
+                            .shadow(color: .black.opacity(focused ? 0.45 : 0), radius: 14, y: 6)
                     }
             }
-                .shadow(color: .black.opacity(focused ? 0.45 : 0), radius: 14, y: 6)
                 .contentShape(Capsule())
                 .focusLift(1.06, focused)
                 .cardPressDip(configuration.isPressed)

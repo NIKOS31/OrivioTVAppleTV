@@ -25,6 +25,21 @@ struct NTVGlassSurface<S: Shape>: View {
     }
 }
 
+extension View {
+    /// What lifts a focused control or card: a filled shape behind it, with its
+    /// shadow. Put on the composed view instead, the shadow is cast by every
+    /// text, icon and badge too: a grey haze inside the white pill, and one blur
+    /// pass per layer while the card moves.
+    func ntvFocusSurface<S: Shape>(_ shape: S, _ focused: Bool, fill: Color = NTVDesign.textPrimary,
+                                   shadow: Double = 0.45, radius: CGFloat = 18, y: CGFloat = 10) -> some View {
+        background {
+            shape.fill(fill)
+                .shadow(color: .black.opacity(shadow), radius: radius, y: y)
+                .opacity(focused ? 1 : 0)
+        }
+    }
+}
+
 /// The supplied nTV logo, preserving its original artwork and transparency.
 struct NTVWordmark: View {
     var size: CGFloat = 36
@@ -93,7 +108,7 @@ struct NTVPosterArtwork: View, Equatable {
         }
         // Always visible, including when parallax, zoom or motion is disabled.
         .overlay(shape.strokeBorder(focused && showsRing ? NTVDesign.accent : .clear, lineWidth: 3))
-        .shadow(color: .black.opacity(focused && shadowsEnabled ? 0.6 : 0), radius: 24, y: 14)
+        .ntvFocusSurface(shape, focused && shadowsEnabled, fill: NTVDesign.raised, shadow: 0.6, radius: 24, y: 14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
     }
@@ -155,12 +170,7 @@ struct NTVSidebarLabel: View {
         // bold with a dot, the others recede.
         .foregroundStyle(focused ? NTVDesign.background
                          : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary.opacity(0.85))
-        .background {
-            Capsule(style: .continuous)
-                .fill(NTVDesign.textPrimary)
-                .opacity(focused ? 1 : 0)
-        }
-        .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: 12, y: 6)
+        .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0.4, radius: 12, y: 6)
         .overlay(alignment: .bottom) {
             Circle()
                 .fill(NTVDesign.textPrimary)
@@ -205,14 +215,11 @@ struct NTVActionButtonStyle: ButtonStyle {
                 .foregroundStyle(focused ? NTVDesign.background : NTVDesign.textPrimary)
                 .padding(.horizontal, capsule ? 24 : 30)
                 .frame(minHeight: capsule ? 58 : 70)
-                .background {
-                    shape.fill(NTVDesign.textPrimary).opacity(focused ? 1 : 0)
-                }
+                .ntvFocusSurface(shape, focused, shadow: 0.5)
                 .overlay {
                     shape.strokeBorder(NTVDesign.textPrimary.opacity(prominent && !focused ? 0.8 : 0),
                                        lineWidth: 2)
                 }
-                .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 18, y: 10)
                 .focusLift(1.08, focused)
                 .cardPressDip(configuration.isPressed)
         }

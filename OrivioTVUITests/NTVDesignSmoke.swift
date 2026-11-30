@@ -2568,6 +2568,21 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.select)
         XCTAssertEqual(restoredRow.value as? String, originalState)
         capture("ntv-addons-installed")
+
+        // A destructive item kept this menu from opening at all: an addon could
+        // be neither moved nor removed. Row 0 is Cinemeta, which stays.
+        let removable = app.buttons["ntv.addon.row.1"]
+        remote.press(.down)
+        XCTAssertTrue(focused(removable, timeout: 5))
+        let heldState = removable.value as? String
+        remote.press(.select, forDuration: 1.5)
+        let remove = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Retirer")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 8), "Holding Select must open the addon's menu.")
+        capture("ntv-addons-hold-menu")
+        remote.press(.menu)
+        XCTAssertTrue(focused(removable, timeout: 8), "Closing the menu must give its row back.")
+        XCTAssertEqual(removable.value as? String, heldState, "Holding must not switch the addon off.")
         remote.press(.menu)
         XCTAssertTrue(focused(app.buttons["ntv.navigation.7"], timeout: 5))
         capture("ntv-addons-sidebar-restored")

@@ -39,8 +39,8 @@ struct NTVLiveHub: View {
                                 .background {
                                     Capsule().fill(choice == section ? NTVDesign.textPrimary
                                                    : sectionFocus == choice ? Color.white.opacity(0.22) : .clear)
+                                        .shadow(color: .black.opacity(sectionFocus == choice ? 0.4 : 0), radius: 12, y: 6)
                                 }
-                                .shadow(color: .black.opacity(sectionFocus == choice ? 0.4 : 0), radius: 12, y: 6)
                                 .scaleEffect(sectionFocus == choice ? 1.06 : 1)
                         }
                         .buttonStyle(PlainCardButtonStyle())

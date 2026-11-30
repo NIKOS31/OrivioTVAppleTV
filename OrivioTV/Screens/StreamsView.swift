@@ -2137,7 +2137,7 @@ struct StreamRowView: View, Equatable {
         .padding(.horizontal, 28)
         .padding(.vertical, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { shape.fill(NTVDesign.textPrimary).opacity(isFocused ? 1 : 0) }
+        .ntvFocusSurface(shape, isFocused)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Color.white.opacity(0.08))
@@ -2146,7 +2146,6 @@ struct StreamRowView: View, Equatable {
                 .opacity(isFocused ? 0 : 1)
                 .accessibilityHidden(true)
         }
-        .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 18, y: 10)
         .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
     }
 

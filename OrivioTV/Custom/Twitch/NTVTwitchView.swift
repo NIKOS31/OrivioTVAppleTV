@@ -259,7 +259,8 @@ private struct NTVTwitchCard: View {
                 }
                 // Same focus as every nTV poster: lifted with a shadow, no white frame.
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(focused ? 0 : 0.1), lineWidth: 1))
-                .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 22, y: 12)
+                .ntvFocusSurface(RoundedRectangle(cornerRadius: 16, style: .continuous), focused,
+                                 fill: NTVDesign.raised, shadow: 0.55, radius: 22, y: 12)
             Text(name).font(.system(size: 26, weight: .semibold)).lineLimit(1)
             Text(title).font(.system(size: 23)).foregroundStyle(focused ? NTVDesign.textPrimary : NTVDesign.textSecondary)
                 .lineLimit(2, reservesSpace: true)

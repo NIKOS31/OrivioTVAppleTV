@@ -1970,6 +1970,7 @@ private struct CircleIconLabel: View {
                     Circle().fill(active && !isFocused
                                   ? theme.palette.secondary.opacity(0.85)
                                   : theme.palette.secondary)
+                        .shadow(color: .black.opacity(isFocused && isNTV ? 0.45 : 0), radius: 16, y: 8)
                 }
             }
             // Glass circle at rest, matching the rail.
@@ -1984,8 +1985,6 @@ private struct CircleIconLabel: View {
             }
             .overlay(Circle().strokeBorder(isFocused && theme.palette.id != NTVDesign.palette.id
                                            ? Color.white.opacity(0.95) : .clear, lineWidth: 3))
-            .shadow(color: .black.opacity(isFocused && theme.palette.id == NTVDesign.palette.id ? 0.45 : 0),
-                    radius: 16, y: 8)
             .focusLift(OrivioFocus.control, isFocused)
             .onAppear {
                 focusedNow = rawFocused

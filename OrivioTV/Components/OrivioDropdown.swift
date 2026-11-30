@@ -118,8 +118,8 @@ private struct DropdownTrigger: View {
                     .strokeBorder(isFocused ? Color.white.opacity(0.9) : .clear, lineWidth: 3)
             }
         }
-        .shadow(color: compact && isFocused ? .black.opacity(0.35) : .clear,
-                radius: compact && isFocused ? 18 : 0, y: 8)
+        .shadow(color: compact && isFocused && !isNTV ? .black.opacity(0.35) : .clear,
+                radius: compact && isFocused && !isNTV ? 18 : 0, y: 8)
         .focusLift(compact ? OrivioFocus.row : 1.0, isFocused)
     }
 
@@ -133,6 +133,7 @@ private struct DropdownTrigger: View {
             // off-white surface with dark text in focus.
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(isFocused ? NTVDesign.textPrimary : Color.white.opacity(0.10))
+                .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 18, y: 8)
         } else if compact {
             // Liquid Glass in every state; focus is the bright ring + lift.
             Color.clear

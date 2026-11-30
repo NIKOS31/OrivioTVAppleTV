@@ -3584,12 +3584,12 @@ struct SeeAllLabel: View {
             Capsule(style: .continuous)
                 .fill(isNTV ? (isFocused ? NTVDesign.textPrimary : .clear)
                       : isFocused ? theme.palette.focusBackground : Color.primary.opacity(0.08))
+                .shadow(color: .black.opacity(isNTV && isFocused ? 0.45 : 0), radius: 14, y: 8)
         )
         .overlay(
             Capsule(style: .continuous)
                 .strokeBorder(isFocused && !isNTV ? theme.palette.focusRing : .clear, lineWidth: 3)
         )
-        .shadow(color: .black.opacity(isNTV && isFocused ? 0.45 : 0), radius: 14, y: 8)
         .focusLift(isNTV ? 1.08 : OrivioFocus.card, isFocused)
         .animation(PerformanceSettingsStore.shared.buttonMotion(FusionMotion.focusEntry),
                    value: isFocused)

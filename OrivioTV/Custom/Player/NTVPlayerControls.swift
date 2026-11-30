@@ -394,7 +394,8 @@ private struct NTVTransportLabel: View {
         .padding(.horizontal, 16)
         .frame(minHeight: 48)
         .foregroundStyle(focused ? .black : .white)
-        .background(focused ? .white : .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+        // Quiet at rest, like the speed and source lists: no grey box per line.
+        .background(focused ? .white : .clear, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 

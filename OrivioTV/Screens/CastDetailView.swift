@@ -27,11 +27,18 @@ final class CastDetailViewModel: ObservableObject {
 /// screen. Mirrors the Android `CastDetailScreen`.
 struct CastDetailView: View {
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var posterLayout: HomeCatalogSettingsStore
     @StateObject private var viewModel: CastDetailViewModel
 
     let onSelect: (MetaItem) -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(220), spacing: OrivioSpacing.lg), count: 6)
+    /// The poster-size setting, like every other grid: in 220 pt columns the
+    /// 244 and 288 pt posters of build 59 overlapped.
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: posterLayout.posterSize.posterWidth,
+                            maximum: posterLayout.posterSize.posterWidth),
+                  spacing: OrivioSpacing.lg, alignment: .top)]
+    }
 
     init(personID: Int, personName: String, onSelect: @escaping (MetaItem) -> Void) {
         _viewModel = StateObject(wrappedValue: CastDetailViewModel(personID: personID, personName: personName))

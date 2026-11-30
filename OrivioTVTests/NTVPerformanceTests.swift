@@ -1044,6 +1044,37 @@ final class NTVPerformanceTests: XCTestCase {
         XCTAssertEqual(sweep.results, ["other", "own"], "The viewer's own add-on gets a longer wait than the others.")
     }
 
+    /// The remote's focus lives on the Library: every press ran its body, which
+    /// sorted and classified the whole library again.
+    @MainActor
+    func testLibraryListsAreBuiltOncePerChangeNotPerRemotePress() {
+        func saved(_ id: Int, _ name: String, _ type: String) -> (String, SavedLibraryItem) {
+            let item = SavedLibraryItem(id: "tt\(id)", type: type, name: name,
+                                        addedAt: Date(timeIntervalSince1970: Double(id)))
+            return (item.key, item)
+        }
+        var items = Dictionary(uniqueKeysWithValues: [
+            saved(1, "Zorro", "movie"), saved(2, "Élite", "series"), saved(3, "Avatar", "movie"),
+            saved(4, "Saison 10", "series"), saved(5, "Saison 9", "series")])
+        let memo = NTVMemo<LibraryView.Inputs, LibraryView.Lists>()
+        func lists(_ sort: String) -> LibraryView.Lists {
+            let inputs = LibraryView.Inputs(sort: sort, profile: 1, animeRevision: 0, items: items, progress: nil)
+            return memo(inputs) { LibraryView.lists(inputs) { _ in false } }
+        }
+        for _ in 0..<40 {
+            XCTAssertEqual(lists("Added").all.map(\.name), ["Saison 9", "Saison 10", "Avatar", "Élite", "Zorro"])
+        }
+        XCTAssertEqual(memo.computations, 1, "Forty remote presses need one sort.")
+        XCTAssertEqual(lists("Name").all.map(\.name), ["Avatar", "Élite", "Saison 9", "Saison 10", "Zorro"])
+        XCTAssertEqual(lists("Name").movies.map(\.name), ["Avatar", "Zorro"])
+        XCTAssertEqual(lists("Name").shows.map(\.name), ["Élite", "Saison 9", "Saison 10"])
+        XCTAssertEqual(memo.computations, 2)
+        let added = saved(6, "Batman", "movie")
+        items[added.0] = added.1
+        XCTAssertEqual(lists("Name").movies.map(\.name), ["Avatar", "Batman", "Zorro"])
+        XCTAssertEqual(memo.computations, 3, "A new title rebuilds the lists.")
+    }
+
     func testArrivalsKeepTheRankingThenNeverMoveWhatIsShown() {
         var arrivals = NTVOrderedArrivals<String>()
         XCTAssertEqual(arrivals.receive("c", at: 2), [], "Held: a better ranked provider has not answered yet.")

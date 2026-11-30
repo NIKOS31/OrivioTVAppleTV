@@ -108,13 +108,28 @@ struct DiscoverView: View {
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: posterLayout.posterSize.posterWidth, maximum: posterLayout.posterSize.posterWidth), spacing: OrivioSpacing.lg, alignment: .top)] }
 
     private var stremioType: String { type == "Séries" || type == "Series" ? "series" : "movie" }
+    private struct Inputs: Equatable {
+        let profile: Int
+        let animeRevision: Int
+        let hideUnreleased: Bool
+        let items: [MetaItem]
+    }
+    @State private var memo = NTVMemo<Inputs, [MetaItem]>()
+    /// Read it ONCE per body pass: the focus lives on this view, and every cell
+    /// that appeared used to filter the whole catalogue again on its own.
     private var displayedItems: [MetaItem] {
-        let profile = ProfileScopedDefaults.activeProfileID
-        return viewModel.items.filter {
-            !NTVAnimeLibrary.shared.contains($0, profile: profile) &&
-            (!posterLayout.hideUnreleasedContent || !$0.isUnreleased) &&
-            (!posterLayout.hideUnavailableSources || (unavailableUntil[$0.id] ?? .distantPast) <= Date() || $0.id == focusedID)
+        let inputs = Inputs(profile: ProfileScopedDefaults.activeProfileID,
+                            animeRevision: NTVAnimeLibrary.shared.revision,
+                            hideUnreleased: posterLayout.hideUnreleasedContent, items: viewModel.items)
+        let items = memo(inputs) {
+            inputs.items.filter {
+                !NTVAnimeLibrary.shared.contains($0, profile: inputs.profile) &&
+                (!inputs.hideUnreleased || !$0.isUnreleased)
+            }
         }
+        guard posterLayout.hideUnavailableSources, !unavailableUntil.isEmpty else { return items }
+        let now = Date()
+        return items.filter { (unavailableUntil[$0.id] ?? .distantPast) <= now || $0.id == focusedID }
     }
 
     /// Catalogs of the selected type, across installed add-ons (no search-only).
@@ -134,6 +149,7 @@ struct DiscoverView: View {
         // `@FocusState` here, so a 40-addon install paid thousands of struct
         // copies per D-pad move in the grid on an A8.
         let catalogs = self.catalogs
+        let displayed = displayedItems
         let selected: (addon: InstalledAddon, catalog: ManifestCatalog)? =
             catalogs.isEmpty ? nil : catalogs[min(catalogIndex, catalogs.count - 1)]
         ZStack {
@@ -180,7 +196,7 @@ struct DiscoverView: View {
                                         message: "Ce catalogue est vide. Ajoutez d’autres addons dans les réglages.")
                             .frame(height: 420)
                     } else {
-                        if displayedItems.isEmpty {
+                        if displayed.isEmpty {
                             Text("Aucun titre correspondant aux filtres.").foregroundStyle(theme.palette.textSecondary)
                                 .padding(.horizontal, OrivioSpacing.huge)
                             Button("Vérifier la suite du catalogue") { Task { await viewModel.loadMore() } }
@@ -188,7 +204,7 @@ struct DiscoverView: View {
                                 .padding(.horizontal, OrivioSpacing.huge)
                         }
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
-                            ForEach(displayedItems) { item in
+                            ForEach(displayed) { item in
                                 GridPosterCell(
                                     item: item,
                                     captionWidth: posterLayout.posterSize.posterWidth,
@@ -197,7 +213,7 @@ struct DiscoverView: View {
                                 )
                                 .id(item.id)
                                 .onAppear {
-                                    if item.id == displayedItems.last?.id {
+                                    if item.id == displayed.last?.id {
                                         Task { await viewModel.loadMore() }
                                     }
                                 }

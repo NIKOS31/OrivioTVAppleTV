@@ -48,27 +48,52 @@ struct LibraryView: View {
 
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: posterLayout.posterSize.posterWidth, maximum: posterLayout.posterSize.posterWidth), spacing: OrivioSpacing.lg, alignment: .top)] }
 
-    private var sorted: [SavedLibraryItem] {
-        var items = library.sorted.filter { !NTVAnimeLibrary.shared.contains($0.metaItem) }
-        switch sort {
+    struct Lists {
+        var all: [SavedLibraryItem] = []
+        var movies: [SavedLibraryItem] = []
+        var shows: [SavedLibraryItem] = []
+    }
+    struct Inputs: Equatable {
+        let sort: String
+        let profile: Int
+        let animeRevision: Int
+        let items: [String: SavedLibraryItem]
+        /// Only for the order that reads it: playback saves change it often.
+        let progress: [String: WatchProgress]?
+    }
+    @State private var memo = NTVMemo<Inputs, Lists>()
+
+    private var lists: Lists {
+        let inputs = Inputs(sort: sort, profile: ProfileScopedDefaults.activeProfileID,
+                            animeRevision: NTVAnimeLibrary.shared.revision, items: library.items,
+                            progress: sort == "Recently Watched" ? progressStore.items : nil)
+        return memo(inputs) { Self.lists(inputs) { NTVAnimeLibrary.shared.contains($0) } }
+    }
+
+    static func lists(_ inputs: Inputs, isAnime: (MetaItem) -> Bool) -> Lists {
+        var items = inputs.items.values.sorted { $0.addedAt > $1.addedAt }
+            .filter { !isAnime($0.metaItem) }
+        switch inputs.sort {
         case "Name":
-            items = items.sorted { $0.metaItem.name.lowercased() < $1.metaItem.name.lowercased() }
+            // As a person reads it: "Élite" with the E, "Saison 10" after 9.
+            items.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         case "Recently Watched":
             // Latest Continue Watching activity per title; unwatched titles
             // keep their added order at the bottom.
             let lastWatched = Dictionary(
-                progressStore.allForSync().map { ($0.metaID, $0.updatedAt) },
+                (inputs.progress ?? [:]).values.map { ($0.metaID, $0.updatedAt) },
                 uniquingKeysWith: max
             )
-            items = items.sorted {
+            items.sort {
                 let a = lastWatched[$0.id] ?? .distantPast
                 let b = lastWatched[$1.id] ?? .distantPast
-                return a > b
+                return a == b ? $0.addedAt > $1.addedAt : a > b
             }
         default:
             break
         }
-        return items
+        return Lists(all: items, movies: items.filter { !$0.metaItem.isSeries },
+                     shows: items.filter { $0.metaItem.isSeries })
     }
 
     /// "12 movies · 8 shows" beside the title.
@@ -87,14 +112,13 @@ struct LibraryView: View {
         // touch re-sorting the whole library. `focusedID` is `@FocusState`
         // on this view, so every D-pad move in the grid pays a body pass;
         // on an A8 with a few hundred saved items that was per-press jank.
-        let sortedItems = sorted
-        let movies = sortedItems.filter { !$0.metaItem.isSeries }
-        let shows = sortedItems.filter { $0.metaItem.isSeries }
+        let lists = self.lists
+        let movies = lists.movies, shows = lists.shows
         let visibleItems: [SavedLibraryItem] = {
             switch filter {
             case .movies: return movies
             case .shows: return shows
-            default: return sortedItems
+            default: return lists.all
             }
         }()
         ZStack {

@@ -1451,7 +1451,7 @@ struct StreamsView: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 24) {
                     Label(viewModel.emptyStatus.title, systemImage: "play.slash")
-                        .font(.title2.weight(.semibold))
+                        .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(NTVDesign.textPrimary)
                         .lineLimit(2)
                     Text(viewModel.emptyStatus.message)
@@ -1950,12 +1950,16 @@ struct StreamsView: View {
                 // Menu press then fell through to tvOS and suspended the app.
                 // Keep the retry affordance on screen instead.
                 if !viewModel.hasPlayableEntries {
+                    // On the same edge as the text. Each is a section: Down from
+                    // any filter still reaches Retry first, wherever the chip is.
                     retryButton
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .focusSection()
                         .padding(.top, OrivioSpacing.md)
                     if !viewModel.isLoading {
                         openAddonsButton
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .focusSection()
                     }
                 }
             }

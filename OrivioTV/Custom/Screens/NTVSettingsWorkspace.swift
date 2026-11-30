@@ -41,7 +41,7 @@ struct NTVSettingsWorkspace: View {
 
             HStack(alignment: .top, spacing: 24) {
                 ScrollView(.vertical) {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 6) {
                         ForEach(categories) { category in
                             Button {
                                 if selected != category { NTVRenderProbe.evaluated(.settingsSelection) }
@@ -112,7 +112,7 @@ private struct NTVSettingsCategoryLabel: View {
         }
         .font(.system(size: 25, weight: focused || selected ? .semibold : .medium))
         .padding(.horizontal, 18)
-        .frame(height: 62)
+        .frame(height: 58)
         .foregroundStyle(focused ? NTVDesign.background
                          : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
         .background(Capsule(style: .continuous).fill(NTVDesign.textPrimary).opacity(focused ? 1 : 0))

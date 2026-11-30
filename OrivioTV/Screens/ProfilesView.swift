@@ -551,7 +551,7 @@ struct ProfileEditView: View {
                     }
 
                     sectionLabel("Personnage")
-                    LazyVGrid(columns: characterColumns, alignment: .center, spacing: 24) {
+                    LazyVGrid(columns: characterColumns, alignment: .leading, spacing: 24) {
                         Button { profiles.setAvatar(id: profile.id, avatarID: nil) } label: {
                             VStack(spacing: 12) {
                                 AvatarPickLabel(selected: current.localAvatarID == nil
@@ -591,8 +591,10 @@ struct ProfileEditView: View {
                         }
                     }
                     .foregroundStyle(theme.palette.textPrimary)
-                    .frame(maxWidth: 1440, alignment: .center)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(maxWidth: 1440, alignment: .leading)
+                    // The circles, not their wider cells, start on the page margin.
+                    .padding(.leading, -28)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .focusSection()
 
                     sectionLabel("Couleur")

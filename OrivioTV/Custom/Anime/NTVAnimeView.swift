@@ -440,10 +440,10 @@ struct NTVAnimeView: View {
                 Text("Diffusions : AniList")
                     .font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary).padding(.top, 20)
                 }
-                .padding(12)
+                .padding([.top, .horizontal], 12)
+                .padding(.bottom, 60)
             }
             .padding(.horizontal, -12)
-            .padding(.bottom, 48)
         }
     }
 
@@ -504,9 +504,16 @@ private struct NTVAnimeFeature: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(media.displayTitle)
-                .font(.system(size: titleSize, weight: .semibold))
-                .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.75)
+            ZStack(alignment: .bottomLeading) {
+                Text("\u{00A0}\n\u{00A0}")
+                    .font(.system(size: titleSize, weight: .semibold))
+                    .lineLimit(2)
+                    .hidden()
+                    .accessibilityHidden(true)
+                Text(media.displayTitle)
+                    .font(.system(size: titleSize, weight: .semibold))
+                    .lineLimit(2).minimumScaleFactor(0.75)
+            }
             NTVTinted { tint in
                 Text([media.formatLabel, media.episodes.map { "\($0) épisodes" }].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 25, weight: .medium))

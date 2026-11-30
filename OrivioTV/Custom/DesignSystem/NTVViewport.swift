@@ -171,9 +171,9 @@ struct NTVTintObserver<Content: View>: View {
 
     var body: some View {
         let tint = performance.settings.lumiere ? store.value : nil
-        content(tint)
-            .animation(performance.artworkFadeInEffective
-                       ? performance.motion(.easeOut(duration: 0.35)) : nil, value: tint)
+        // No fade: redrawing two full-screen gradients while the picture
+        // dissolves cost frames on Left/Right (bench run 46305416869).
+        content(tint).animation(nil, value: tint)
     }
 }
 

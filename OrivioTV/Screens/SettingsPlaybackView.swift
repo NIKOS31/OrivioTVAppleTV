@@ -216,7 +216,7 @@ struct PlaybackSettingsDetail: View {
                             TextField("Par exemple 2160p|remux", text: s.autoPlaySourceRegex)
                                 .font(.system(size: 22))
                             Text("Le nom de la source doit contenir ce texte. Laissez vide pour choisir la première source.")
-                                .font(.system(size: 18))
+                                .font(.system(size: 22))
                                 .foregroundStyle(theme.palette.textTertiary)
                         }
                     }

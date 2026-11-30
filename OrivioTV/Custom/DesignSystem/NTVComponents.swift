@@ -40,6 +40,28 @@ extension View {
     }
 }
 
+/// One choice among several (library filters, seasons): text at rest, the
+/// current one outlined, focus the solid pill. Goes inside the Button.
+struct NTVChip: View {
+    @Environment(\.isFocused) private var focused
+    let title: String
+    let selected: Bool
+    var size: CGFloat = 25
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: size, weight: selected || focused ? .semibold : .medium))
+            .foregroundStyle(focused ? NTVDesign.background : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
+            .lineLimit(1)
+            .padding(.horizontal, size * 0.88)
+            .frame(minHeight: size * 2.24)
+            .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0.4, radius: 14, y: 6)
+            .overlay(Capsule(style: .continuous)
+                .strokeBorder(NTVDesign.textPrimary.opacity(selected && !focused ? 0.8 : 0), lineWidth: 2))
+            .focusLift(1.06, focused)
+    }
+}
+
 /// The supplied nTV logo, preserving its original artwork and transparency.
 struct NTVWordmark: View {
     var size: CGFloat = 36

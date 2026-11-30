@@ -31,7 +31,7 @@ struct NTVAddonsView: View {
                         Button { open(.phone) } label: {
                             Label("Ajouter avec mon téléphone", systemImage: "qrcode")
                         }
-                        .buttonStyle(NTVActionButtonStyle())
+                        .buttonStyle(NTVActionButtonStyle(prominent: true))
                         .focused($focusedAction, equals: "phone")
                         .accessibilityIdentifier("ntv.addons.phone")
 
@@ -79,14 +79,14 @@ struct NTVAddonsView: View {
                         }
                         .frame(maxWidth: 1200)
                         Text("Sélectionnez un addon pour l’activer ou le désactiver. Maintenez la sélection pour changer son ordre ou le retirer.")
-                            .font(.system(size: 20))
+                            .font(.system(size: 23))
                             .foregroundStyle(NTVDesign.textSecondary)
                             .frame(maxWidth: 1200, alignment: .leading)
                     }
                 }
                 .foregroundStyle(NTVDesign.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, OrivioSpacing.huge)
+                .padding(.horizontal, NTVViewport.horizontalInset)
                 .padding(.top, OrivioSpacing.xl)
                 .padding(.bottom, 120)
             }
@@ -106,7 +106,7 @@ struct NTVAddonsView: View {
                 ZStack {
                     ATVBackground()
                     AddonsManagementView()
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .padding(.horizontal, NTVViewport.horizontalInset)
                         .padding(.vertical, OrivioSpacing.xl)
                         .accessibilityIdentifier("ntv.addons.manage.screen")
                 }

@@ -818,11 +818,11 @@ struct MetaVideo: Codable, Identifiable, Hashable {
         self.absoluteEpisode = absoluteEpisode.flatMap { $0 > 0 ? $0 : nil }
     }
 
+    /// Through the cached parser: a series page asks this of every episode, and
+    /// a bare "yyyy-MM-dd" (TMDB) used to count as aired whatever its date.
     var hasAired: Bool {
-        guard let released else { return true }
-        if let date = ReleaseDateParser.isoFractional.date(from: released) { return date <= Date() }
-        if let date = ReleaseDateParser.iso.date(from: released) { return date <= Date() }
-        return true
+        guard let date = airedDate else { return true }
+        return date <= Date()
     }
 
     /// Never derive an absolute anime number from the array index or season size.

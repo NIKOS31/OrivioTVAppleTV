@@ -285,7 +285,7 @@ private struct NTVPlayerHeading: View {
             Text(viewModel.displayTitle).font(.system(size: 32, weight: .semibold)).lineLimit(1)
                 .accessibilityIdentifier("ntv.player.heading")
             if let episode = viewModel.episodeLine {
-                Text(episode).font(.system(size: 20)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                Text(episode).font(.system(size: 22)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
         }
         .foregroundStyle(.white)
@@ -301,7 +301,7 @@ private struct NTVPlayerRuntimeLabel: View {
     var body: some View {
         Text(NTVNuvioRuntime.text(position: clock.scrubTarget ?? clock.position,
                                  duration: clock.duration, remaining: true))
-            .font(.system(size: 20, weight: .medium).monospacedDigit())
+            .font(.system(size: 23, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.75))
             .frame(height: 42)
     }
@@ -317,7 +317,7 @@ private struct NTVPlayerTimeValue: View {
 
     var body: some View {
         Text(TimeFormat.clock(target))
-            .font(.system(size: 20, weight: .medium).monospacedDigit())
+            .font(.system(size: 23, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.9))
             .accessibilityIdentifier("ntv.player.position")
     }

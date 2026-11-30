@@ -147,31 +147,25 @@ private struct CloudFileRow: View {
     let file: CloudFile
 
     var body: some View {
+        let ink = SettingsInk(theme: theme, focused: isFocused)
         HStack(spacing: OrivioSpacing.md) {
             Image(systemName: "play.rectangle.fill")
                 .font(.system(size: 30))
-                .foregroundStyle(isFocused ? theme.palette.secondary : theme.palette.textTertiary)
+                .foregroundStyle(ink.secondary)
             Text(file.name)
-                .font(.system(size: 23, weight: .medium))
-                .foregroundStyle(theme.palette.textPrimary)
+                .font(.system(size: 25, weight: .medium))
+                .foregroundStyle(ink.primary)
                 .lineLimit(1)
             Spacer()
             if let size = file.sizeLabel {
                 Text(size)
-                    .font(.system(size: 19))
-                    .foregroundStyle(theme.palette.textSecondary)
+                    .font(.system(size: 22))
+                    .foregroundStyle(ink.secondary)
             }
         }
         .padding(.horizontal, OrivioSpacing.lg)
-        .frame(minHeight: 66)
+        .frame(minHeight: 72)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: theme.settingsRowRadius, style: .continuous)
-                .fill(isFocused ? theme.palette.focusBackground : theme.palette.backgroundCard.opacity(0.5))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: theme.settingsRowRadius, style: .continuous)
-                .strokeBorder(isFocused ? theme.palette.focusRing : .clear, lineWidth: 3)
-        )
+        .background(SettingsRowBackground(isFocused: isFocused))
     }
 }

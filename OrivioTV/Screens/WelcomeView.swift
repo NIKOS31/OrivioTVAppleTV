@@ -103,7 +103,7 @@ struct WelcomeView: View {
                     .minimumScaleFactor(0.5)
                     .frame(maxWidth: 900)
                 Text(qr.statusText)
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
             } else if OrivioConfig.isConfigured {
                 OrivioLoadingView(label: "Préparation de la connexion").frame(height: 300)
@@ -120,7 +120,7 @@ struct WelcomeView: View {
 
             if OrivioConfig.isConfigured, let error = account.errorMessage {
                 Text(error)
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(OrivioPrimitives.red300)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 900)
@@ -187,7 +187,7 @@ struct WelcomeView: View {
 
             if let error = account.errorMessage {
                 Text(error)
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(OrivioPrimitives.red300)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 800)

@@ -448,7 +448,7 @@ struct SettingsActionRow: View {
             Spacer(minLength: OrivioSpacing.lg)
             if let value, !value.isEmpty {
                 Text(NTVFrench.label(value))
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(ink.accent)
             }
             Image(systemName: "chevron.right")
@@ -462,6 +462,63 @@ struct SettingsActionRow: View {
         .background(SettingsRowBackground(isFocused: isFocused))
         // Was a spring, so one row type bounced while the value row directly
         // beneath it eased. One focus response for the whole app.
+        .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
+    }
+}
+
+/// A service to connect: its name, its state, and a check once it is done.
+struct SettingsAccountRow: View {
+    @ObservedObject private var perf = PerformanceSettingsStore.shared
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.isFocused) private var isFocused
+    let title: String
+    let subtitle: String
+    let connected: Bool
+    /// Short name of a debrid service, in place of an icon.
+    var badge: String? = nil
+    var preferred = false
+
+    var body: some View {
+        let ink = SettingsInk(theme: theme, focused: isFocused)
+        // Green does not read on the off-white surface: the check says it.
+        let state = connected && !ink.onLight ? OrivioPrimitives.success : ink.secondary
+        HStack(spacing: OrivioSpacing.lg) {
+            if let badge {
+                Text(badge)
+                    .font(.system(size: 23, weight: .heavy))
+                    .foregroundStyle(connected ? Color.white : ink.primary)
+                    .frame(width: 58, height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(connected ? OrivioPrimitives.success
+                                  : ink.onLight ? Color.black.opacity(0.1) : Color.white.opacity(0.1))
+                    )
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.system(size: ink.titleSize, weight: .semibold))
+                    .foregroundStyle(ink.primary)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.system(size: ink.subtitleSize))
+                    .foregroundStyle(state)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: OrivioSpacing.lg)
+            if preferred {
+                Text("Préféré")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(ink.accent)
+            }
+            Image(systemName: connected ? "checkmark.circle.fill" : "plus.circle")
+                .font(.system(size: 28))
+                .foregroundStyle(state)
+        }
+        .padding(.horizontal, OrivioSpacing.md)
+        .padding(.vertical, OrivioSpacing.md)
+        .frame(minHeight: 72)
+        .frame(maxWidth: .infinity)
+        .background(SettingsRowBackground(isFocused: isFocused))
         .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
     }
 }
@@ -598,7 +655,7 @@ struct AppearanceDetail: View {
                     }
                 }
                 Text("Le mode Essentiel affiche les réglages courants. Le mode Avancé donne aussi accès aux plugins et aux options du lecteur.")
-                    .font(.system(size: 17))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
 
@@ -612,7 +669,7 @@ struct AppearanceDetail: View {
                     }
                 }
                 Text("Choisissez la forme des cartes et des lignes de réglages.")
-                    .font(.system(size: 17))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
         }
@@ -1108,7 +1165,7 @@ struct ContentDiscoveryDetail: View {
                         .font(.system(size: 24, weight: .medium))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(liveTV.customPlaylistDisplayURL)
-                        .font(.system(size: 17))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textTertiary)
                         .lineLimit(1)
                 }
@@ -1174,11 +1231,11 @@ struct ContentDiscoveryDetail: View {
             }
             if let iptvStatus {
                 Text(iptvStatus)
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
             }
             Text("Collez le lien de votre liste M3U ou M3U8. Les filtres de pays et de langue concernent seulement la liste intégrée.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
 
             iptvProviderLogin
@@ -1244,11 +1301,11 @@ struct ContentDiscoveryDetail: View {
         }
         if let providerStatus {
             Text(providerStatus)
-                .font(.system(size: 19))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textSecondary)
         }
         Text("Connexion Xtream Codes. Après ajout, choisissez TV, Films, Séries ou plusieurs destinations.")
-            .font(.system(size: 18))
+            .font(.system(size: 22))
             .foregroundStyle(theme.palette.textTertiary)
     }
 
@@ -1297,7 +1354,7 @@ struct ContentDiscoveryDetail: View {
                         .font(.system(size: 24, weight: .medium))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(streamBadges.sourceURL)
-                        .font(.system(size: 17))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textTertiary)
                         .lineLimit(1)
                 }
@@ -1313,7 +1370,7 @@ struct ContentDiscoveryDetail: View {
             badgeExtraControls
             if let status = streamBadges.lastStatus {
                 Text(NTVFrench.message(status))
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
             }
         } else {
@@ -1345,11 +1402,11 @@ struct ContentDiscoveryDetail: View {
             badgeExtraControls
             if let status = streamBadges.lastStatus {
                 Text(NTVFrench.message(status))
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
             }
             Text("Créez ou choisissez un pack de badges sur nintle.github.io/Badger, puis collez ici l’adresse de son fichier JSON, ou récupérez le pack déjà enregistré sur votre compte.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
         }
     }
@@ -1436,7 +1493,7 @@ struct AddonsManagementView: View {
 
                 if let installMessage {
                     Text(installMessage)
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(installMessage.hasPrefix("Installé") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
             }
@@ -1527,7 +1584,7 @@ struct AddonsManagementView: View {
             SettingsGroupCard(title: "Addons installés") {
                 if addonManager.addons.isEmpty {
                     Text("Aucun addon installé pour le moment.")
-                        .font(.system(size: 21))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
                 } else {
                     ForEach(Array(addonManager.addons.enumerated()), id: \.element.id) { index, addon in
@@ -1678,7 +1735,7 @@ private struct AddonRowView: View {
                     .foregroundStyle(theme.palette.textPrimary)
                 HStack(spacing: OrivioSpacing.sm) {
                     if let version = addon.manifest.version {
-                        Text("v\(version)").font(.system(size: 18)).foregroundStyle(theme.palette.textTertiary)
+                        Text("v\(version)").font(.system(size: 22)).foregroundStyle(theme.palette.textTertiary)
                     }
                     if addon.manifest.providesCatalogs { capability("Catalogues") }
                     if addon.manifest.providesStreams { capability("Sources") }
@@ -1716,7 +1773,7 @@ private struct AddonRowView: View {
 
     private func capability(_ label: String) -> some View {
         Text(label)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 20, weight: .semibold))
             .foregroundStyle(theme.palette.secondary)
             .padding(.horizontal, 10).padding(.vertical, 3)
             .background(theme.palette.secondary.opacity(0.15), in: Capsule())
@@ -1811,7 +1868,7 @@ struct AboutDetail: View {
                             .foregroundStyle(theme.palette.textPrimary)
                     }
                     Text("Version \(DiagnosticsService.appVersion)")
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textTertiary)
                 }
                 .frame(maxWidth: .infinity)
@@ -1965,7 +2022,7 @@ private struct AddonImportView: View {
 
                     if let message {
                         Text(message)
-                            .font(.system(size: 20, weight: .medium))
+                            .font(.system(size: 23, weight: .medium))
                             .foregroundStyle(message.hasPrefix("Importés") ? OrivioPrimitives.success : OrivioPrimitives.error)
                     }
                 }
@@ -2096,18 +2153,18 @@ private struct AddonHealthRow: View {
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(result.status.label)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(color)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
                         .background(Capsule().fill(color.opacity(0.16)))
                 }
                 Text(detail)
-                    .font(.system(size: 18))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(2)
                 Text(result.manifestURL)
-                    .font(.system(size: 16).monospaced())
+                    .font(.system(size: 20).monospaced())
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -2117,7 +2174,7 @@ private struct AddonHealthRow: View {
 
             if canDisable {
                 Button("Désactiver", action: onDisable)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.system(size: 23, weight: .semibold))
             }
         }
         .padding(.horizontal, OrivioSpacing.lg)
@@ -2185,7 +2242,7 @@ private struct AddonExportView: View {
                 QRCodeView(string: publicURLs.joined(separator: "\n"))
                     .frame(width: 460, height: 460)
                 Text("\(publicURLs.count) addon\(publicURLs.count == 1 ? "" : "s") public\(publicURLs.count == 1 ? "" : "s")")
-                    .font(.system(size: 21, weight: .medium))
+                    .font(.system(size: 23, weight: .medium))
                     .foregroundStyle(theme.palette.textTertiary)
                 Button("Terminer", action: onDone)
             }

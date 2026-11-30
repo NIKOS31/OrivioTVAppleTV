@@ -35,6 +35,8 @@ enum NTVDesign {
     static let controlFocusScale: CGFloat = 1.025
     static let sidebarExpandedWidth: CGFloat = 320
     static let sidebarClearance: CGFloat = 88
+    /// The title of every page, whatever the tab.
+    static let pageTitle = Font.system(size: 38, weight: .semibold)
 
     static let palette = ThemePalette(
         id: "ntv-night", displayName: "nTV — Nuit",

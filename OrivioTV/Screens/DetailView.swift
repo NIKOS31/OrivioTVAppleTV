@@ -928,7 +928,7 @@ struct DetailView: View {
         if isNTV {
             headerInformation
                 .padding(.horizontal, NTVViewport.horizontalInset)
-                .padding(.top, 140)
+                .padding(.top, viewModel.meta.isSeries ? 84 : 140)
                 .padding(.bottom, 24)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("ntv.seanime.detail.header")
@@ -1308,9 +1308,34 @@ struct DetailView: View {
 
     /// For a series, the episode the Play button should start: an in-progress
     /// episode, else the next-up episode, else the very first — like the APK.
+    ///
+    /// Kept until something it depends on changes: the action row's focus lives
+    /// on this page, so its body runs on every press there, and the answer walks
+    /// the whole series, twice per pass.
+    private struct PlayTargetInputs: Equatable {
+        let contentID: String
+        let episodes: [MetaVideo]
+        let progress: [String: WatchProgress]
+        let watched: [String: WatchedItem]
+        let aliases: Int
+        let showUnaired: Bool
+        let fromFurthest: Bool
+        /// An episode can air while the page is open.
+        let minute: Int
+    }
+    @State private var playTarget = NTVMemo<PlayTargetInputs, MetaVideo?>()
+
     private var seriesPlayTarget: MetaVideo? {
         let all = viewModel.allEpisodesInPlayOrder
         guard !all.isEmpty else { return nil }
+        let inputs = PlayTargetInputs(
+            contentID: viewModel.meta.id, episodes: all, progress: progressStore.items, watched: watched.items,
+            aliases: watched.aliasRevision, showUnaired: layout.showUnairedNextUp,
+            fromFurthest: layout.nextUpFromFurthestEpisode, minute: Int(Date().timeIntervalSince1970 / 60))
+        return playTarget(inputs) { resolvePlayTarget(all) }
+    }
+
+    private func resolvePlayTarget(_ all: [MetaVideo]) -> MetaVideo? {
         // The in-progress episode touched MOST RECENTLY — the one Continue
         // Watching resumes — not the first in play order, and not one the
         // viewer has moved past: when an episode at or after it has been
@@ -1382,7 +1407,7 @@ struct DetailView: View {
                             .buttonStyle(PlainCardButtonStyle())
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.sm)
                 }
                 .scrollClipDisabled()
@@ -1398,7 +1423,7 @@ struct DetailView: View {
                     let left = episodesLeft(season: season)
                     if left > 0 {
                         Text(isNTV ? "\(left) épisode\(left > 1 ? "s" : "") à voir" : (left == 1 ? "1 episode left" : "\(left) episodes left"))
-                            .font(.system(size: 21, weight: .semibold))
+                            .font(.system(size: 23, weight: .semibold))
                             .foregroundStyle(theme.palette.textSecondary)
                             .padding(.leading, OrivioSpacing.sm)
                     }
@@ -1424,7 +1449,7 @@ struct DetailView: View {
                         SeeAllLabel(text: isNTV ? "Marquer la saison comme vue" : "Marquer la saison comme vue")
                     }
                     .buttonStyle(PlainCardButtonStyle())
-                    .padding(.trailing, OrivioSpacing.huge)
+                    .pageInset(.trailing)
                 }
                 ScrollView(.horizontal) {
                     // Leave room for the native focus platter between 400pt episode stills.
@@ -1468,7 +1493,7 @@ struct DetailView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
                 .scrollClipDisabled()
@@ -1571,7 +1596,7 @@ struct DetailView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.md)
                 }
                 .scrollClipDisabled()
@@ -1612,7 +1637,7 @@ struct DetailView: View {
                             .posterHoldMenu(item) { onSelectItem(item) }
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
                 .scrollClipDisabled()
@@ -1640,7 +1665,7 @@ struct DetailView: View {
                             .posterHoldMenu(item) { onSelectItem(item) }
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
                 .scrollClipDisabled()
@@ -1667,7 +1692,7 @@ struct DetailView: View {
                             .buttonStyle(PlainCardButtonStyle())
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.md)
                 }
                 .scrollClipDisabled()
@@ -1689,7 +1714,7 @@ struct DetailView: View {
                             CommentCard(comment: comment)
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.md)
                 }
                 .scrollClipDisabled()
@@ -1766,17 +1791,8 @@ private struct EpisodeCell: View {
             // Hold Select on an episode to flip its watched state without
             // opening it — and, when auto-select is armed, to reach the manual
             // source list (a plain press auto-picks a link).
-            .contextMenu {
-                if let onPlayManually {
-                    Button(action: onPlayManually) {
-                        Label("Choisir une source", systemImage: "list.and.film")
-                    }
-                }
-                Button(action: onToggleWatched) {
-                    Label(isWatched ? "Marquer comme non vu" : "Marquer comme vu",
-                          systemImage: isWatched ? "eye.slash" : "checkmark.circle")
-                }
-            }
+            .modifier(EpisodeHoldMenu(isWatched: isWatched, onToggleWatched: onToggleWatched,
+                                      onPlayManually: onPlayManually))
 
             LandscapeCardCaption(
                 title: title,
@@ -1792,6 +1808,29 @@ private struct EpisodeCell: View {
     }
 }
 
+/// The page publishes while this menu is open (credits, ratings, sync), and
+/// each rebuild dropped its highlight for a moment: see `StableContextMenu`.
+private struct EpisodeHoldMenu: ViewModifier {
+    let isWatched: Bool
+    let onToggleWatched: () -> Void
+    let onPlayManually: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        StableContextMenu(content: content, key: "\(isWatched)|\(onPlayManually != nil)") {
+            if let onPlayManually {
+                Button(action: onPlayManually) {
+                    Label("Choisir une source", systemImage: "list.and.film")
+                }
+            }
+            Button(action: onToggleWatched) {
+                Label(isWatched ? "Marquer comme non vu" : "Marquer comme vu",
+                      systemImage: isWatched ? "eye.slash" : "checkmark.circle")
+            }
+        }
+        .equatable()
+    }
+}
+
 /// Circular cast headshot with name + character, focusable and clickable
 /// through to the actor's filmography.
 struct CastChip: View {
@@ -1802,6 +1841,7 @@ struct CastChip: View {
     let name: String
     let character: String?
     let profileURL: String?
+    private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
 
     var body: some View {
         VStack(spacing: OrivioSpacing.sm) {
@@ -1825,23 +1865,29 @@ struct CastChip: View {
                 // unfocused — a whole row of them is real cost on the A8 tier,
                 // where the switch defaults off. Focused-only otherwise-shaped
                 // identically.
-                .shadow(color: perf.settings.cardShadows
+                // nTV: black on near-black cannot be seen at rest, and it cost
+                // a blur per portrait on every frame of a scroll. The focused
+                // one alone is lifted.
+                .ntvFocusSurface(Circle(), isNTV && isFocused && perf.settings.cardShadows,
+                                 fill: NTVDesign.raised, shadow: 0.6, radius: 18, y: 6)
+                .shadow(color: perf.settings.cardShadows && !isNTV
                             ? .black.opacity(isFocused ? 0.6 : 0.3) : .clear,
-                        radius: perf.settings.cardShadows ? (isFocused ? 18 : 8) : 0, y: 6)
+                        radius: perf.settings.cardShadows && !isNTV ? (isFocused ? 18 : 8) : 0, y: 6)
                 .accessibilityHidden(true)
 
             Text(name)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 23, weight: .semibold))
                 .foregroundStyle(isFocused ? theme.palette.textPrimary : theme.palette.textSecondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
             if let character, !character.isEmpty {
                 Text(character)
-                    .font(.system(size: 20))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
             }
         }
-        .frame(width: 170)
+        .frame(width: 200)
         .focusLift(OrivioFocus.card, isFocused)
     }
 }
@@ -1857,11 +1903,14 @@ struct CompanyLogo: View {
         RemoteImage(url: company.logoURL, contentMode: .fit, maxDimension: 180)
             .frame(width: 180, height: 90)
             .padding(.horizontal, OrivioSpacing.md)
-            .background(Color.white.opacity(0.9))
+            .background(Color.white.opacity(isFocused ? 0.95 : 0.8))
             .clipShape(RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous))
+            // Around the plate: on the plate itself the light ring of nTV and of
+            // the white theme could not be seen.
             .overlay(
-                RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous)
+                RoundedRectangle(cornerRadius: OrivioRadius.md + 7, style: .continuous)
                     .strokeBorder(isFocused ? theme.palette.focusRing : .clear, lineWidth: 4)
+                    .padding(-9)
             )
             .focusLift(OrivioFocus.card, isFocused)
     }
@@ -1880,12 +1929,12 @@ struct CommentCard: View {
                     .font(.system(size: 24))
                     .foregroundStyle(theme.palette.textTertiary)
                 Text(NTVFrench.message(comment.user))
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
                     Image(systemName: "heart.fill").font(.system(size: 14))
-                    Text("\(comment.likes)").font(.system(size: 17, weight: .semibold))
+                    Text("\(comment.likes)").font(.system(size: 22, weight: .semibold))
                 }
                 .foregroundStyle(theme.palette.textTertiary)
             }
@@ -2092,9 +2141,18 @@ struct SeasonChip: View {
 
     let season: Int
     let selected: Bool
+    private var title: String { season == 0 ? "Spéciaux" : "Saison \(season)" }
 
     var body: some View {
-        Text(season == 0 ? (theme.palette.id == NTVDesign.palette.id ? "Spéciaux" : "Spéciaux") : "\(theme.palette.id == NTVDesign.palette.id ? "Saison" : "Saison") \(season)")
+        if theme.palette.id == NTVDesign.palette.id {
+            NTVChip(title: title, selected: selected)
+        } else {
+            legacyChip
+        }
+    }
+
+    private var legacyChip: some View {
+        Text(title)
             .font(.system(size: 23, weight: .semibold))
             .foregroundStyle(isFocused ? .black
                              : (selected ? theme.palette.onAccentTint : theme.palette.textSecondary))
@@ -2245,6 +2303,7 @@ private struct DescriptionOverlay: View {
                         .font(.system(size: 28))
                         .foregroundStyle(theme.palette.textSecondary)
                         .lineSpacing(8)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             GeometryReader { geo in

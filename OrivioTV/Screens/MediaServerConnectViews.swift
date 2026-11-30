@@ -13,21 +13,10 @@ struct MediaServerSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.md) {
             Button { connecting = true } label: {
-                HStack(spacing: OrivioSpacing.lg) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(account == nil ? "Connecter \(kind.displayName)" : (account?.serverName ?? kind.displayName))
-                            .font(.system(size: 25, weight: .medium))
-                            .foregroundStyle(theme.palette.textPrimary)
-                        Text(statusLine)
-                            .font(.system(size: 19))
-                            .foregroundStyle(account != nil ? OrivioPrimitives.success : theme.palette.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: account != nil ? "checkmark.circle.fill" : "plus.circle")
-                        .font(.system(size: 26))
-                        .foregroundStyle(account != nil ? OrivioPrimitives.success : theme.palette.textTertiary)
-                }
-                .integrationRowBackground(theme)
+                SettingsAccountRow(
+                    title: account == nil ? "Connecter \(kind.displayName)" : (account?.serverName ?? kind.displayName),
+                    subtitle: statusLine, connected: account != nil
+                )
             }
             .buttonStyle(PlainCardButtonStyle())
 
@@ -42,7 +31,7 @@ struct MediaServerSection: View {
             }
 
             Text(blurb)
-                .font(.system(size: 17))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
         }
         .fullScreenCover(isPresented: $connecting) {
@@ -156,7 +145,7 @@ private struct PlexConnectPage: View {
                 }
 
                 Text("Retour pour annuler")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
             }
             .padding(OrivioSpacing.huge)
@@ -266,7 +255,7 @@ private struct JellyfinConnectPage: View {
 
                 if let status {
                     Text(status)
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(status == "Connecté." ? OrivioPrimitives.success : OrivioPrimitives.error)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 900)

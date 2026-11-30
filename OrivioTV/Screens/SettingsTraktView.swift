@@ -132,7 +132,7 @@ struct TraktDetail: View {
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text("Compte SIMKL connecté")
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -187,7 +187,7 @@ struct TraktDetail: View {
             // Trakt section above has a Continue Watching switch and this one
             // does not.
             Text("SIMKL ne conserve pas la position des lectures en cours. Les films et épisodes terminés sont bien marqués comme vus.")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -208,14 +208,14 @@ struct TraktDetail: View {
 
             if let simklStatus {
                 Text(simklStatus)
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textSecondary)
             }
         } else {
             // No client id in this build. Say so plainly rather than offering a
             // Login button whose only possible outcome is an error.
             Text("La connexion à SIMKL n’est pas encore configurée dans cette version de nTV.")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -296,7 +296,7 @@ struct TraktDetail: View {
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text("Compte Trakt connecté")
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -393,7 +393,7 @@ struct TraktDetail: View {
 
             if let statusMessage {
                 Text(statusMessage)
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textSecondary)
             }
         }
@@ -552,12 +552,12 @@ struct TraktConnectPage: View {
                 Text(remaining > 0
                      ? "Expiration du code dans \(remaining / 60):\(String(format: "%02d", remaining % 60))"
                      : "Renouvellement du code…")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
             }
 
             Text("Retour pour annuler")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textTertiary)
             // Nothing else here is focusable; without this Menu never reaches
             // the presenter's onExitCommand.
@@ -616,12 +616,12 @@ struct SimklConnectPage: View {
                 Text(remaining > 0
                      ? "Expiration du code dans \(remaining / 60):\(String(format: "%02d", remaining % 60))"
                      : "Renouvellement du code…")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
             }
 
             Text("Retour pour annuler")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textTertiary)
             // Nothing else here is focusable; without this Menu never reaches
             // the presenter's onExitCommand.

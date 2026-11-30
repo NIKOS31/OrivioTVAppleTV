@@ -46,7 +46,13 @@ struct LibraryView: View {
     @State private var sort = "Added"              // Added / Name / Recently Watched
     @FocusState private var focusedID: String?
 
-    private var columns: [GridItem] { [GridItem(.adaptive(minimum: posterLayout.posterSize.posterWidth, maximum: posterLayout.posterSize.posterWidth), spacing: OrivioSpacing.lg, alignment: .top)] }
+    private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
+    /// The posters fill the page, like the rows of Films and the search.
+    private func posterWidth(_ available: CGFloat) -> CGFloat {
+        guard isNTV else { return posterLayout.posterSize.posterWidth }
+        return NTVViewport.posterWidth(available: available - 2 * NTVViewport.horizontalInset,
+                                       preferred: posterLayout.posterSize.posterWidth)
+    }
 
     struct Lists {
         var all: [SavedLibraryItem] = []
@@ -121,6 +127,10 @@ struct LibraryView: View {
             default: return lists.all
             }
         }()
+        GeometryReader { geometry in
+            let width = posterWidth(geometry.size.width)
+            let columns = [GridItem(.adaptive(minimum: width, maximum: width),
+                                    spacing: isNTV ? NTVViewport.posterGap : OrivioSpacing.lg, alignment: .top)]
         ZStack {
             ATVBackground()
             ScrollViewReader { proxy in
@@ -148,14 +158,14 @@ struct LibraryView: View {
                             ForEach(visibleItems, id: \.key) { item in
                                 GridPosterCell(
                                     item: item.metaItem,
-                                    captionWidth: posterLayout.posterSize.posterWidth,
+                                    captionWidth: width,
                                     onSelect: onSelect,
                                     gridFocus: $focusedID
                                 )
                                 .id(item.id)
                             }
                         }
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                         .padding(.bottom, OrivioSpacing.huge)
                         .focusSection()
                     }
@@ -165,6 +175,7 @@ struct LibraryView: View {
             .scrollClipDisabled()
             .onExitCommand { backToTop(proxy, firstID: visibleItems.first?.id) }
             }
+        }
         }
         // A server tab whose server was disconnected falls back to All.
         .onChange(of: mediaServers.connected) { _, connected in
@@ -204,7 +215,7 @@ struct LibraryView: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Bibliothèque")
                 .accessibilityIdentifier("ntv.library.heading")
-                .font(FusionType.pageTitle(theme.font))
+                .font(isNTV ? NTVDesign.pageTitle : FusionType.pageTitle(theme.font))
                 .foregroundStyle(theme.palette.textPrimary)
             if let countLine {
                 Text(countLine)
@@ -217,7 +228,7 @@ struct LibraryView: View {
                 NTVWordmark(size: 40)
             }
         }
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
     }
 
     /// One row drives everything: All / Movies / Shows / Cloud chips on the
@@ -244,7 +255,7 @@ struct LibraryView: View {
                 ) { sort = $0 }
             }
         }
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
         .focusSection()
     }
 
@@ -262,7 +273,7 @@ struct LibraryView: View {
             .buttonStyle(PlainCardButtonStyle())
         }
         .frame(maxWidth: .infinity, minHeight: 460, alignment: .leading)
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
     }
 }
 
@@ -275,21 +286,8 @@ private struct LibraryChip: View {
     let selected: Bool
 
     var body: some View {
-        if theme.palette.id == NTVDesign.palette.id { ntvChip } else { legacyChip }
-    }
-
-    /// nTV (build 59): the Sources filters' language — text at rest, the
-    /// current filter outlined, focus the solid off-white pill.
-    private var ntvChip: some View {
-        Text(title)
-            .font(.system(size: 25, weight: selected || isFocused ? .semibold : .medium))
-            .foregroundStyle(isFocused ? NTVDesign.background : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
-            .padding(.horizontal, 22)
-            .frame(minHeight: 56)
-            .ntvFocusSurface(Capsule(style: .continuous), isFocused, shadow: 0.4, radius: 14, y: 6)
-            .overlay(Capsule(style: .continuous)
-                .strokeBorder(NTVDesign.textPrimary.opacity(selected && !isFocused ? 0.8 : 0), lineWidth: 2))
-            .focusLift(1.06, isFocused)
+        if theme.palette.id == NTVDesign.palette.id { NTVChip(title: title, selected: selected) }
+        else { legacyChip }
     }
 
     private var legacyChip: some View {

@@ -1079,7 +1079,7 @@ struct StreamsView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("ntv.sources.choices")
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .padding(.horizontal, NTVViewport.horizontalInset)
                 .padding(.vertical, OrivioSpacing.xxl)
             } else {
                 HStack(alignment: .top, spacing: OrivioSpacing.xl) {
@@ -1116,8 +1116,8 @@ struct StreamsView: View {
                             holdsFocus: true
                         )
                         .frame(maxHeight: 220)
-                        Text(isNTV ? "Retour pour annuler et choisir une autre source" : "Retour pour annuler et choisir une autre source")
-                            .font(.system(size: 21))
+                        Text("Retour pour annuler et choisir une autre source")
+                            .font(.system(size: 23))
                             .foregroundStyle(theme.palette.textTertiary)
                     }
                 }
@@ -1548,7 +1548,7 @@ struct StreamsView: View {
                     ) { viewModel.selectAddon(name) }
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, isNTV ? 0 : 4)
             .padding(.vertical, 2)
         }
         .scrollClipDisabled()
@@ -1883,7 +1883,7 @@ struct StreamsView: View {
                             .font(isNTV ? .callout.weight(.semibold) : .system(size: 24, weight: .heavy))
                             .foregroundStyle(isNTV ? theme.palette.textSecondary : theme.palette.textPrimary)
                             .lineLimit(isNTV ? 1 : nil)
-                            .padding(.leading, 4)
+                            .padding(.leading, isNTV ? 0 : 4)
                         ForEach(group.sections) { section in
                             VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
                                 // Level 2: resolution (hidden when untiered).
@@ -1895,7 +1895,7 @@ struct StreamsView: View {
                                         .foregroundStyle(isNTV ? theme.palette.textPrimary : theme.palette.secondary)
                                         .lineLimit(1)
                                         .accessibilityIdentifier("ntv.sources.quality")
-                                        .padding(.leading, 8)
+                                        .padding(.leading, isNTV ? 0 : 8)
                                         .padding(.top, 2)
                                 }
                                 ForEach(section.entries) { entry in
@@ -1911,19 +1911,19 @@ struct StreamsView: View {
                             Text("Recherche…")
                                 .font(isNTV ? .callout : .system(size: 18, weight: .semibold))
                                 .foregroundStyle(theme.palette.textTertiary)
-                                .padding(.leading, 8)
+                                .padding(.leading, isNTV ? 0 : 8)
                         } else if group.entries.isEmpty,
                            let reason = viewModel.failedAddons[group.addonName] {
                             Text("Indisponible : \(reason)")
                                 .font(isNTV ? .callout : .system(size: 18, weight: .semibold))
                                 .foregroundStyle(theme.palette.textSecondary)
                                 .lineLimit(isNTV ? 3 : nil)
-                                .padding(.leading, 8)
+                                .padding(.leading, isNTV ? 0 : 8)
                         } else if group.entries.isEmpty {
                             Text("Aucune source trouvée.")
                                 .font(isNTV ? .callout : .system(size: 18, weight: .semibold))
                                 .foregroundStyle(theme.palette.textSecondary)
-                                .padding(.leading, 8)
+                                .padding(.leading, isNTV ? 0 : 8)
                         }
                     }
                 }
@@ -1931,16 +1931,16 @@ struct StreamsView: View {
                 // manifest or an id-prefix mismatch was previously invisible.
                 ForEach(viewModel.skippedAddons, id: \.id) { skip in
                     VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
-                        Text(skip.name.uppercased())
+                        Text(isNTV ? skip.name : skip.name.uppercased())
                             .font(isNTV ? .callout.weight(.semibold) : .system(size: 24, weight: .heavy))
                             .foregroundStyle(theme.palette.textSecondary)
                             .lineLimit(isNTV ? 1 : nil)
-                            .padding(.leading, 4)
+                            .padding(.leading, isNTV ? 0 : 4)
                         Text(skip.reason)
                             .font(isNTV ? .callout : .system(size: 18, weight: .semibold))
                             .foregroundStyle(theme.palette.textSecondary)
                             .lineLimit(isNTV ? 3 : nil)
-                            .padding(.leading, 8)
+                            .padding(.leading, isNTV ? 0 : 8)
                     }
                 }
                 // Every group is name-only (each queried addon replied with

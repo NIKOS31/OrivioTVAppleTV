@@ -1198,7 +1198,7 @@ struct LandscapeCardCaption: View {
         VStack(alignment: .leading, spacing: 4) {
             MarqueeText(
                 text: title,
-                font: .system(size: 22, weight: .medium),
+                font: .system(size: 25, weight: .medium),
                 color: isFocused ? theme.palette.textPrimary : theme.palette.textSecondary,
                 active: isFocused
             )
@@ -1207,7 +1207,7 @@ struct LandscapeCardCaption: View {
 
             if let dateLine, !dateLine.isEmpty {
                 Text(dateLine)
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
                     .frame(width: width, alignment: .leading)
@@ -1219,7 +1219,7 @@ struct LandscapeCardCaption: View {
 
             if let detailLine, !detailLine.isEmpty, Self.episodeCastLineEnabled {
                 Text(detailLine)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
                     .frame(width: width, alignment: .leading)
@@ -1240,7 +1240,7 @@ struct LandscapeCardCaption: View {
                 episodeSubtitle(subtitle, lines: 2, color: theme.palette.textTertiary)
                     .opacity(isFocused ? 0 : 1)
                     .offset(y: isFocused ? -4 : 0)
-                episodeSubtitle(subtitle, lines: 5, color: theme.palette.textSecondary)
+                episodeSubtitle(subtitle, lines: 4, color: theme.palette.textSecondary)
                     .opacity(isFocused ? 1 : 0)
                     .offset(y: isFocused ? 0 : 6)
             }
@@ -1260,7 +1260,7 @@ struct LandscapeCardCaption: View {
 
     private func episodeSubtitle(_ subtitle: String, lines: Int, color: Color) -> some View {
         Text(subtitle)
-            .font(.system(size: 18))
+            .font(.system(size: 22))
             .foregroundStyle(color)
             .lineSpacing(2)
             .lineLimit(lines)
@@ -1270,10 +1270,11 @@ struct LandscapeCardCaption: View {
 
     private var captionHeight: CGFloat {
         let expanded = subtitleBehavior == .readableOnFocus && Self.expandedEpisodeDescriptionsEnabled
-        let base: CGFloat = expanded ? (Self.episodeCastLineEnabled && detailLine?.isEmpty == false ? 156 : 132) : 72
-        // The date line's own row (17pt text + the stack's 4pt spacing), so
+        // Title, four lines of synopsis, and the cast line when there is one.
+        let base: CGFloat = expanded ? (Self.episodeCastLineEnabled && detailLine?.isEmpty == false ? 182 : 152) : 92
+        // The date line's own row (21pt text + the stack's 4pt spacing), so
         // it never squeezes the synopsis or cast line out of the box.
-        return base + (dateLine?.isEmpty == false ? 25 : 0)
+        return base + (dateLine?.isEmpty == false ? 30 : 0)
     }
 }
 
@@ -1282,7 +1283,7 @@ private struct RemainingTimeBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.system(size: 21, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -1300,11 +1301,11 @@ private struct NewEpisodeBadge: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.system(size: 21, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
-            .frame(height: 34)
+            .frame(height: 38)
             .background(Color(red: 0.11, green: 0.31, blue: 0.78),
                         in: Capsule(style: .continuous))
             .overlay(
@@ -1709,7 +1710,7 @@ struct ContentRatingBadge: View {
 
     var body: some View {
         Text(rating)
-            .font(.system(size: 18, weight: .heavy))
+            .font(.system(size: 21, weight: .heavy))
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
@@ -1730,7 +1731,7 @@ struct MetaBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 20, weight: .semibold))
+            .font(.system(size: 22, weight: .semibold))
             .foregroundStyle(textColor)
             .padding(.horizontal, 14)
             .padding(.vertical, 5)
@@ -1759,10 +1760,10 @@ struct RatingBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "star.fill")
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(OrivioPrimitives.imdb)
             Text(rating)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 21, weight: .bold))
                 .foregroundStyle(.white)
         }
         .padding(.horizontal, 9)
@@ -1782,14 +1783,14 @@ struct MDBListRatingsRow: View {
             ForEach(entries) { entry in
                 HStack(spacing: 6) {
                     Text(entry.provider.label)
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(.system(size: 20, weight: .heavy))
                         .foregroundStyle(theme.palette.textPrimary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(theme.palette.secondary.opacity(0.22),
                                     in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     Text(entry.text)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -1803,13 +1804,13 @@ struct ImdbBadge: View {
     var body: some View {
         HStack(spacing: 7) {
             Text("IMDb")
-                .font(.system(size: 18, weight: .heavy))
+                .font(.system(size: 20, weight: .heavy))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(OrivioPrimitives.imdb, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             Text(rating)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.primary)
         }
     }
@@ -1834,6 +1835,21 @@ struct RowHeader: View {
     }
 }
 
+/// The margin of a page's content: the one its titles (`RowHeader`) have.
+private struct PageInset: ViewModifier {
+    @EnvironmentObject private var theme: ThemeManager
+    let edges: Edge.Set
+
+    func body(content: Content) -> some View {
+        content.padding(edges, theme.palette.id == NTVDesign.palette.id
+                        ? NTVViewport.horizontalInset : OrivioSpacing.huge)
+    }
+}
+
+extension View {
+    func pageInset(_ edges: Edge.Set = .horizontal) -> some View { modifier(PageInset(edges: edges)) }
+}
+
 /// A titled group (header + content) that separates a labelled grid/list, the
 /// same Movies/Shows split the Search screen uses. Owns its horizontal padding
 /// so the content lines up under the header, and is its own focus section so
@@ -1846,7 +1862,7 @@ struct LibrarySection<Content: View>: View {
         VStack(alignment: .leading, spacing: OrivioSpacing.md) {
             RowHeader(title: title)
             content
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
         }
         .focusSection()
     }
@@ -2017,6 +2033,19 @@ enum DateFormat {
     /// real air time is shown in the viewer's zone, where it airs for them.
     static func airDate(_ raw: String?) -> String? {
         guard let raw, !raw.isEmpty else { return nil }
+        if let known = airDates.object(forKey: raw as NSString) { return known as String }
+        guard let text = formattedAirDate(raw) else { return nil }
+        airDates.setObject(text as NSString, forKey: raw as NSString)
+        return text
+    }
+    /// The visible episodes ask for theirs on every pass of the series page.
+    private static let airDates: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 512
+        return cache
+    }()
+
+    private static func formattedAirDate(_ raw: String) -> String? {
         if raw.count == 10, let date = plainDate.date(from: raw) {
             return mediumOutputUTC.string(from: date)
         }

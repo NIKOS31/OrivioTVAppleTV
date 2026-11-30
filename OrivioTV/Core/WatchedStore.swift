@@ -156,11 +156,14 @@ final class WatchedStore: ObservableObject {
     /// Trakt sync rebuilds it.
     private var seriesAliases: [String: [String]] = [:]
     private var movieAliases: [String: [String]] = [:]
+    /// Moves when `isWatched` may answer differently with the same `items`.
+    private(set) var aliasRevision = 0
 
     func setIDAliases(series: [String: [String]], movies: [String: [String]]) {
         guard series != seriesAliases || movies != movieAliases else { return }
         seriesAliases = series
         movieAliases = movies
+        aliasRevision += 1
         // Answers from `isWatched` just changed without `items` changing.
         objectWillChange.send()
     }

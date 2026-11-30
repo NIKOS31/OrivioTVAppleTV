@@ -61,9 +61,9 @@ struct CastDetailView: View {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
                         Text(viewModel.personName)
-                            .font(FusionType.pageTitle(theme.font))
+                            .font(NTVDesign.pageTitle)
                             .foregroundStyle(theme.palette.textPrimary)
-                            .padding(.leading, OrivioSpacing.huge)
+                            .pageInset(.leading)
                             .padding(.top, OrivioSpacing.xxl)
 
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
@@ -76,7 +76,7 @@ struct CastDetailView: View {
                                 .mediaCardButtonStyle()
                             }
                         }
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                         .padding(.bottom, OrivioSpacing.huge)
                     }
                 }

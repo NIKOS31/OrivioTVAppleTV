@@ -955,7 +955,7 @@ private struct HomeLiveChannelCard: View {
             )
 
             Text(favorite.name)
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: 23, weight: .medium))
                 .lineLimit(1)
                 .foregroundStyle(isFocused ? theme.palette.textPrimary : theme.palette.textSecondary)
                 .frame(width: width, alignment: .leading)
@@ -2110,7 +2110,6 @@ struct HomeView: View {
         if !pinned.isEmpty {
             VStack(alignment: .leading, spacing: OrivioSpacing.md) {
                 RowHeader(title: "Chaînes en direct")
-                    .padding(.leading, OrivioSpacing.sm)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: OrivioSpacing.lg) {
                         ForEach(pinned) { favorite in
@@ -2126,6 +2125,7 @@ struct HomeView: View {
                             .channelHoldMenu(favorite)
                         }
                     }
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
                 .scrollClipDisabled()
@@ -2607,7 +2607,7 @@ struct HomeView: View {
                     SeeAllLabel()
                 }
                 .buttonStyle(PlainCardButtonStyle())
-                .padding(.trailing, OrivioSpacing.huge)
+                .pageInset(.trailing)
             }
         }
     }
@@ -2657,7 +2657,7 @@ struct HomeView: View {
                     )
                 }
             }
-            .padding(.horizontal, OrivioSpacing.huge)
+            .pageInset()
             .padding(.vertical, OrivioSpacing.md)
             // No .focusSection() — a LazyVGrid already preserves the column on
             // vertical moves, and the section wrapper made cross-grid moves

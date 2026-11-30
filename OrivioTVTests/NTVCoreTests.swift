@@ -1168,6 +1168,20 @@ final class NTVCoreTests: XCTestCase {
         }
     }
 
+    func testABareFutureDateIsNotAired() {
+        func aired(_ released: String?) -> Bool {
+            MetaVideo(id: "show:1:1", title: nil, season: 1, episode: 1, released: released).hasAired
+        }
+        XCTAssertFalse(aired("2999-01-01"), "TMDB writes bare dates: an episode still to come counted as aired.")
+        XCTAssertFalse(aired("2999-01-01T00:00:00.000Z"))
+        XCTAssertTrue(aired("2001-01-01"))
+        XCTAssertTrue(aired("2001-01-01T00:00:00Z"))
+        XCTAssertTrue(aired(nil))
+        XCTAssertTrue(aired("bientôt"))
+        XCTAssertEqual(DateFormat.airDate("2025-01-06"), DateFormat.airDate("2025-01-06T00:00:00.000Z"))
+        XCTAssertNil(DateFormat.airDate("bientôt"))
+    }
+
     func testCatalogNamesAreFrenchInSettings() {
         func name(_ name: String, _ type: String) -> String {
             ManifestCatalog(type: type, id: "top", name: name, extra: nil, extraRequired: nil, extraSupported: nil).displayName

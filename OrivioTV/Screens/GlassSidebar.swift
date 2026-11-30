@@ -523,7 +523,7 @@ private struct NTVTopNavigationLabel: View {
         // The same language as the side rail: the solid pill in focus (grey on
         // grey did not read from the sofa), a dot under the open section.
         .foregroundStyle(focused ? NTVDesign.background
-                         : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary)
+                         : NTVDesign.textPrimary.opacity(selected ? 1 : 0.8))
         .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0.4, radius: 12, y: 6)
         .overlay(alignment: .bottom) {
             Circle()

@@ -102,7 +102,7 @@ struct AddonDiscoverView: View {
                         loadingRow
                     } else if remote.isEmpty {
                         Text("Le catalogue de la communauté est indisponible. Vous pouvez installer les addons de la sélection ou ajouter leur lien d’installation.")
-                            .font(.system(size: 19))
+                            .font(.system(size: 22))
                             .foregroundStyle(theme.palette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 8)
@@ -166,7 +166,7 @@ struct AddonDiscoverView: View {
         HStack(spacing: OrivioSpacing.md) {
             ProgressView().tint(theme.palette.secondary)
             Text("Chargement des addons de la communauté…")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
         }
         .padding(.horizontal, 8)
@@ -264,7 +264,7 @@ private struct AddonDiscoverRowLabel: View {
                         .lineLimit(1)
                     if item.needsSetup {
                         Text("À configurer")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(ink.accent)
                             .padding(.horizontal, 8).padding(.vertical, 2)
                             .background(Capsule().fill(theme.palette.secondary.opacity(0.18)))
@@ -281,7 +281,7 @@ private struct AddonDiscoverRowLabel: View {
                 }
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(OrivioPrimitives.error)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 1000, alignment: .leading)
@@ -309,14 +309,14 @@ private struct AddonDiscoverRowLabel: View {
                 Image(systemName: "checkmark.circle.fill")
                 Text("Installé")
             }
-            .font(.system(size: 20, weight: .semibold))
+            .font(.system(size: 23, weight: .semibold))
             .foregroundStyle(OrivioPrimitives.success)
         } else {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
                 Text("Installer")
             }
-            .font(.system(size: 20, weight: .semibold))
+            .font(.system(size: 23, weight: .semibold))
             // nTV: the focused row is off-white, so its Install pill turns dark.
             .foregroundStyle(isFocused ? (ink.onLightAccessory ? NTVDesign.textPrimary : theme.palette.onSecondary) : theme.palette.secondary)
             .padding(.horizontal, 16).padding(.vertical, 8)

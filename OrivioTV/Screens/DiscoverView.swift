@@ -160,7 +160,7 @@ struct DiscoverView: View {
                     Text("Découvrir")
                         .font(FusionType.pageTitle(theme.font))
                         .foregroundStyle(theme.palette.textPrimary)
-                        .padding(.leading, OrivioSpacing.huge)
+                        .pageInset(.leading)
 
                     HStack(spacing: OrivioSpacing.lg) {
                         OrivioDropdown(
@@ -187,7 +187,7 @@ struct DiscoverView: View {
                             triggerWidth: 380
                         ) { genre = $0 }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
 
                     if viewModel.items.isEmpty && viewModel.isLoading {
                         OrivioLoadingView(label: "Chargement").frame(height: 420)
@@ -198,10 +198,10 @@ struct DiscoverView: View {
                     } else {
                         if displayed.isEmpty {
                             Text("Aucun titre correspondant aux filtres.").foregroundStyle(theme.palette.textSecondary)
-                                .padding(.horizontal, OrivioSpacing.huge)
+                                .pageInset()
                             Button("Vérifier la suite du catalogue") { Task { await viewModel.loadMore() } }
                                 .buttonStyle(NTVActionButtonStyle())
-                                .padding(.horizontal, OrivioSpacing.huge)
+                                .pageInset()
                         }
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
                             ForEach(displayed) { item in
@@ -219,7 +219,7 @@ struct DiscoverView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                         .padding(.bottom, OrivioSpacing.huge)
                     }
                 }

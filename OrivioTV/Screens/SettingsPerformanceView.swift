@@ -214,7 +214,7 @@ struct PerformanceSettingsDetail: View {
             }
 
             Text("Ajustez les effets pour trouver la fluidité qui vous convient. Ces réglages sont propres à cette TV.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -230,7 +230,7 @@ struct PerformanceSettingsDetail: View {
                     .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Text("Le réglage d’accessibilité de la TV désactive les effets de mouvement, quels que soient les choix ci-dessous.")
-                    .font(.system(size: 19))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

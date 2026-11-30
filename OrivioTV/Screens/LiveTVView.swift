@@ -411,14 +411,14 @@ struct LiveTVView: View {
     private var gridContext: some View {
         if !selectedGroupID.isEmpty {
             HStack(spacing: OrivioSpacing.md) {
-                Button { selectedGroupID = "" } label: { SeeAllLabel(text: "‹ Toutes les chaînes") }
-                    .buttonStyle(PlainCardButtonStyle())
+                Button { selectedGroupID = "" } label: { Label("Toutes les chaînes", systemImage: "chevron.left") }
+                    .buttonStyle(NTVActionButtonStyle(capsule: true))
                 Text(selectedSection?.title ?? "")
                     .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, OrivioSpacing.huge)
+            .pageInset()
         }
     }
 
@@ -431,10 +431,10 @@ struct LiveTVView: View {
             Text(viewModel.loadingIPTV
                  ? "Chargement de votre liste de chaînes…"
                  : "Les chaînes de vos addons")
-                .font(.system(size: 21))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
         }
-        .padding(.leading, OrivioSpacing.huge)
+        .pageInset(.leading)
     }
 
     private var controls: some View {
@@ -480,7 +480,7 @@ struct LiveTVView: View {
             }
         }
         }
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
     }
 
     /// Most rows a filtered grid will hand SwiftUI. LazyVGrid materializes
@@ -503,7 +503,7 @@ struct LiveTVView: View {
                 Text(searchText.isEmpty ? "Aucune chaîne dans cette catégorie." : "Aucune chaîne pour « \(searchText) ».")
                     .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.top, OrivioSpacing.xl)
             } else {
                 LazyVGrid(
@@ -521,12 +521,12 @@ struct LiveTVView: View {
                         .channelHoldMenu(channel.favorite)
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 if shown.count > capped.count {
                     Text("\(capped.count) chaînes affichées sur \(shown.count). Précisez votre recherche pour voir les autres.")
                         .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textSecondary)
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                 }
             }
         }
@@ -556,7 +556,7 @@ struct LiveTVView: View {
                             .channelHoldMenu(favorite)
                         }
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
                 .scrollClipDisabled()
@@ -574,7 +574,7 @@ struct LiveTVView: View {
                     SeeAllLabel(text: "Tout voir")
                 }
                 .buttonStyle(PlainCardButtonStyle())
-                .padding(.trailing, OrivioSpacing.huge)
+                .pageInset(.trailing)
             }
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: OrivioSpacing.lg) {
@@ -588,7 +588,7 @@ struct LiveTVView: View {
                         .channelHoldMenu(channel.favorite)
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 .padding(.vertical, OrivioSpacing.lg)
             }
             .scrollClipDisabled()
@@ -615,7 +615,7 @@ struct LiveTVView: View {
                     .buttonStyle(NTVActionButtonStyle(capsule: true))
             }
         }
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
     }
 }
 

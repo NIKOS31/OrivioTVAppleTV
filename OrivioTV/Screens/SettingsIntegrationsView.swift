@@ -105,7 +105,7 @@ struct IntegrationsDetail: View {
             }
 
             Text("Obtenez votre clé sur mdblist.com/preferences.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
                 .padding(.top, 2)
         }
@@ -201,7 +201,7 @@ struct IntegrationsDetail: View {
             }
 
             Text("Les clés TMDB sont gratuites. Connectez-vous sur themoviedb.org, ouvrez Réglages → API et copiez la clé API v3.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
                 .padding(.top, 2)
         }
@@ -222,32 +222,12 @@ private struct DebridProviderRow: View {
 
     var body: some View {
         Button { showEditor = true } label: {
-            HStack(spacing: OrivioSpacing.lg) {
-                Text(provider.shortName)
-                    .font(.system(size: 20, weight: .heavy))
-                    .foregroundStyle(theme.palette.onSecondary)
-                    .frame(width: 54, height: 40)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(isConfigured ? OrivioPrimitives.success : theme.palette.surfaceVariant)
-                    )
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(provider.displayName)
-                        .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(isConfigured ? "Connecté · clé enregistrée" : "Clé disponible sur \(provider.keyHint)")
-                        .font(.system(size: 19))
-                        .foregroundStyle(isConfigured ? OrivioPrimitives.success : theme.palette.textSecondary)
-                }
-                Spacer()
-                if debrid.preferred == provider && debrid.configuredProviders.count > 1 {
-                    MetaBadge(text: "PRÉFÉRÉ", tint: theme.palette.secondary.opacity(0.2), textColor: theme.palette.secondary)
-                }
-                Image(systemName: isConfigured ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 26))
-                    .foregroundStyle(isConfigured ? OrivioPrimitives.success : theme.palette.textTertiary)
-            }
-            .integrationRowBackground(theme)
+            SettingsAccountRow(
+                title: provider.displayName,
+                subtitle: isConfigured ? "Connecté · clé enregistrée" : "Clé disponible sur \(provider.keyHint)",
+                connected: isConfigured, badge: provider.shortName,
+                preferred: debrid.preferred == provider && debrid.configuredProviders.count > 1
+            )
         }
         .buttonStyle(PlainCardButtonStyle())
         .fullScreenCover(isPresented: $showEditor) {
@@ -300,7 +280,7 @@ private struct DebridKeyEditor: View {
                     }
                     .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true))
                     Text("ou collez une clé API disponible sur \(provider.keyHint)")
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textTertiary)
                 } else {
                     Text("Obtenez votre clé sur \(provider.keyHint)")
@@ -314,7 +294,7 @@ private struct DebridKeyEditor: View {
 
                 if let status {
                     Text(status)
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
@@ -420,7 +400,7 @@ private struct DebridConnectPage: View {
                         Text(remaining > 0
                              ? "Expiration du code dans \(remaining / 60):\(String(format: "%02d", remaining % 60))"
                              : "Renouvellement du code…")
-                            .font(.system(size: 20))
+                            .font(.system(size: 23))
                             .foregroundStyle(theme.palette.textTertiary)
                     }
                 } else if let errorText {
@@ -439,7 +419,7 @@ private struct DebridConnectPage: View {
                 }
 
                 Text("Retour pour annuler")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
                 // The QR / starting states have no focusable view, so the
                 // onExitCommand below could never fire for them.
@@ -516,23 +496,12 @@ private struct TMDBKeyRow: View {
 
     var body: some View {
         Button { showEditor = true } label: {
-            HStack(spacing: OrivioSpacing.lg) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Clé API")
-                        .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(tmdb.hasAPIKey
-                         ? "Connecté · clé enregistrée"
-                         : "Envoyez la clé depuis votre téléphone avec le QR, ou collez-la ici")
-                        .font(.system(size: 19))
-                        .foregroundStyle(tmdb.hasAPIKey ? OrivioPrimitives.success : theme.palette.textSecondary)
-                }
-                Spacer()
-                Image(systemName: tmdb.hasAPIKey ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 26))
-                    .foregroundStyle(tmdb.hasAPIKey ? OrivioPrimitives.success : theme.palette.textTertiary)
-            }
-            .integrationRowBackground(theme)
+            SettingsAccountRow(
+                title: "Clé API",
+                subtitle: tmdb.hasAPIKey ? "Connecté · clé enregistrée"
+                    : "Envoyez la clé depuis votre téléphone avec le QR, ou collez-la ici",
+                connected: tmdb.hasAPIKey
+            )
         }
         .buttonStyle(PlainCardButtonStyle())
         .fullScreenCover(isPresented: $showEditor) {
@@ -575,7 +544,7 @@ private struct TMDBKeyEditor: View {
                 .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true))
 
                 Text("ou saisissez-la ici")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
 
                 SecureField("Coller la clé API", text: $key)
@@ -584,7 +553,7 @@ private struct TMDBKeyEditor: View {
 
                 if let status {
                     Text(status)
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
@@ -729,21 +698,11 @@ private struct MDBListKeyRow: View {
 
     var body: some View {
         Button { showEditor = true } label: {
-            HStack(spacing: OrivioSpacing.lg) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Clé API")
-                        .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(isConfigured ? "Connecté · clé enregistrée" : "Coller votre clé MDBList")
-                        .font(.system(size: 19))
-                        .foregroundStyle(isConfigured ? OrivioPrimitives.success : theme.palette.textSecondary)
-                }
-                Spacer()
-                Image(systemName: isConfigured ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 26))
-                    .foregroundStyle(isConfigured ? OrivioPrimitives.success : theme.palette.textTertiary)
-            }
-            .integrationRowBackground(theme)
+            SettingsAccountRow(
+                title: "Clé API",
+                subtitle: isConfigured ? "Connecté · clé enregistrée" : "Coller votre clé MDBList",
+                connected: isConfigured
+            )
         }
         .buttonStyle(PlainCardButtonStyle())
         .fullScreenCover(isPresented: $showEditor) {
@@ -817,7 +776,7 @@ private struct MDBListKeyEditor: View {
 
                 if let status {
                     Text(status)
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(status.hasPrefix("Clé valide") ? OrivioPrimitives.success : OrivioPrimitives.error)
                 }
 
@@ -934,7 +893,7 @@ private struct P2PSection: View {
                     TextField("http://192.168.1.10:8090", text: s.serverURL)
                         .font(.system(size: 22))
                     Text("Lancez TorrServer sur un ordinateur, un NAS ou un Raspberry Pi de votre réseau, puis saisissez son adresse.")
-                        .font(.system(size: 17))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textTertiary)
                 }
                 .padding(.vertical, 4)
@@ -954,7 +913,7 @@ private struct P2PSection: View {
                     .buttonStyle(PlainCardButtonStyle())
                     if let testResult {
                         Text(testResult)
-                            .font(.system(size: 19))
+                            .font(.system(size: 22))
                             .foregroundStyle(testResult.contains("✓") ? OrivioPrimitives.success : OrivioPrimitives.error)
                     }
                 }
@@ -967,7 +926,7 @@ private struct P2PSection: View {
             }
 
             Text("Le P2P utilise votre serveur TorrServer. Le débridage reste prioritaire lorsqu’il est configuré.")
-                .font(.system(size: 17))
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
                 .padding(.top, 2)
         }

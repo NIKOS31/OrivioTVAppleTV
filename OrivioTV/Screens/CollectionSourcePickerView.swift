@@ -49,7 +49,7 @@ struct CollectionSourcePickerView: View {
                 // a Trakt list doesn't care about TMDB, and vice versa.
                 if let warning = connectionWarning {
                     Text(warning)
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(OrivioPrimitives.error)
                 }
                 tabBar
@@ -90,6 +90,11 @@ private struct SourcePickerTabPill: View {
     let selected: Bool
 
     var body: some View {
+        if theme.palette.id == NTVDesign.palette.id { NTVChip(title: label, selected: selected) }
+        else { legacyPill }
+    }
+
+    private var legacyPill: some View {
         Text(label)
             .font(.system(size: 22, weight: .semibold))
             .foregroundStyle(selected ? theme.palette.onSecondary : theme.palette.textSecondary)
@@ -309,7 +314,7 @@ private struct ByIDPickerContent: View {
 
             Text(kind == 0 ? "Saisissez l’identifiant TMDB de la chaîne, par exemple 213 pour Netflix."
                  : "Collez un lien themoviedb.org ou un identifiant.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(.secondary)
 
             HStack {
@@ -385,7 +390,7 @@ private struct TraktListPickerContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
             Text("Collez l’adresse ou l’identifiant d’une liste Trakt, publique ou à vous.")
-                .font(.system(size: 18))
+                .font(.system(size: 22))
                 .foregroundStyle(.secondary)
             HStack {
                 TextField("trakt.tv/users/.../lists/...", text: $input)

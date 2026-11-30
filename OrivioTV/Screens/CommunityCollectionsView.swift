@@ -513,7 +513,7 @@ struct CommunityCollectionsView: View {
 
                     if !tmdbSettings.isEnabled {
                         Text("Activez TMDB et ajoutez votre clé dans Réglages → Intégrations pour remplir ces catégories.")
-                            .font(.system(size: 19))
+                            .font(.system(size: 22))
                             .foregroundStyle(OrivioPrimitives.error)
                     }
 
@@ -549,7 +549,7 @@ struct CommunityCollectionsView: View {
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(group.subtitle)
-                        .font(.system(size: 17))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textTertiary)
                 }
             }
@@ -696,7 +696,7 @@ private struct CommunityCollectionCard: View {
                         ProgressView()
                         Text("Installation…")
                     }
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 23, weight: .semibold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     SettingsActionRow(
@@ -776,7 +776,7 @@ private struct FlowChips: View {
         HStack(spacing: OrivioSpacing.sm) {
             ForEach(labels, id: \.self) { label in
                 Text(label)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -799,8 +799,13 @@ private struct CoverStylePill: View {
     let selected: Bool
 
     var body: some View {
+        if theme.palette.id == NTVDesign.palette.id { NTVChip(title: label, selected: selected, size: 20) }
+        else { legacyPill }
+    }
+
+    private var legacyPill: some View {
         Text(label)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 20, weight: .semibold))
             .foregroundStyle(selected ? theme.palette.onSecondary : theme.palette.textSecondary)
             .lineLimit(1)
             .padding(.horizontal, OrivioSpacing.sm)

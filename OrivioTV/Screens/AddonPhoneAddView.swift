@@ -39,7 +39,7 @@ struct AddonPhoneAddView: View {
                         .foregroundStyle(theme.palette.secondary)
                         .accessibilityIdentifier("ntv.addons.phone.address")
                     Text("Lien temporaire. Utilisez un réseau local de confiance.")
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textSecondary)
                 } else if let error = server.lastError {
                     Text(error)

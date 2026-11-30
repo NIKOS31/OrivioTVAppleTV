@@ -49,7 +49,7 @@ struct MediaServerPane: View {
                         .foregroundStyle(theme.palette.textTertiary)
                 }
             }
-            .padding(.horizontal, OrivioSpacing.huge)
+            .pageInset()
             .focusSection()
 
             if isLoading && movies.isEmpty && shows.isEmpty {
@@ -76,7 +76,7 @@ struct MediaServerPane: View {
                         .id(item.id)
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 .padding(.bottom, OrivioSpacing.huge)
                 .focusSection()
             }
@@ -271,6 +271,7 @@ private struct MediaServerEpisodeRow: View {
     }
 
     var body: some View {
+        let ink = SettingsInk(theme: theme, focused: isFocused)
         HStack(alignment: .top, spacing: OrivioSpacing.lg) {
             ZStack(alignment: .bottomLeading) {
                 RemoteImage(url: episode.poster, contentMode: .fill, maxDimension: 240)
@@ -285,24 +286,24 @@ private struct MediaServerEpisodeRow: View {
                 HStack(spacing: OrivioSpacing.sm) {
                     if !code.isEmpty {
                         Text(code)
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(theme.palette.secondary)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(ink.accent)
                     }
                     Text(episode.title)
                         .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(theme.palette.textPrimary)
+                        .foregroundStyle(ink.primary)
                         .lineLimit(1)
                     Spacer()
                     if let duration = episode.durationSeconds, duration > 0 {
                         Text("\(Int(duration / 60)) min")
-                            .font(.system(size: 19))
-                            .foregroundStyle(theme.palette.textTertiary)
+                            .font(.system(size: 22))
+                            .foregroundStyle(ink.tertiary)
                     }
                 }
                 if let overview = episode.overview, !overview.isEmpty {
                     Text(overview)
-                        .font(.system(size: 19))
-                        .foregroundStyle(theme.palette.textSecondary)
+                        .font(.system(size: 22))
+                        .foregroundStyle(ink.secondary)
                         .lineLimit(isFocused ? 4 : 2)
                 }
             }
@@ -310,13 +311,6 @@ private struct MediaServerEpisodeRow: View {
         }
         .padding(OrivioSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: theme.settingsRowRadius, style: .continuous)
-                .fill(isFocused ? theme.palette.focusBackground : theme.palette.backgroundCard.opacity(0.5))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: theme.settingsRowRadius, style: .continuous)
-                .strokeBorder(isFocused ? theme.palette.focusRing : .clear, lineWidth: 3)
-        )
+        .background(SettingsRowBackground(isFocused: isFocused))
     }
 }

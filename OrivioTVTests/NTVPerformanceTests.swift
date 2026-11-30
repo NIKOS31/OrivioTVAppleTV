@@ -1044,6 +1044,19 @@ final class NTVPerformanceTests: XCTestCase {
         XCTAssertEqual(sweep.results, ["other", "own"], "The viewer's own add-on gets a longer wait than the others.")
     }
 
+    @MainActor
+    func testAMemoKeepsAnEmptyAnswerToo() {
+        let memo = NTVMemo<Int, String?>()
+        let first = memo(1) { nil }
+        let second = memo(1) { nil }
+        XCTAssertNil(first)
+        XCTAssertNil(second)
+        XCTAssertEqual(memo.computations, 1, "A series without episodes must not be walked on every press.")
+        let target = memo(2) { "S1:E1" }
+        XCTAssertEqual(target, "S1:E1")
+        XCTAssertEqual(memo.computations, 2)
+    }
+
     /// The remote's focus lives on the Library: every press ran its body, which
     /// sorted and classified the whole library again.
     @MainActor

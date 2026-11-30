@@ -34,7 +34,7 @@ struct PluginsSettingsDetail: View {
                 }
                 if let error = plugins.lastError {
                     Text(error)
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(OrivioPrimitives.error)
                 }
                 // Informational, NOT an error: some scraper bodies failed to
@@ -43,11 +43,11 @@ struct PluginsSettingsDetail: View {
                 // a background account sync surfaced as a red failure.
                 if let notice = plugins.lastNotice {
                     Text(notice)
-                        .font(.system(size: 18))
+                        .font(.system(size: 22))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
                 Text("Les plugins compatibles utilisent des API JSON. L’analyse HTML et les extensions Android CloudStream ne sont pas encore prises en charge sur cette Apple TV.")
-                    .font(.system(size: 17))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
             }
 

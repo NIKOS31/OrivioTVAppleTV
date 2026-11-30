@@ -63,7 +63,7 @@ struct CollectionRowSection: View {
                         .buttonStyle(PlainCardButtonStyle())
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 .padding(.vertical, OrivioSpacing.lg)
             }
             .scrollClipDisabled()
@@ -166,7 +166,7 @@ struct CollectionsRowSection: View {
                     .id(collection.id)
                 }
             }
-            .padding(.horizontal, OrivioSpacing.huge)
+            .pageInset()
             .padding(.vertical, OrivioSpacing.lg)
             // Reserve the TALLEST tile's height for the whole row. Collections
             // mix shapes (a POSTER tile is 330pt, a LANDSCAPE one 214pt), and
@@ -689,9 +689,9 @@ struct CollectionView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                     Text(collection.title)
-                        .font(FusionType.pageTitle(theme.font))
+                        .font(NTVDesign.pageTitle)
                         .foregroundStyle(theme.palette.textPrimary)
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                     // Tabs/sort only appear once content has loaded — no half-built
                     // filter bar over a spinner.
                     if !isLoading {
@@ -833,7 +833,7 @@ struct CollectionView: View {
                                         .mediaCardButtonStyle()
                                     }
                                 }
-                                .padding(.horizontal, OrivioSpacing.huge)
+                                .pageInset()
                                 .padding(.vertical, OrivioSpacing.lg)
                             }
                             .scrollClipDisabled()
@@ -849,7 +849,7 @@ struct CollectionView: View {
                             .font(.system(size: 22))
                             .foregroundStyle(theme.palette.textTertiary)
                     }
-                    .padding(.horizontal, OrivioSpacing.huge)
+                    .pageInset()
                     .padding(.vertical, OrivioSpacing.lg)
                 }
             }
@@ -901,7 +901,7 @@ struct CollectionView: View {
                         .mediaCardButtonStyle()
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 // Room above the first row for a focused card's lift: the scroll
                 // area clips at the header's bottom edge.
                 .padding(.top, OrivioSpacing.lg)
@@ -944,7 +944,7 @@ struct CollectionView: View {
                 gridFilterControls(genres: genres, mixedTypes: mixedTypes)
             }
         }
-        .padding(.horizontal, OrivioSpacing.huge)
+        .pageInset()
         // Same reachability rule as the tab strip above: the dropdowns sit on
         // the left, so without a full-width section an Up press from the right
         // grid columns sailed past (or nowhere), skipping the filter bar and
@@ -1015,7 +1015,7 @@ struct CollectionView: View {
                         folderTab(id: folder.id, label: folder.title)
                     }
                 }
-                .padding(.horizontal, OrivioSpacing.huge)
+                .pageInset()
                 .padding(.vertical, OrivioSpacing.sm)
             }
             .scrollClipDisabled()
@@ -1228,7 +1228,7 @@ struct CollectionLayoutPicker: View {
                 }
             }
             Text(subtitle)
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(maxWidth: 900, alignment: .leading)
         }
@@ -1244,6 +1244,11 @@ struct FolderTabPill: View {
     let selected: Bool
 
     var body: some View {
+        if theme.palette.id == NTVDesign.palette.id { NTVChip(title: label, selected: selected) }
+        else { legacyPill }
+    }
+
+    private var legacyPill: some View {
         Text(label)
             .font(.system(size: 26, weight: .semibold))
             .foregroundStyle(selected ? theme.palette.onSecondary : theme.palette.textSecondary)

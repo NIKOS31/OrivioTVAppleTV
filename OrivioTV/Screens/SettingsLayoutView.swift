@@ -452,7 +452,7 @@ struct CatalogOrderSection: View {
 
                 if rows.isEmpty {
                     Text("Installez un addon de catalogues pour afficher vos rangées.")
-                        .font(.system(size: 21))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -588,7 +588,7 @@ private struct LayoutRowView: View {
                     }
                 }
                 Text(row.subtitle)
-                    .font(.system(size: 18))
+                    .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textTertiary)
                     .lineLimit(1)
             }
@@ -738,7 +738,7 @@ struct CollectionsSettingsDetail: View {
                         Text("Connectez TMDB ou Trakt pour afficher les contenus des collections. "
                              + "Ajoutez votre clé TMDB gratuite dans Réglages → Intégrations pour accéder aux "
                              + "catalogues, ou connectez Trakt pour retrouver vos listes.")
-                            .font(.system(size: 20))
+                            .font(.system(size: 23))
                             .foregroundStyle(theme.palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: 1000, alignment: .leading)
@@ -792,7 +792,7 @@ struct CollectionsSettingsDetail: View {
 
             if collections.library.isEmpty {
                 Text("Une collection crée une rangée de dossiers sur l’accueil, par exemple les différentes phases de Marvel.")
-                    .font(.system(size: 21))
+                    .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textSecondary)
                     .frame(maxWidth: 900, alignment: .leading)
             }
@@ -834,7 +834,7 @@ private struct CollectionLayoutModePicker: View {
                 }
             }
             Text(NTVFrench.label(collections.globalLayoutMode.summary))
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(maxWidth: 900, alignment: .leading)
         }
@@ -914,7 +914,7 @@ struct CollectionEditorView: View {
                                 .font(.system(size: 26, weight: .semibold))
                                 .foregroundStyle(theme.palette.textPrimary)
                             Text("Toutes les collections suivent la disposition \(NTVFrench.label(collections.globalLayoutMode.displayName)). Choisissez une disposition personnalisée dans Réglages → Collections pour régler celle-ci à part.")
-                                .font(.system(size: 20))
+                                .font(.system(size: 23))
                                 .foregroundStyle(theme.palette.textSecondary)
                                 .frame(maxWidth: 900, alignment: .leading)
                         }
@@ -1239,7 +1239,7 @@ private struct FolderEditorView: View {
 
                     if let saveError {
                         Text(saveError)
-                            .font(.system(size: 20))
+                            .font(.system(size: 23))
                             .foregroundStyle(OrivioPrimitives.error)
                     }
                 }
@@ -1304,6 +1304,11 @@ private struct ShapeChip: View {
     let selected: Bool
 
     var body: some View {
+        if theme.palette.id == NTVDesign.palette.id { NTVChip(title: label, selected: selected) }
+        else { legacyChip }
+    }
+
+    private var legacyChip: some View {
         Text(label)
             .font(.system(size: 23, weight: .semibold))
             .foregroundStyle(selected ? theme.palette.onSecondary : theme.palette.textSecondary)

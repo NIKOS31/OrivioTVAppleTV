@@ -96,9 +96,9 @@ struct CatalogSeeAllView: View {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
                         Text(title)
-                            .font(.system(size: 52, weight: .heavy))
+                            .font(NTVDesign.pageTitle)
                             .foregroundStyle(theme.palette.textPrimary)
-                            .padding(.leading, OrivioSpacing.huge)
+                            .pageInset(.leading)
                             .padding(.top, OrivioSpacing.xxl)
 
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
@@ -117,7 +117,7 @@ struct CatalogSeeAllView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
 
                         if viewModel.isLoading {
                             ProgressView().tint(theme.palette.secondary)
@@ -126,7 +126,7 @@ struct CatalogSeeAllView: View {
                         } else if !viewModel.reachedEnd && (viewModel.needsPageAdvance || viewModel.failed) {
                             Button(viewModel.failed ? "Réessayer" : "Charger la suite") { Task { await viewModel.loadMore() } }
                                 .buttonStyle(NTVActionButtonStyle())
-                                .padding(.horizontal, OrivioSpacing.huge)
+                                .pageInset()
                         }
                     }
                     .padding(.bottom, OrivioSpacing.huge)

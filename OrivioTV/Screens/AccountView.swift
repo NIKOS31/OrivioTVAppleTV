@@ -832,7 +832,7 @@ struct AccountView: View {
 
     private func errorLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 21, weight: .medium))
+            .font(.system(size: 23, weight: .medium))
             .foregroundStyle(OrivioPrimitives.error)
             .multilineTextAlignment(.center)
             .frame(maxWidth: 640)
@@ -860,7 +860,7 @@ private struct AccountNavRow: View {
                     .font(.system(size: 27, weight: .semibold))
                     .foregroundStyle(ink.primary)
                 Text(subtitle)
-                    .font(.system(size: 21))
+                    .font(.system(size: 23))
                     .foregroundStyle(ink.secondary)
                     .truncationMode(.middle)
             }
@@ -929,7 +929,7 @@ private struct AccountBackupExportView: View {
                     .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Text("\(text.count) caractères · peut contenir des liens privés, à conserver pour vous")
-                    .font(.system(size: 21, weight: .medium))
+                    .font(.system(size: 23, weight: .medium))
                     .foregroundStyle(theme.palette.textSecondary)
 
                 ScrollView {
@@ -982,7 +982,7 @@ private struct AccountBackupImportView: View {
 
                 if let status {
                     Text(status)
-                        .font(.system(size: 21, weight: .medium))
+                        .font(.system(size: 23, weight: .medium))
                         .foregroundStyle(status.hasPrefix("Import") ? theme.palette.textSecondary : OrivioPrimitives.error)
                 }
 

@@ -639,7 +639,7 @@ struct ProfileEditView: View {
 
                     sectionLabel("Verrouillage par code")
                     if let pinError {
-                        Text(pinError).font(.system(size: 20)).foregroundStyle(OrivioPrimitives.error)
+                        Text(pinError).font(.system(size: 23)).foregroundStyle(OrivioPrimitives.error)
                     }
                     if profiles.accountAvailable {
                         HStack(spacing: OrivioSpacing.lg) {
@@ -658,7 +658,7 @@ struct ProfileEditView: View {
                         Text(current.pinEnabled
                              ? "Ce profil est verrouillé. Connectez votre compte pour modifier ou retirer le code."
                              : "Connectez votre compte pour définir un code pour ce profil.")
-                            .font(.system(size: 20))
+                            .font(.system(size: 23))
                             .foregroundStyle(theme.palette.textSecondary)
                     }
 
@@ -788,7 +788,7 @@ struct ProfileEditView: View {
 
                 if profile.id == profiles.activeProfileID {
                     Text("Choisissez les contenus visibles sur ce profil. Ouvrez une collection pour choisir ses dossiers.")
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
 
                     ForEach(collections.library) { collection in
@@ -810,7 +810,7 @@ struct ProfileEditView: View {
                     }
                 } else {
                     Text("Activez le profil « \(current.name) » pour choisir ses collections parmi celles de votre bibliothèque.")
-                        .font(.system(size: 20))
+                        .font(.system(size: 23))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -834,7 +834,7 @@ struct ProfileEditView: View {
         VStack(alignment: .leading, spacing: OrivioSpacing.md) {
             sectionLabel("Sélection automatique des sources")
             Text("Le bouton Regarder lance la source correspondant le mieux à vos préférences. Maintenez-le pour choisir une source manuellement.")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(maxWidth: 820, alignment: .leading)
 
@@ -931,7 +931,7 @@ struct ProfileEditView: View {
                 .foregroundStyle(theme.palette.textPrimary)
         } else {
             Text(text.uppercased())
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 23, weight: .bold))
                 .foregroundStyle(theme.palette.textTertiary)
                 .kerning(2)
         }

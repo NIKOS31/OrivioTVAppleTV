@@ -32,6 +32,9 @@ struct NTVPageTopClearance: ViewModifier {
                          ? topClearance : 0)
             .padding(.leading, !navigationIsTop && !isHome && theme.palette.id == NTVDesign.palette.id
                      ? NTVDesign.sidebarClearance : 0)
+            // The clearance replaces the overscan margin instead of adding to
+            // it: every tab starts on the same edge as Accueil.
+            .ignoresSafeArea(edges: theme.palette.id == NTVDesign.palette.id ? .horizontal : [])
     }
 }
 

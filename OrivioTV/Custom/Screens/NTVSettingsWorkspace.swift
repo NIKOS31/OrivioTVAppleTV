@@ -79,7 +79,7 @@ struct NTVSettingsWorkspace: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(NTVDesign.textPrimary)
-        .padding(.horizontal, OrivioSpacing.huge)
+        .padding(.horizontal, NTVViewport.horizontalInset)
         .padding(.top, OrivioSpacing.lg)
         .padding(.bottom, OrivioSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

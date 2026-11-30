@@ -1861,6 +1861,7 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(library, timeout: 5))
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["ntv.library.heading"].waitForExistence(timeout: 15))
+        let pageEdge = app.staticTexts["ntv.library.heading"].frame.minX
         remote.press(.menu)
         XCTAssertTrue(focused(library, timeout: 5), "Back must restore the selected top tab.")
         capture("ntv-top-glass-navigation")
@@ -1879,6 +1880,8 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertGreaterThan(heading.frame.minY, home.frame.maxY + 8,
                              "Home must reserve a visible band below the floating top menu.")
         XCTAssertTrue(screen.contains(heading.frame))
+        XCTAssertEqual(heading.frame.minX, pageEdge, accuracy: 2,
+                       "Under the top menu, Home and Library start on the same edge.")
         let newEpisode = app.staticTexts["Nouvel épisode"].firstMatch
         XCTAssertTrue(newEpisode.waitForExistence(timeout: 5))
         XCTAssertTrue(screen.contains(newEpisode.frame), "The explicit new-episode badge must fit within Continue Watching.")
@@ -2216,6 +2219,7 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertGreaterThan(app.staticTexts["ntv.home.heading"].frame.minX,
                              app.buttons["ntv.navigation.0"].frame.maxX + 8,
                              "Home must leave horizontal space beside the collapsed left menu.")
+        let pageEdge = app.staticTexts["ntv.home.heading"].frame.minX
         let remote = XCUIRemote.shared
         let home = app.buttons["ntv.navigation.0"]
         let homePoster = app.buttons.matching(NSPredicate(
@@ -2243,6 +2247,8 @@ final class NTVDesignSmoke: XCTestCase {
         let firstMovie = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@", "ntv.poster.movie.")).firstMatch
         XCTAssertTrue(firstMovie.waitForExistence(timeout: 80), "Films should load real movie metadata.")
+        XCTAssertEqual(app.staticTexts["ntv.catalog.movie.heading"].frame.minX, pageEdge, accuracy: 2,
+                       "Beside the left menu, Films starts on the same edge as Home.")
         let focusedMovie = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.poster.movie.")).firstMatch
         for _ in 0..<4 {

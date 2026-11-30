@@ -35,7 +35,7 @@ struct StremioConnectPage: View {
             }
 
             Text("Retour pour annuler")
-                .font(.system(size: 20))
+                .font(.system(size: 23))
                 .foregroundStyle(theme.palette.textTertiary)
             // Nothing else here is focusable; without this Menu never reaches
             // the presenter's onExitCommand.

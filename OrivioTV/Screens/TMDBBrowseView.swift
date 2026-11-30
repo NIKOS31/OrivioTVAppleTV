@@ -65,9 +65,9 @@ struct TMDBBrowseView: View {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
                         Text(viewModel.title)
-                            .font(.system(size: 52, weight: .heavy))
+                            .font(NTVDesign.pageTitle)
                             .foregroundStyle(theme.palette.textPrimary)
-                            .padding(.leading, OrivioSpacing.huge)
+                            .pageInset(.leading)
                             .padding(.top, OrivioSpacing.xxl)
 
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
@@ -80,7 +80,7 @@ struct TMDBBrowseView: View {
                                 .mediaCardButtonStyle()
                             }
                         }
-                        .padding(.horizontal, OrivioSpacing.huge)
+                        .pageInset()
                         .padding(.bottom, OrivioSpacing.huge)
                     }
                 }

@@ -65,7 +65,7 @@ enum NTVFrench {
         return value
     }
 
-    private static let catalogPrefixes = [
+    private static let catalogPrefixes: [(source: String, start: String, translated: String)] = [
         ("Popular - Film", "Films populaires"), ("Popular - Série", "Séries populaires"),
         ("Top - Film", "Films les mieux notés"), ("New - Film", "Nouveaux films"),
         ("Popular - Movie", "Films populaires"), ("Popular - Series", "Séries populaires"),

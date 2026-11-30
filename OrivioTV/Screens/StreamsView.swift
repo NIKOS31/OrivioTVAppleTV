@@ -1992,6 +1992,7 @@ struct StreamsView: View {
                 badges: streamBadges.badges(for: entry),
                 showsResolution: showsResolution
             )
+            .equatable()
         }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focusedEntry, equals: entry.id)
@@ -2047,7 +2048,15 @@ private struct NTVSourceContext: View {
     }
 }
 
-struct StreamRowView: View {
+/// Equatable: the focus lives on the page, so every press runs its body. Only
+/// the two rows that change (through \.isFocused) are drawn again.
+struct StreamRowView: View, Equatable {
+    /// A link's content never changes under its id.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry.id == rhs.entry.id && lhs.debridShortName == rhs.debridShortName
+            && lhs.badges == rhs.badges && lhs.showsResolution == rhs.showsResolution
+    }
+
     @ObservedObject private var perf = PerformanceSettingsStore.shared
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var homeCatalogSettings: HomeCatalogSettingsStore

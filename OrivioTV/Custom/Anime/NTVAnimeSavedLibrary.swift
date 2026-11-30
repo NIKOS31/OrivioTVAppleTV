@@ -45,7 +45,7 @@ struct NTVAnimeSavedLibrary: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 238), spacing: 28)], spacing: 28) {
                         ForEach(followed) { media in
                             // The season's poster: this one drew no selection at all.
-                            Button { onSelectFollow(media) } label: { NTVAnimePoster(media: media) }
+                            Button { onSelectFollow(media) } label: { NTVAnimePoster(media: media).equatable() }
                             .buttonStyle(PlainCardButtonStyle())
                             .accessibilityLabel(media.displayTitle)
                             .accessibilityIdentifier("ntv.anime.followed.\(media.id)")

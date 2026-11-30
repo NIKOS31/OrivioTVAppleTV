@@ -1147,6 +1147,37 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(pushes, 1)
     }
 
+    func testFrenchTextsCoverCountsAndTheMessagesOfTheEngine() {
+        XCTAssertEqual(NTVFrench.count(0, "titre"), "0 titre")
+        XCTAssertEqual(NTVFrench.count(1, "titre"), "1 titre")
+        XCTAssertEqual(NTVFrench.count(2, "titre"), "2 titres")
+        XCTAssertEqual(NTVFrench.count(2, "titre vu", "titres vus"), "2 titres vus")
+        XCTAssertEqual(NTVFrench.label("Off"), "Désactivé")
+        XCTAssertEqual(NTVFrench.label("Netflix"), "Netflix")
+        XCTAssertEqual(NTVFrench.genre("Sci-Fi & Fantasy"), "Science-fiction et fantastique")
+        XCTAssertEqual(NTVFrench.catalogTitle("Popular - Movie · Addon"), "Films populaires · Addon")
+        XCTAssertEqual(NTVFrench.catalogTitle("Popular"), "Populaires")
+        XCTAssertEqual(NTVFrench.message("Imported 1 badge filters"), "Importé : 1 filtre de badges")
+        XCTAssertEqual(NTVFrench.message("Synced 12 badge filters from your Orivio account"), "Récupéré du compte : 12 filtres de badges")
+        XCTAssertEqual(NTVFrench.message("Trakt returned HTTP 503"), "Trakt a répondu par une erreur (HTTP 503).")
+        XCTAssertEqual(NTVFrench.message("Message inconnu"), "Message inconnu")
+        // These texts live in a file the secret scanner keeps untouched.
+        for mode in CollectionLayoutMode.allCases {
+            XCTAssertNotEqual(NTVFrench.label(mode.displayName), mode.displayName, mode.rawValue)
+            XCTAssertNotEqual(NTVFrench.label(mode.summary), mode.summary, mode.rawValue)
+        }
+    }
+
+    func testCatalogNamesAreFrenchInSettings() {
+        func name(_ name: String, _ type: String) -> String {
+            ManifestCatalog(type: type, id: "top", name: name, extra: nil, extraRequired: nil, extraSupported: nil).displayName
+        }
+        XCTAssertEqual(name("Popular", "movie"), "Populaires · Films")
+        XCTAssertEqual(name("Netflix", "series"), "Netflix · Séries")
+        XCTAssertEqual(name("Films de Noël", "movie"), "Films de Noël")
+        XCTAssertEqual(name("Popular - Series", "series"), "Séries populaires")
+    }
+
     func testTVDoesNotBecomeMovieOrSeriesHomeRow() throws {
         let tv = try catalog(type: "tv")
         XCTAssertFalse(tv.appearsOnHome)

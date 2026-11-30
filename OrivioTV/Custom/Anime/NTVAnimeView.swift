@@ -289,6 +289,12 @@ struct NTVAnimeView: View {
         }
     }
 
+    /// Built once: 128 of them on every remote press otherwise, the focus of the
+    /// whole grid living on this view.
+    private static let years = (1900...(Calendar.current.component(.year, from: Date()) + 1)).reversed().map {
+        OrivioDropdownOption(String($0))
+    }
+
     private var seasonControls: some View {
         HStack(spacing: 24) {
             OrivioDropdown(title: "Saison", subtitle: "", icon: "leaf",
@@ -300,9 +306,7 @@ struct NTVAnimeView: View {
                 .accessibilityIdentifier("ntv.anime.seasonPicker")
             OrivioDropdown(title: "Année", subtitle: "", icon: "calendar",
                 selection: String(seasonRequest.seasonYear ?? Calendar.current.component(.year, from: Date())),
-                options: (1900...(Calendar.current.component(.year, from: Date()) + 1)).reversed().map {
-                    OrivioDropdownOption(String($0), String($0))
-                }, triggerWidth: 170) { year in
+                options: Self.years, triggerWidth: 170) { year in
                     guard let value = Int(year), (1900...2200).contains(value) else { return }
                     followsCurrentSeason = false
                     seasonRequest = .season(year: value, name: seasonRequest.seasonName ?? "FALL")
@@ -394,8 +398,8 @@ struct NTVAnimeView: View {
                           : [GridItem(.adaptive(minimum: 238), spacing: 28)], spacing: 28) {
                     ForEach(model.snapshot.visibleEntries) { entry in
                         Button { open(entry.media, focusID: entry.id) } label: {
-                            if section == .calendar { NTVAnimeCard(entry: entry) }
-                            else { NTVAnimePoster(media: entry.media) }
+                            if section == .calendar { NTVAnimeCard(entry: entry).equatable() }
+                            else { NTVAnimePoster(media: entry.media).equatable() }
                         }
                             .buttonStyle(PlainCardButtonStyle())
                             .focused($focus, equals: entry.id)
@@ -531,7 +535,11 @@ private struct NTVAnimeFeature: View {
     }
 }
 
-struct NTVAnimePoster: View {
+/// Equatable, like every poster cell: a press redraws the two cards whose focus
+/// changes, not the whole grid.
+struct NTVAnimePoster: View, Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.media == rhs.media }
+
     @Environment(\.isFocused) private var focused
     let media: NTVAnimeMedia
     var body: some View {
@@ -563,7 +571,9 @@ struct NTVAnimePoster: View {
     }
 }
 
-private struct NTVAnimeCard: View {
+private struct NTVAnimeCard: View, Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.entry == rhs.entry }
+
     @Environment(\.isFocused) private var focused
     let entry: NTVAnimeEntry
     private var secondary: Color { focused ? NTVDesign.background.opacity(0.68) : NTVDesign.textSecondary }

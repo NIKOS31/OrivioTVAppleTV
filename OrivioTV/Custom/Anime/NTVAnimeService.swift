@@ -1,8 +1,8 @@
 import Foundation
 
-struct NTVAnimeMedia: Codable, Identifiable, Sendable {
-    struct Title: Codable, Sendable { let romaji: String?; let english: String?; let native: String? }
-    struct Cover: Codable, Sendable {
+struct NTVAnimeMedia: Codable, Identifiable, Equatable, Sendable {
+    struct Title: Codable, Equatable, Sendable { let romaji: String?; let english: String?; let native: String? }
+    struct Cover: Codable, Equatable, Sendable {
         let large: String?
         let extraLarge: String?
         init(large: String?, extraLarge: String? = nil) {
@@ -67,7 +67,7 @@ struct NTVAnimeMedia: Codable, Identifiable, Sendable {
     var canDisplay: Bool { id > 0 && isAdult == false && displayTitle != "Animé" }
 }
 
-struct NTVAnimeEntry: Identifiable, Sendable {
+struct NTVAnimeEntry: Identifiable, Equatable, Sendable {
     let id: String
     let media: NTVAnimeMedia
     let episode: Int?

@@ -149,20 +149,21 @@ final class DetailViewModel: ObservableObject {
         // NO `videos` — a detail page with no season or episode list at all,
         // and nothing that tried anybody else. Keep the first usable meta as a
         // floor and keep going until one carries episodes.
-        var best: MetaItem?
+        //
         // Capped: a viewer with a dozen meta add-ons installed should not pay a
-        // dozen serial round trips on a title none of them can serve. Four is
-        // past the id-prefix matches and a couple of long shots.
-        for addon in addonManager.metaAddons(for: meta.type, id: meta.id).prefix(4) {
-            guard let full = try? await StremioAPI.meta(addon: addon, type: meta.type, id: meta.id)
-            else { continue }
-            if best == nil { best = full }
-            // A movie has nothing more to find; a series is only done when it
-            // has an episode list.
-            guard meta.isSeries else { break }
-            if !(full.videos ?? []).isEmpty { best = full; break }
-        }
-        if let best { meta = best }
+        // dozen round trips on a title none of them can serve. Four is past the
+        // id-prefix matches and a couple of long shots.
+        //
+        // A movie has nothing more to find; a series is only done when it has
+        // an episode list. A hung add-on no longer holds the page (and Play
+        // with it) for 20 s: after 3 s the next one is asked as well.
+        let addons = Array(addonManager.metaAddons(for: meta.type, id: meta.id).prefix(4))
+        let type = meta.type, id = meta.id, isSeries = meta.isSeries
+        if let best = await firstUsefulAnswer(addons, isComplete: { (found: MetaItem) in
+            !isSeries || !(found.videos ?? []).isEmpty
+        }, {
+            try? await StremioAPI.meta(addon: $0, type: type, id: id)
+        }) { meta = best }
         // An add-on "Up Next" row (`simkl_upnext_tt0903747_S3E7`, see
         // `MetaItem.upNextShowID`) is fetched under its own id above — that is
         // what makes it open on its one next episode — but kept under that id,
@@ -1096,6 +1097,7 @@ struct DetailView: View {
                             onPlayFromBeginning(viewModel.meta, target)
                         }
                         .focused($actionFocus, equals: .startOver)
+                        .accessibilityLabel("Reprendre du début")
                     }
                 } else {
                     PlayActionButton(title: playButtonTitle) {
@@ -1115,6 +1117,7 @@ struct DetailView: View {
                             onPlayFromBeginning(viewModel.meta, nil)
                         }
                         .focused($actionFocus, equals: .startOver)
+                        .accessibilityLabel("Reprendre du début")
                     }
                 }
                 if isNTV {

@@ -1044,6 +1044,45 @@ final class NTVPerformanceTests: XCTestCase {
         XCTAssertEqual(sweep.results, ["other", "own"], "The viewer's own add-on gets a longer wait than the others.")
     }
 
+    private actor Asked {
+        private(set) var indexes: [Int] = []
+        func add(_ index: Int) { indexes.append(index) }
+    }
+
+    func testAHungProviderDoesNotHoldTheNextOne() async {
+        let answer = await firstUsefulAnswer([0, 1], patience: .milliseconds(20), isComplete: { (value: Int) in value >= 10 }) { index -> Int? in
+            if index == 0 { try? await Task.sleep(for: .seconds(120)) }
+            return 10 + index
+        }
+        XCTAssertEqual(answer, 11)
+    }
+
+    func testAnAnswerThatLacksEpisodesOnlyServesWhenNobodyHasThem() async {
+        let best = await firstUsefulAnswer([1, 2, 3], patience: .seconds(60), isComplete: { (value: Int) in value >= 10 }) { index -> Int? in
+            index == 2 ? nil : index
+        }
+        XCTAssertEqual(best, 1, "The partial answer of the best ranked provider.")
+        let complete = await firstUsefulAnswer([1, 2], patience: .seconds(60), isComplete: { (value: Int) in value >= 10 }) { index -> Int? in
+            index == 2 ? 20 : index
+        }
+        XCTAssertEqual(complete, 20)
+        let nothing = await firstUsefulAnswer([1, 2], patience: .seconds(60), isComplete: { (value: Int) in value >= 10 }) { _ -> Int? in nil }
+        XCTAssertNil(nothing)
+        let none = await firstUsefulAnswer([Int](), isComplete: { (value: Int) in value >= 10 }) { index -> Int? in index }
+        XCTAssertNil(none)
+    }
+
+    func testOnlyTheFirstProviderIsAskedWhenItAnswers() async {
+        let asked = Asked()
+        let answer = await firstUsefulAnswer([0, 1, 2], patience: .seconds(60), isComplete: { (value: Int) in value >= 10 }) { index -> Int? in
+            await asked.add(index)
+            return 10 + index
+        }
+        XCTAssertEqual(answer, 10)
+        let indexes = await asked.indexes
+        XCTAssertEqual(indexes, [0], "One request per page, as before.")
+    }
+
     @MainActor
     func testAMemoKeepsAnEmptyAnswerToo() {
         let memo = NTVMemo<Int, String?>()

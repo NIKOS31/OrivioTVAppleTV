@@ -104,6 +104,53 @@ func patientConcurrentMap<Item: Sendable, Result: Sendable>(
     }
 }
 
+/// Asks providers in order of preference without letting a hung one hold the
+/// screen: the next is asked as soon as one has nothing more to offer, or after
+/// `patience`. The first complete answer wins; failing that, the partial one of
+/// the best ranked provider.
+func firstUsefulAnswer<Item: Sendable, Answer: Sendable>(
+    _ items: [Item],
+    patience: Duration = .seconds(3),
+    isComplete: @escaping @Sendable (Answer) -> Bool,
+    _ ask: @escaping @Sendable (Item) async -> Answer?
+) async -> Answer? {
+    await withTaskGroup(of: (index: Int, answer: Answer?, late: Bool).self) { group -> Answer? in
+        var next = 0, waiting = 0
+        var partial: (index: Int, answer: Answer)?
+        var askNext = true
+        while true {
+            if askNext, next < items.count, !Task.isCancelled {
+                let index = next
+                let item = items[index]
+                group.addTask { (index, await ask(item), false) }
+                group.addTask {
+                    try? await Task.sleep(for: patience)
+                    return (index, nil, true)
+                }
+                next += 1
+                waiting += 1
+            }
+            guard waiting > 0, let event = await group.next() else { break }
+            if event.late {
+                // Only for the last one asked: the others had their turn.
+                askNext = event.index == next - 1
+                continue
+            }
+            waiting -= 1
+            if let answer = event.answer {
+                if isComplete(answer) {
+                    group.cancelAll()
+                    return answer
+                }
+                if partial == nil || event.index < partial!.index { partial = (event.index, answer) }
+            }
+            askNext = true
+        }
+        group.cancelAll()
+        return Task.isCancelled ? nil : partial?.answer
+    }
+}
+
 /// Providers answer in any order; a screen shows them without waiting for the
 /// slowest one (a hung host keeps its request for 20 s). While patient, only
 /// the leading providers that have all answered are released, so the ranking

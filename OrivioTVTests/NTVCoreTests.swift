@@ -1328,6 +1328,19 @@ private actor TVPageRetryFixture {
 
 @MainActor
 final class NTVPlayerComfortTests: XCTestCase {
+    func testTheNextEpisodeIsOfferedOnlyOnceItCanBeOut() throws {
+        let now = try XCTUnwrap(ReleaseDateParser.parse("2026-12-01T20:00:00Z"))
+        func offers(_ date: String?, unaired: Bool) -> Bool {
+            let episode = MetaVideo(id: "show:1:2", title: nil, season: 1, episode: 2, released: date)
+            return PlayerViewModel.offersNext(episode, allowUnaired: unaired, now: now)
+        }
+        XCTAssertTrue(offers("2026-11-24", unaired: false))
+        XCTAssertTrue(offers(nil, unaired: false))
+        XCTAssertFalse(offers("2026-12-02T10:00:00Z", unaired: false))
+        XCTAssertTrue(offers("2026-12-02T10:00:00Z", unaired: true), "Some are out before their date.")
+        XCTAssertFalse(offers("2026-12-08", unaired: true), "Next week's episode has no source yet.")
+    }
+
     /// The retry counted its wait from the advance: a slow add-on used it up and
     /// the retry stopped a link that was still opening.
     func testNextEpisodeWaitsForItsSourcesBeforeCountingTheOpening() async {

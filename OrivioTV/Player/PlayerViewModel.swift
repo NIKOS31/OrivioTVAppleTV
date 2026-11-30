@@ -9423,11 +9423,16 @@ final class PlayerViewModel: ObservableObject {
         guard let next = ordered.dropFirst(index + 1).first else { return nil }
         // "Show unaired next up" (Settings → Layout). This used to hard-require
         // hasAired, so the player's Up Next disagreed with the detail page,
-        // which honours the setting. Note the setting is ON by default: an
-        // unaired episode CAN become the auto-advance target, and since it has
-        // no sources yet that advance will fail over and report no working
-        // source. Turn the setting off to keep the old skip-unaired behaviour.
-        return (allowUnairedNextUp || next.hasAired) ? next : nil
+        // which honours the setting (ON by default). But an episode that is
+        // days away has no source: at the end of each new one, the advance
+        // could only end on "Impossible de lancer".
+        return Self.offersNext(next, allowUnaired: allowUnairedNextUp) ? next : nil
+    }
+
+    /// A day of margin with the setting on: some are out before their date.
+    static func offersNext(_ episode: MetaVideo, allowUnaired: Bool, now: Date = Date()) -> Bool {
+        guard let date = episode.airedDate else { return true }
+        return date <= (allowUnaired ? now.addingTimeInterval(86_400) : now)
     }
 
     // MARK: - Post-play / auto-next
@@ -11364,11 +11369,17 @@ final class PlayerViewModel: ObservableObject {
            meta.genres?.isEmpty == false, !needsEpisodes {
             return
         }
+        // Every add-on that may know it, like the series page: with the first
+        // one down there was no episode list, so no next episode at all.
+        let addons = Array(addonManager.metaAddons(for: meta.type, id: meta.id).prefix(4))
+        let type = meta.type, id = meta.id
         Task { [weak self] in
-            guard let self,
-                  let addon = self.addonManager.metaAddon(for: self.meta.type, id: self.meta.id),
-                  let full = try? await StremioAPI.meta(addon: addon, type: self.meta.type, id: self.meta.id)
-            else { return }
+            let full = await firstUsefulAnswer(addons, isComplete: { (found: MetaItem) in
+                !needsEpisodes || !(found.videos ?? []).isEmpty
+            }) {
+                try? await StremioAPI.meta(addon: $0, type: type, id: id)
+            }
+            guard let self, let full else { return }
             self.enrichedMeta = full
         }
     }

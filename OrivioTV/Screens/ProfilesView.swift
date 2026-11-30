@@ -349,9 +349,9 @@ struct PinEntryView: View {
                         }
                     }
                     HStack(spacing: OrivioSpacing.md) {
-                        actionButton(systemName: "delete.left") { if !digits.isEmpty { digits.removeLast() } }
+                        actionButton("Effacer un chiffre", systemName: "delete.left") { if !digits.isEmpty { digits.removeLast() } }
                         digitButton("0")
-                        actionButton(systemName: "xmark") { onCancel() }
+                        actionButton("Annuler", systemName: "xmark") { onCancel() }
                     }
                 }
                 // Not `.disabled(busy)`: disabling the whole keypad mid-press
@@ -373,11 +373,12 @@ struct PinEntryView: View {
         .buttonStyle(PinKeyStyle())
     }
 
-    private func actionButton(systemName: String, action: @escaping () -> Void) -> some View {
+    private func actionButton(_ label: String, systemName: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName).font(.system(size: 34, weight: .semibold))
         }
         .buttonStyle(PinKeyStyle())
+        .accessibilityLabel(label)
     }
 
     private func append(_ digit: String) {

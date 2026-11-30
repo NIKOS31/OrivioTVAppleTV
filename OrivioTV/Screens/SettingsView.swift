@@ -1728,6 +1728,8 @@ private struct AddonRowView: View {
             // On/off toggle (APK's per-addon switch).
             Button(action: onToggle) { AddonToggle(isOn: addon.enabled) }
                 .buttonStyle(PlainCardButtonStyle())
+                .accessibilityLabel(addon.manifest.name)
+                .accessibilityValue(addon.enabled ? "Activé" : "Désactivé")
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(addon.manifest.name)
@@ -1753,13 +1755,16 @@ private struct AddonRowView: View {
             // focus. The actions no-op at the bounds instead.
             RowActionCircle(icon: "chevron.up", action: { if canMoveUp { onMoveUp() } })
                 .opacity(canMoveUp ? 1 : 0.3)
+                .accessibilityLabel("Monter \(addon.manifest.name)")
             RowActionCircle(icon: "chevron.down", action: { if canMoveDown { onMoveDown() } })
                 .opacity(canMoveDown ? 1 : 0.3)
+                .accessibilityLabel("Descendre \(addon.manifest.name)")
 
             // Cinemeta is the bundled meta provider and can't be removed.
             if !isCinemeta {
                 Button(action: onRemove) { TrashCircle() }
                     .buttonStyle(PlainCardButtonStyle())
+                    .accessibilityLabel("Retirer \(addon.manifest.name)")
             }
         }
         .padding(.horizontal, OrivioSpacing.lg)

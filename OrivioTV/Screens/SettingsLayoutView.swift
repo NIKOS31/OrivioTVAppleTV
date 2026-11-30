@@ -595,10 +595,10 @@ private struct LayoutRowView: View {
 
             Spacer()
 
-            controlButton(icon: "chevron.up", action: onMoveUp)
-            controlButton(icon: "chevron.down", action: onMoveDown)
-            controlButton(icon: "pencil", action: onRename)
-            controlButton(icon: enabled ? "eye.fill" : "eye.slash.fill", action: onToggle)
+            controlButton("Monter", icon: "chevron.up", action: onMoveUp)
+            controlButton("Descendre", icon: "chevron.down", action: onMoveDown)
+            controlButton("Renommer", icon: "pencil", action: onRename)
+            controlButton(enabled ? "Masquer" : "Afficher", icon: enabled ? "eye.fill" : "eye.slash.fill", action: onToggle)
         }
         .padding(.horizontal, OrivioSpacing.lg)
         .frame(minHeight: 76)
@@ -614,11 +614,12 @@ private struct LayoutRowView: View {
         .animation(perf.motion(FusionMotion.focusEntry), value: focused)
     }
 
-    private func controlButton(icon: String, action: @escaping () -> Void) -> some View {
+    private func controlButton(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             RowControlIcon(icon: icon)
         }
         .buttonStyle(PlainCardButtonStyle())
+        .accessibilityLabel("\(label) \(title)")
         // Count focus across the row's controls so the row stays highlighted
         // as focus moves between them (no flicker on the hand-off).
         .onFocusChange { f in focusCount = max(0, focusCount + (f ? 1 : -1)) }
@@ -775,6 +776,7 @@ struct CollectionsSettingsDetail: View {
                         CheckToggleIcon(isOn: on)
                     }
                     .buttonStyle(PlainCardButtonStyle())
+                    .accessibilityLabel("\(on ? "Masquer" : "Afficher") \(collection.title)")
 
                     Button { editing = collection } label: {
                         SettingsActionRow(
@@ -965,6 +967,7 @@ struct CollectionEditorView: View {
                             } label: {
                                 RowControlIcon(icon: "trash")
                             }
+                            .accessibilityLabel("Supprimer \(folder.title)")
                         }
                     }
 

@@ -48,19 +48,30 @@ final class SearchViewModel: ObservableObject {
     private var sourceConfiguration: String?
     private var searchRevision = UUID()
     private struct Batch { let items: [MetaItem]; let succeeded: Bool }
+    /// The query `results` answers. Searching it again keeps them on screen:
+    /// emptying the rows lost the selection on the way back from a title, every
+    /// time one add-on was down.
+    private var shownQuery: String?
+    private var keepsShownResults = false
+    private var arrivals = NTVOrderedArrivals<Batch>()
+    private var ready: [Batch] = []
+    private var lastPublication: ContinuousClock.Instant?
     private let requestLimit: Int
     private let debounce: Duration
+    /// How long the ranking of the providers comes before speed.
+    private let patience: Duration
     let includesAnime: Bool
     private let catalogLoader: @Sendable (InstalledAddon, ManifestCatalog, String) async throws -> [MetaItem]
 
     init(includesAnime: Bool = false, requestLimit: Int = AddonSweepLimits.catalogs,
-         debounce: Duration = .milliseconds(350),
+         debounce: Duration = .milliseconds(350), patience: Duration = .seconds(3),
          catalogLoader: @escaping @Sendable (InstalledAddon, ManifestCatalog, String) async throws -> [MetaItem] = {
              try await StremioAPI.catalog(addon: $0, catalog: $1, search: $2)
          }) {
         self.requestLimit = max(1, requestLimit)
         self.includesAnime = includesAnime
         self.debounce = debounce
+        self.patience = patience
         self.catalogLoader = catalogLoader
     }
 
@@ -75,7 +86,7 @@ final class SearchViewModel: ObservableObject {
     func resetForProfile() {
         suspendSearch()
         query = ""; results = []; trending = []
-        loadedTrending = false; completedQuery = nil
+        loadedTrending = false; completedQuery = nil; shownQuery = nil
         outcome = .idle
     }
 
@@ -83,7 +94,7 @@ final class SearchViewModel: ObservableObject {
         guard sourceConfiguration != fingerprint else { return }
         sourceConfiguration = fingerprint
         suspendSearch()
-        completedQuery = nil; loadedTrending = false; results = []; trending = []
+        completedQuery = nil; shownQuery = nil; loadedTrending = false; results = []; trending = []
         outcome = .idle
     }
 
@@ -107,31 +118,42 @@ final class SearchViewModel: ObservableObject {
         guard trimmed.count >= 2 else {
             results = []
             isSearching = false
-            completedQuery = nil
+            completedQuery = nil; shownQuery = nil
             outcome = .idle
             return
         }
         isSearching = true
         outcome = .searching
-        if completedQuery != trimmed { results = [] }
+        keepsShownResults = shownQuery == trimmed && !results.isEmpty
+        if !keepsShownResults { results = [] }
+        shownQuery = trimmed
+        arrivals = NTVOrderedArrivals(); ready = []; lastPublication = nil
         let work = targets.filter { includesAnime || !NTVAnimeDomain.contains($0.1) }
             .map { ($0.0, $0.1, Self.limit(for: $0.0)) }
         guard !work.isEmpty else {
             results = []; isSearching = false; outcome = .noCatalogs; completedQuery = nil
             return
         }
-        let loader = catalogLoader, limit = requestLimit, delay = debounce
+        let loader = catalogLoader, limit = requestLimit, delay = debounce, patience = self.patience
         searchTask = Task {
             do { try await Task.sleep(for: delay) } catch { return }
             guard !Task.isCancelled else { return }
+            let late = Task { [weak self] in
+                do { try await Task.sleep(for: patience) } catch { return }
+                self?.stopWaiting(revision)
+            }
+            defer { late.cancel() }
 
             // Collect by target INDEX, not by completion. `for await` on a task
             // group yields in the order tasks finish, so the merged list was
             // ordered by whichever add-on answered fastest — a race. A slow
             // Cinemeta behind a fast torrent aggregator put junk on top, and
             // the same search could come back in a different order twice in a
-            // row. Now the order is the one `searchTargets` decided.
-            let batches = await boundedConcurrentMap(work, limit: limit) { target in
+            // row. Now the order is the one `searchTargets` decided, and the
+            // fast providers show without waiting for a slow one.
+            let batches = await boundedConcurrentMap(work, limit: limit, onResult: { [weak self] index, batch in
+                await self?.receive(batch, at: index, revision: revision)
+            }) { target in
                 do {
                     let items = try await loader(target.0, target.1, trimmed)
                     return Batch(items: Array(items.prefix(target.2)), succeeded: true)
@@ -139,27 +161,63 @@ final class SearchViewModel: ObservableObject {
             }
             guard !Task.isCancelled, searchRevision == revision else { return }
 
-            var merged: [MetaItem] = []
-            var seen = Set<String>()
-            for batch in batches {
-                // Keyed on `id` alone: the grids' `ForEach` identify rows by
-                // `MetaItem.id`, so "tt123" as `series` from one addon and
-                // as `tv` from another must not both survive.
-                for item in batch.items where !seen.contains(item.id) {
-                    guard includesAnime || !NTVAnimeLibrary.shared.contains(item) else { continue }
-                    seen.insert(item.id)
-                    merged.append(item)
-                }
+            if keepsShownResults {
+                let fresh = merged(batches, after: [])
+                let ids = Set(fresh.map(\.id))
+                let next = fresh + results.filter { !ids.contains($0.id) }
+                if next != results { results = next }
+            } else {
+                ready += arrivals.stopWaiting()
+                publishReady(force: true)
             }
-            results = merged
             isSearching = false
             let failures = batches.filter { !$0.succeeded }.count
             if failures == batches.count { outcome = .unavailable }
             else if failures > 0 { outcome = .partial(failed: failures) }
-            else { outcome = merged.isEmpty ? .empty : .complete }
+            else { outcome = results.isEmpty ? .empty : .complete }
             // A failed or partial query must be retryable on return to Search.
             completedQuery = failures == 0 ? trimmed : nil
         }
+    }
+
+    private func receive(_ batch: Batch, at index: Int, revision: UUID) {
+        guard searchRevision == revision, !keepsShownResults else { return }
+        ready += arrivals.receive(batch, at: index)
+        publishReady(force: false)
+    }
+
+    private func stopWaiting(_ revision: UUID) {
+        guard searchRevision == revision, !keepsShownResults else { return }
+        ready += arrivals.stopWaiting()
+        publishReady(force: true)
+    }
+
+    /// Each publication redraws the rows: several fast answers share one.
+    private func publishReady(force: Bool) {
+        guard !ready.isEmpty else { return }
+        let now = ContinuousClock.now
+        if !force, let lastPublication, now - lastPublication < .milliseconds(250) { return }
+        let added = merged(ready, after: results)
+        ready = []
+        guard !added.isEmpty else { return }
+        lastPublication = now
+        results += added
+    }
+
+    private func merged(_ batches: [Batch], after shown: [MetaItem]) -> [MetaItem] {
+        var seen = Set(shown.map(\.id))
+        var merged: [MetaItem] = []
+        for batch in batches {
+            // Keyed on `id` alone: the grids' `ForEach` identify rows by
+            // `MetaItem.id`, so "tt123" as `series` from one addon and
+            // as `tv` from another must not both survive.
+            for item in batch.items where !seen.contains(item.id) {
+                guard includesAnime || !NTVAnimeLibrary.shared.contains(item) else { continue }
+                seen.insert(item.id)
+                merged.append(item)
+            }
+        }
+        return merged
     }
 
     /// Most results one catalog may contribute to a search.

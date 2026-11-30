@@ -2838,10 +2838,6 @@ final class PlayerViewModel: ObservableObject {
     private var advanceTarget: MetaVideo?
     private var advanceAttempt = 0
     private var advanceRetryTask: Task<Void, Never>?
-    /// Waits spent because the source fetch had not returned yet. Bounded so a
-    /// hung fetch cannot hold the ladder open indefinitely.
-    private var advanceDeferrals = 0
-    private static let maxAdvanceDeferrals = 3
     /// Wait before the first retry, then before the second. Spaced rather than
     /// immediate because the thing being retried is a stream that is usually
     /// still opening — a debrid link can legitimately take ten seconds — and
@@ -8602,7 +8598,9 @@ final class PlayerViewModel: ObservableObject {
 
     /// Fetch every stream for the current title from the installed stream
     /// addons. Torrent entries are kept only when a debrid resolver exists.
-    private func fetchAvailableSources(forceRefresh: Bool = false) async -> [StreamEntry] {
+    /// `hurried`: a failover, with the viewer in front of a black screen. A hung
+    /// add-on may not hold it for 45 s once another has a link worth trying.
+    private func fetchAvailableSources(forceRefresh: Bool = false, hurried: Bool = false) async -> [StreamEntry] {
         let id = currentVideo?.id ?? meta.id
         let type = meta.type
         let hasResolver = torrentResolver != nil
@@ -8625,16 +8623,23 @@ final class PlayerViewModel: ObservableObject {
             // — each holding its response buffer — beside a live 4K decode and
             // the cache server's own connections. That is the jetsam
             // `BoundedConcurrency` exists to prevent.
-            let batches = await boundedConcurrentMap(addons, limit: AddonSweepLimits.streams) { addon in
+            let dead = failedSourceURLs
+            let sweep = await patientConcurrentMap(
+                addons, limit: AddonSweepLimits.streams, deadlines: hurried ? [.seconds(10)] : [],
+                enough: { batches, _ in
+                    batches.joined().contains { entry in entry.stream.url.map { !dead.contains($0) } ?? true }
+                }
+            ) { addon -> [StreamEntry] in
                 let streams = (try? await StremioAPI.streams(addon: addon, type: type, id: id)) ?? []
                 return streams
                     .filter { $0.isPlayable || (hasResolver && $0.isTorrent) }
                     .map { StreamEntry(addonName: addon.manifest.name, stream: $0) }
             }
-            for batch in batches { entries.append(contentsOf: batch) }
-            // Persist for instant re-open (mirrors the Sources page).
+            for batch in sweep.results { entries.append(contentsOf: batch) }
+            // Persist for instant re-open (mirrors the Sources page), never a
+            // list some add-ons had no time to fill.
             let snapshot = entries.map { CachedStreamSource(addonName: $0.addonName, stream: $0.stream) }
-            if !snapshot.isEmpty {
+            if sweep.complete, !snapshot.isEmpty {
                 await StreamsViewModel.sourceCache.store(snapshot, for: id)
             }
         }
@@ -9126,7 +9131,7 @@ final class PlayerViewModel: ObservableObject {
             // A bare Continue Watching session has no alternatives yet (and an
             // expired debrid link NEEDS a re-resolve) — fetch the list first.
             if self.allEntries.count <= 1 {
-                self.allEntries = await self.fetchAvailableSources()
+                self.allEntries = await self.fetchAvailableSources(hurried: true)
             }
             var candidates = self.viableFailoverCandidates()
             // Everything we know about is dead. Before giving up, re-scrape
@@ -9135,7 +9140,7 @@ final class PlayerViewModel: ObservableObject {
             if candidates.isEmpty, !self.didFailoverRefetch {
                 self.didFailoverRefetch = true
                 self.showToast("Nouvelle recherche de sources…")
-                self.allEntries = await self.fetchAvailableSources(forceRefresh: true)
+                self.allEntries = await self.fetchAvailableSources(forceRefresh: true, hurried: true)
                 candidates = self.viableFailoverCandidates()
             }
             guard self.isCurrentLoad(failoverGeneration) else { return }
@@ -9552,7 +9557,6 @@ final class PlayerViewModel: ObservableObject {
         // else re-attempts on its own any more (see `advanceInFlight`).
         advanceTarget = episode
         advanceAttempt = 1
-        advanceDeferrals = 0
         // ALWAYS auto-advance onto the best link — do NOT open the source list
         // up front.
         //
@@ -9597,30 +9601,15 @@ final class PlayerViewModel: ObservableObject {
             : Self.advanceRetryDelays[retriesSpent]
         let target = advanceTarget
         advanceRetryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            let searched = await Self.waitForOpening(.seconds(Double(delay))) { [weak self] in
+                self?.isSwitchingSource == true
+            }
             guard !Task.isCancelled, let self, !self.isExiting,
                   self.advanceTarget?.id == target?.id else { return }
             // The stream opened while we were waiting — `markLoadStarted` tore
             // the ladder down already, so there is nothing left to do.
             guard self.advanceInFlight else { return }
-            guard !isFinalGrace else { self.failAdvance(); return }
-            // The source fetch is STILL RUNNING. Starting a second one would
-            // stack two sweeps against the same episode, which is exactly the
-            // stacking this change exists to remove — so wait again WITHOUT
-            // spending a retry. Bounded, so a fetch that never returns cannot
-            // hold the ladder open forever.
-            if self.isSwitchingSource {
-                self.advanceDeferrals += 1
-                guard self.advanceDeferrals <= Self.maxAdvanceDeferrals else {
-                    self.failAdvance()
-                    return
-                }
-                PlayerProbe.event("next", "advance retry deferred"
-                    + " (\(self.advanceDeferrals)/\(Self.maxAdvanceDeferrals))"
-                    + " — the source fetch is still running")
-                self.scheduleAdvanceRetry()
-                return
-            }
+            guard searched, !isFinalGrace else { self.failAdvance(); return }
             guard let episode = target else { return }
             PlayerProbe.event("next", "advance RETRY \(self.advanceAttempt)"
                 + " for \(episode.seasonEpisodeCode) after \(delay)s")
@@ -9628,13 +9617,29 @@ final class PlayerViewModel: ObservableObject {
             // `play` re-claims the window and resets this bookkeeping, so the
             // ladder's own state is restored immediately after it.
             let attempt = self.advanceAttempt + 1
-            let deferrals = self.advanceDeferrals
             self.play(episode: episode, autoAdvance: true)
             self.advanceTarget = episode
             self.advanceAttempt = attempt
-            self.advanceDeferrals = deferrals
             self.scheduleAdvanceRetry()
         }
+    }
+
+    /// A stream's time to open starts once its sources are known. Counted from
+    /// the advance itself, a slow add-on used that time up and the retry stopped
+    /// a link that was still opening. Waits again when a new search starts
+    /// meanwhile; false when the search never ends.
+    static func waitForOpening(_ delay: Duration, poll: Duration = .seconds(1), searchLimit: Int = 60,
+                               isSearching: () -> Bool) async -> Bool {
+        var polls = 0
+        repeat {
+            while isSearching() {
+                guard polls < searchLimit else { return false }
+                polls += 1
+                do { try await Task.sleep(for: poll) } catch { return false }
+            }
+            do { try await Task.sleep(for: delay) } catch { return false }
+        } while isSearching()
+        return true
     }
 
     /// Both retries are spent and nothing opened — land on the error card, the
@@ -9659,7 +9664,6 @@ final class PlayerViewModel: ObservableObject {
         advanceInFlight = false
         advanceTarget = nil
         advanceAttempt = 0
-        advanceDeferrals = 0
     }
 
     /// User pressed "Play Next Episode" on the Up Next card.
@@ -9904,8 +9908,20 @@ final class PlayerViewModel: ObservableObject {
                 let addons = addonManager.streamAddons.filter { $0.handles(id: streamID) }
                 // Windowed, for the same reason as the failover sweep above: this
                 // runs while the outgoing episode is still on screen.
+                //
+                // And patient only to a point: one hung add-on held this for
+                // 45 s, past the ladder's limit, so every next episode ended on
+                // "Impossible de lancer" while the others had answered in one
+                // second. At 6 s the viewer's own add-on is enough, at 18 s any.
                 let mediaType = meta.type
-                let batches = await boundedConcurrentMap(addons, limit: AddonSweepLimits.streams) { addon in
+                let own = settings.preferBingeGroupForNextEpisode ? currentEntry.sourceAddonName : nil
+                let sweep = await patientConcurrentMap(
+                    addons, limit: AddonSweepLimits.streams, deadlines: [.seconds(6), .seconds(18)],
+                    enough: { batches, deadline in
+                        guard deadline == 0 else { return batches.contains { !$0.isEmpty } }
+                        return own != nil && batches.joined().contains { $0.addonName == own }
+                    }
+                ) { addon -> [StreamEntry] in
                     let streams = (try? await StremioAPI.streams(addon: addon, type: mediaType, id: streamID)) ?? []
                     // Keep cached torrents too when a debrid resolver exists, so
                     // the Choose-Source list isn't just direct links.
@@ -9913,7 +9929,7 @@ final class PlayerViewModel: ObservableObject {
                         .filter { $0.isPlayable || (hasResolver && $0.isTorrent) }
                         .map { StreamEntry(addonName: addon.manifest.name, stream: $0) }
                 }
-                for batch in batches {
+                for batch in sweep.results {
                     entries.append(contentsOf: batch)
                 }
             }

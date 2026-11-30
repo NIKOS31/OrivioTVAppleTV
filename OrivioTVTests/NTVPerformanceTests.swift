@@ -987,6 +987,74 @@ final class NTVPerformanceTests: XCTestCase {
         XCTAssertTrue(values.isEmpty)
     }
 
+    func testBoundedSweepReportsAnAnswerBeforeTheSlowestOne() async throws {
+        actor Heard {
+            private(set) var values: [Int] = []
+            func add(_ value: Int) { values.append(value) }
+        }
+        let gate = Gate(), heard = Heard()
+        let task = Task {
+            await boundedConcurrentMap([0, 1], limit: 2, onResult: { _, value in await heard.add(value) }) { index in
+                (try? await gate.run(String(index))) ?? -1
+            }
+        }
+        try await until { await gate.started.count == 2 }
+        await gate.release("1", value: 10)
+        try await until { await heard.values == [10] }
+        await gate.release("0", value: 5)
+        let values = await task.value
+        XCTAssertEqual(values, [5, 10], "The returned array keeps the order of the items.")
+    }
+
+    func testAHungAddonCannotHoldASweepOnceAnotherHasAnswered() async {
+        let started = ContinuousClock.now
+        let sweep = await patientConcurrentMap(
+            [0, 1, 2], limit: 3, deadlines: [.milliseconds(300)],
+            enough: { arrived, _ in arrived.contains { $0 > 0 } }
+        ) { index -> Int in
+            guard index != 1 else { try? await Task.sleep(for: .seconds(120)); return -1 }
+            return index * 10 + 5
+        }
+        XCTAssertEqual(sweep.results, [5, 25], "Answers keep the order of the add-ons.")
+        XCTAssertFalse(sweep.complete, "An incomplete list must not be cached as the whole one.")
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(60))
+    }
+
+    func testASweepStillWaitsWhenNothingUsefulHasArrived() async {
+        let sweep = await patientConcurrentMap(
+            [0, 1], limit: 2, deadlines: [.milliseconds(10)],
+            enough: { arrived, _ in arrived.contains { $0 > 0 } }
+        ) { index -> Int in
+            guard index == 1 else { return 0 }
+            try? await Task.sleep(for: .milliseconds(120))
+            return 7
+        }
+        XCTAssertEqual(sweep.results, [0, 7])
+        XCTAssertTrue(sweep.complete)
+    }
+
+    func testTheFirstDeadlineOnlySettlesForThePreferredAddon() async {
+        let sweep = await patientConcurrentMap(
+            ["other", "own"], limit: 2, deadlines: [.milliseconds(10), .seconds(60)],
+            enough: { arrived, deadline in deadline > 0 ? !arrived.isEmpty : arrived.contains("own") }
+        ) { name -> String in
+            if name == "own" { try? await Task.sleep(for: .milliseconds(30)) }
+            return name
+        }
+        XCTAssertEqual(sweep.results, ["other", "own"], "The viewer's own add-on gets a longer wait than the others.")
+    }
+
+    func testArrivalsKeepTheRankingThenNeverMoveWhatIsShown() {
+        var arrivals = NTVOrderedArrivals<String>()
+        XCTAssertEqual(arrivals.receive("c", at: 2), [], "Held: a better ranked provider has not answered yet.")
+        XCTAssertEqual(arrivals.receive("a", at: 0), ["a"])
+        XCTAssertEqual(arrivals.stopWaiting(), ["c"], "Patience is over: show what is there.")
+        XCTAssertEqual(arrivals.receive("e", at: 4), ["e"])
+        XCTAssertEqual(arrivals.receive("b", at: 1), ["b"], "A late provider follows; nothing already shown moves.")
+        XCTAssertEqual(arrivals.receive("d", at: 3), ["d"])
+        XCTAssertEqual(arrivals.stopWaiting(), [])
+    }
+
     func testBoundedSweepPreservesOrderWhenCompletionOrderDiffers() async throws {
         let gate = Gate()
         let task = Task {

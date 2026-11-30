@@ -13,9 +13,13 @@ import Foundation
 /// jetsam kill, not a slow load. Capping the window keeps peak memory flat and
 /// barely costs wall-clock time: the tail is dominated by the slowest addon,
 /// not by how many start at t=0.
+///
+/// `onResult` hears each result as it lands, for a caller that can show it
+/// without waiting for the slowest one.
 func boundedConcurrentMap<Item: Sendable, Result: Sendable>(
     _ items: [Item],
     limit: Int,
+    onResult: (@Sendable (Int, Result) async -> Void)? = nil,
     _ work: @escaping @Sendable (Item) async -> Result
 ) async -> [Result] {
     guard !items.isEmpty else { return [] }
@@ -41,9 +45,97 @@ func boundedConcurrentMap<Item: Sendable, Result: Sendable>(
                 group.addTask { (nextIndex, await work(item)) }
                 next += 1
             }
+            if let onResult, !Task.isCancelled { await onResult(index, value) }
         }
         guard !Task.isCancelled else { return [] }
         return results.compactMap { $0 }
+    }
+}
+
+/// Like `boundedConcurrentMap`, for a caller that cannot wait for a hung
+/// provider. From each deadline on, `enough` says whether what has arrived will
+/// do; if so the stragglers are cancelled and left out. Results keep the order
+/// of `items`; `complete` tells whether every provider answered.
+func patientConcurrentMap<Item: Sendable, Result: Sendable>(
+    _ items: [Item],
+    limit: Int,
+    deadlines: [Duration],
+    enough: @escaping @Sendable (_ arrived: [Result], _ deadline: Int) -> Bool,
+    _ work: @escaping @Sendable (Item) async -> Result
+) async -> (results: [Result], complete: Bool) {
+    guard !items.isEmpty else { return ([], true) }
+    let window = max(1, min(limit, items.count))
+
+    return await withTaskGroup(of: (index: Int, value: Result?).self) { group in
+        var results = [Result?](repeating: nil, count: items.count)
+        var next = 0, finished = 0, passed = -1
+
+        while next < window, !Task.isCancelled {
+            let index = next
+            let item = items[index]
+            group.addTask { (index, await work(item)) }
+            next += 1
+        }
+        for (number, deadline) in deadlines.enumerated() {
+            group.addTask {
+                try? await Task.sleep(for: deadline)
+                return (number, nil)
+            }
+        }
+        for await event in group {
+            if let value = event.value {
+                results[event.index] = value
+                finished += 1
+                if next < items.count, !Task.isCancelled {
+                    let nextIndex = next
+                    let item = items[nextIndex]
+                    group.addTask { (nextIndex, await work(item)) }
+                    next += 1
+                }
+            } else {
+                passed = max(passed, event.index)
+            }
+            if finished == items.count || Task.isCancelled { break }
+            if passed >= 0, enough(results.compactMap { $0 }, passed) { break }
+        }
+        group.cancelAll()
+        guard !Task.isCancelled else { return ([], false) }
+        return (results.compactMap { $0 }, finished == items.count)
+    }
+}
+
+/// Providers answer in any order; a screen shows them without waiting for the
+/// slowest one (a hung host keeps its request for 20 s). While patient, only
+/// the leading providers that have all answered are released, so the ranking
+/// holds. Once patience ends, whatever arrived is released and later answers
+/// follow: nothing already on screen moves.
+struct NTVOrderedArrivals<Value> {
+    private var held: [Int: Value] = [:]
+    private var next = 0
+    private var patient = true
+
+    /// The values that may be shown now, in order.
+    mutating func receive(_ value: Value, at index: Int) -> [Value] {
+        held[index] = value
+        return release()
+    }
+
+    mutating func stopWaiting() -> [Value] {
+        patient = false
+        return release()
+    }
+
+    private mutating func release() -> [Value] {
+        var ready: [Value] = []
+        while let value = held.removeValue(forKey: next) {
+            ready.append(value)
+            next += 1
+        }
+        guard !patient else { return ready }
+        for index in held.keys.sorted() {
+            if let value = held.removeValue(forKey: index) { ready.append(value) }
+        }
+        return ready
     }
 }
 

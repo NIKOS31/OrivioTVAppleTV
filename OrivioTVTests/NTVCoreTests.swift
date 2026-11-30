@@ -1212,6 +1212,25 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(offsets, [1, 1], "Retry must request the failed page, without skipping channels.")
     }
 
+    @MainActor
+    func testAHungTVCatalogDoesNotHoldThePageAndLaterFollowsTheOthers() async throws {
+        let data = Data(#"{"id":"ntv.test.tv2","name":"Test TV","version":"1","types":["tv"],"resources":["catalog"],"catalogs":[{"type":"tv","id":"slow","name":"Lent"},{"type":"tv","id":"fast","name":"Rapide"}]}"#.utf8)
+        let addon = InstalledAddon(manifestURL: "https://example.invalid/tv2/manifest.json",
+                                   manifest: try JSONDecoder().decode(AddonManifest.self, from: data))
+        let gate = TVSlowCatalogGate()
+        let viewModel = LiveTVViewModel(patience: .milliseconds(20)) { _, catalog, _, _ in
+            if catalog.id == "slow" { await gate.wait() }
+            return [MetaItem(id: catalog.id, type: "tv", name: catalog.id)]
+        }
+        let load = Task { await viewModel.load(addons: [addon]) }
+        for _ in 0..<500 where viewModel.sections.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(viewModel.sections.map(\.title), ["Rapide"])
+        XCTAssertFalse(viewModel.isLoading)
+        await gate.open()
+        await load.value
+        XCTAssertEqual(viewModel.sections.map(\.title), ["Rapide", "Lent"], "Rows already on screen must not move.")
+    }
+
     private func catalog(type: String) throws -> ManifestCatalog {
         let data = Data("{\"type\":\"\(type)\",\"id\":\"channels\",\"extra\":[{\"name\":\"genre\",\"options\":[\"Sports\",\"Films\"]},{\"name\":\"skip\"}]}".utf8)
         return try JSONDecoder().decode(ManifestCatalog.self, from: data)
@@ -1220,6 +1239,20 @@ final class NTVCoreTests: XCTestCase {
         let data = Data(#"{"id":"ntv.test.tv","name":"Test TV","version":"1","types":["tv"],"resources":["catalog"],"catalogs":[{"type":"tv","id":"channels","extra":[{"name":"genre","options":["Sports","Films"]},{"name":"skip"}]}]}"#.utf8)
         return InstalledAddon(manifestURL: "https://example.invalid/manifest.json",
                               manifest: try JSONDecoder().decode(AddonManifest.self, from: data))
+    }
+}
+
+private actor TVSlowCatalogGate {
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var opened = false
+    func wait() async {
+        guard !opened else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+    func open() {
+        opened = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 
@@ -1250,6 +1283,32 @@ private actor TVPageRetryFixture {
 
 @MainActor
 final class NTVPlayerComfortTests: XCTestCase {
+    /// The retry counted its wait from the advance: a slow add-on used it up and
+    /// the retry stopped a link that was still opening.
+    func testNextEpisodeWaitsForItsSourcesBeforeCountingTheOpening() async {
+        var searching = [true, true, false, false]
+        let ready = await PlayerViewModel.waitForOpening(.milliseconds(5), poll: .milliseconds(5)) {
+            searching.isEmpty ? false : searching.removeFirst()
+        }
+        XCTAssertTrue(ready)
+        XCTAssertTrue(searching.isEmpty, "Two polls while searching, then the check after the wait.")
+    }
+
+    func testNextEpisodeWaitsAgainWhenAnotherSearchStarts() async {
+        // Nothing searching, then a failover starts during the wait.
+        var searching = [false, true, true, false, false]
+        let ready = await PlayerViewModel.waitForOpening(.milliseconds(5), poll: .milliseconds(5)) {
+            searching.isEmpty ? false : searching.removeFirst()
+        }
+        XCTAssertTrue(ready)
+        XCTAssertTrue(searching.isEmpty)
+    }
+
+    func testNextEpisodeGivesUpOnASearchThatNeverEnds() async {
+        let ready = await PlayerViewModel.waitForOpening(.milliseconds(5), poll: .milliseconds(1), searchLimit: 3) { true }
+        XCTAssertFalse(ready)
+    }
+
     private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
         let suite = "ntv.player.comfort.tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

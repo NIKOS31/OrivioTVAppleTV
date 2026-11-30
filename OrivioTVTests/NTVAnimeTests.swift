@@ -276,6 +276,41 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertFalse(String(decoding: stored, as: UTF8.self).contains("127.0.0.1"))
     }
 
+    func testEpisodeCountIsSingularAndLeftOutForAFilm() throws {
+        func label(_ episodes: String, _ format: String) throws -> String? {
+            let json = "{\"id\":1,\"title\":{\"romaji\":\"Test\"},\"episodes\":\(episodes),\"format\":\"\(format)\",\"isAdult\":false}"
+            return try JSONDecoder().decode(NTVAnimeMedia.self, from: Data(json.utf8)).episodesLabel
+        }
+        XCTAssertEqual(try label("12", "TV"), "12 épisodes")
+        XCTAssertEqual(try label("1", "OVA"), "1 épisode")
+        XCTAssertNil(try label("1", "MOVIE"))
+        XCTAssertNil(try label("0", "TV"))
+        XCTAssertNil(try label("null", "TV"))
+    }
+
+    /// 200 full summaries would take half of what tvOS allows for all settings.
+    @MainActor
+    func testAFullFollowedListStaysFarFromTheSettingsLimit() throws {
+        let suite = "ntv.anime.follows.tests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let saved = (1...150).map { id in
+            NTVAnimeMedia(id: id, title: .init(romaji: "Animé \(id)", english: nil, native: nil),
+                coverImage: nil, bannerImage: nil, description: String(repeating: "a", count: 2000),
+                episodes: 12, format: "TV", isAdult: false)
+        }
+        let before = try JSONEncoder().encode(saved)
+        XCTAssertGreaterThan(before.count, 300_000)
+        defaults.set(before, forKey: followsStorageName(profile: 1))
+        // A list saved by an earlier build shrinks at the next change, nothing lost.
+        let store = NTVAnimeFollows(defaults: defaults)
+        XCTAssertTrue(store.toggle(try entry(151).media, profile: 1))
+        XCTAssertEqual(store.ids(profile: 1).count, 151)
+        let stored = try XCTUnwrap(defaults.data(forKey: followsStorageName(profile: 1)))
+        XCTAssertLessThan(stored.count, 150_000)
+        XCTAssertEqual(NTVAnimeFollows(defaults: defaults).ids(profile: 1).count, 151)
+    }
+
     @MainActor
     func testAnimeFollowsRejectOverflowAndCorruptStorage() throws {
         let suite = "ntv.anime.follows.tests.\(UUID())"
@@ -383,6 +418,72 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertEqual(model.outcome, .partial(failed: 1))
         XCTAssertTrue(model.results.isEmpty)
         XCTAssertEqual(model.outcome.emptyTitle, "Recherche incomplète")
+    }
+
+    @MainActor
+    func testSearchShowsFastAddonsWithoutWaitingForASlowOne() async throws {
+        let gate = NTVAnimeFeedGate()
+        let model = SearchViewModel(debounce: .zero) { _, catalog, _ in
+            if catalog.id == "1" { _ = await gate.wait() }
+            return [MetaItem(id: "film." + catalog.id, type: "movie", name: "Film")]
+        }
+        defer { model.suspendSearch() }
+        model.query = "film"
+        model.search(targets: try searchTargets(2))
+        try await until { model.results.map(\.id) == ["film.0"] }
+        XCTAssertTrue(model.isSearching, "The slow add-on is still awaited.")
+        try await until { await gate.started }
+        await gate.release(NTVAnimeFeed(entries: [], hasMore: false))
+        try await until { !model.isSearching }
+        XCTAssertEqual(model.results.map(\.id), ["film.0", "film.1"])
+        XCTAssertEqual(model.outcome, .complete)
+    }
+
+    @MainActor
+    func testALateAddonFollowsTheSearchResultsAlreadyShown() async throws {
+        let gate = NTVAnimeFeedGate()
+        let model = SearchViewModel(debounce: .zero, patience: .milliseconds(20)) { _, catalog, _ in
+            if catalog.id == "0" { _ = await gate.wait() }
+            return [MetaItem(id: "film." + catalog.id, type: "movie", name: "Film")]
+        }
+        defer { model.suspendSearch() }
+        model.query = "film"
+        model.search(targets: try searchTargets(2))
+        try await until { model.results.map(\.id) == ["film.1"] }
+        await gate.release(NTVAnimeFeed(entries: [], hasMore: false))
+        try await until { !model.isSearching }
+        XCTAssertEqual(model.results.map(\.id), ["film.1", "film.0"], "Nothing already on screen may move.")
+    }
+
+    /// With one add-on down the search stays retryable, so every return from a
+    /// title searched again and emptied the rows under the remote.
+    @MainActor
+    func testSearchingTheSameTitleAgainKeepsItsResultsOnScreen() async throws {
+        actor Pass {
+            private(set) var number = 1
+            func next() { number += 1 }
+        }
+        let pass = Pass(), gate = NTVAnimeFeedGate()
+        let model = SearchViewModel(debounce: .zero, patience: .milliseconds(20)) { _, catalog, _ in
+            if catalog.id == "1" { throw NTVAnimeError.unavailable }
+            let number = await pass.number
+            if number > 1 { _ = await gate.wait() }
+            return [MetaItem(id: "film", type: "movie", name: "Film")]
+        }
+        defer { model.suspendSearch() }
+        model.query = "film"
+        model.search(targets: try searchTargets(2))
+        try await until { !model.isSearching }
+        XCTAssertEqual(model.outcome, .partial(failed: 1))
+        XCTAssertEqual(model.results.map(\.id), ["film"])
+        await pass.next()
+        model.search(targets: try searchTargets(2))
+        XCTAssertEqual(model.results.map(\.id), ["film"])
+        try await until { await gate.started }
+        XCTAssertEqual(model.results.map(\.id), ["film"], "The rows stay while the same search runs again.")
+        await gate.release(NTVAnimeFeed(entries: [], hasMore: false))
+        try await until { !model.isSearching }
+        XCTAssertEqual(model.results.map(\.id), ["film"])
     }
 
     @MainActor

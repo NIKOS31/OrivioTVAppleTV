@@ -80,11 +80,14 @@ final class LiveTVViewModel: ObservableObject {
     @Published var selectedGenre = ""
     private var nextOffsets: [String: Int] = [:]
     private var requests: [String: CatalogChoice] = [:]
+    /// How long the order of the catalogs comes before speed.
+    private let patience: Duration
 
-    init(catalogLoader: @escaping CatalogLoader = { addon, catalog, genre, skip in
+    init(patience: Duration = .seconds(3), catalogLoader: @escaping CatalogLoader = { addon, catalog, genre, skip in
         try await StremioAPI.catalog(addon: addon, catalog: catalog, genre: genre, skip: skip)
     }) {
         self.catalogLoader = catalogLoader
+        self.patience = patience
     }
 
     var genreOptions: [String] {
@@ -136,10 +139,11 @@ final class LiveTVViewModel: ObservableObject {
         requests = [:]
 
         // 1) Add-on tv catalogs (fast) — show these first.
-        let addonSections = await addonSections(generation: generation)
+        let firstLoad = sections.isEmpty
+        let addonSections = await addonSections(generation: generation, progressive: firstLoad)
         guard generation == loadGeneration else { return }
         guard !Task.isCancelled else { isLoading = false; loadingIPTV = false; return }
-        sections = addonSections
+        if firstLoad { show(addonSections) } else { sections = addonSections }
         if !addonSections.isEmpty { isLoading = false }
 
         // Optional explicit playlist. Installed TV add-ons stand on their own.
@@ -155,7 +159,7 @@ final class LiveTVViewModel: ObservableObject {
         let m3u = await M3UService.channels(from: playlist)
 
         guard generation == loadGeneration, !Task.isCancelled else { return }
-        sections = addonSections + m3uSections(m3u.filter {
+        sections += m3uSections(m3u.filter {
             guard let url = URL(string: $0.url), NTVIPTVConfiguration.secure(url) else { return false }
             return config?.section(for: $0) == .tv
         })
@@ -163,14 +167,31 @@ final class LiveTVViewModel: ObservableObject {
         isLoading = false
     }
 
-    private func addonSections(generation: Int) async -> [Section] {
+    /// Adds the rows that are not there yet, keeping what the viewer already
+    /// loaded in the others.
+    private func show(_ rows: [Section]) {
+        let shown = Set(sections.map(\.id))
+        let added = rows.filter { !shown.contains($0.id) }
+        if !added.isEmpty { sections += added }
+    }
+
+    /// `progressive` (first load): rows appear as catalogs answer. A hung one
+    /// used to hold the whole page for 20 s. A refresh keeps the rows there.
+    private func addonSections(generation: Int, progressive: Bool) async -> [Section] {
         let choices = catalogChoices.filter { selectedCatalogID.isEmpty || $0.id == selectedCatalogID }
         guard !choices.isEmpty else { return [] }
         let loader = catalogLoader
         let genre = selectedGenre.isEmpty ? nil : selectedGenre
 
-        var built: [(Int, Section)] = []
+        let patience = self.patience
+        var arrivals = NTVOrderedArrivals<Section>()
+        var built: [Section] = []
         await withTaskGroup(of: (Int, Section?).self) { group in
+            var waiting = choices.count
+            group.addTask {
+                try? await Task.sleep(for: patience)
+                return (-1, nil)
+            }
             for (i, req) in choices.enumerated() {
                 group.addTask {
                     do {
@@ -189,14 +210,26 @@ final class LiveTVViewModel: ObservableObject {
                     }
                 }
             }
-            for await (i, section) in group { if let section { built.append((i, section)) } }
+            for await (i, section) in group {
+                guard generation == loadGeneration && !Task.isCancelled else { break }
+                if let section {
+                    waiting -= 1
+                    requests[section.id] = choices[i]
+                    nextOffsets[section.id] = section.channels.count
+                    built += arrivals.receive(section, at: i)
+                } else {
+                    built += arrivals.stopWaiting()
+                }
+                if waiting == 0 { break }
+                if progressive, !built.isEmpty {
+                    show(built)
+                    isLoading = false
+                }
+            }
+            group.cancelAll()
         }
         guard generation == loadGeneration && !Task.isCancelled else { return [] }
-        for (index, section) in built {
-            requests[section.id] = choices[index]
-            nextOffsets[section.id] = section.channels.count
-        }
-        return built.sorted { $0.0 < $1.0 }.map(\.1)
+        return built + arrivals.stopWaiting()
     }
 
     func loadMore(sectionID: String) async {
@@ -573,12 +606,13 @@ struct LiveTVView: View {
                 Button(section.loadingMore ? "Chargement…" : "Charger les chaînes suivantes") {
                     Task { await viewModel.loadMore(sectionID: section.id) }
                 }
-                .buttonStyle(PlainCardButtonStyle())
-                .disabled(section.loadingMore)
+                // Not disabled while loading: that drops the remote's
+                // selection. The model ignores a second press.
+                .buttonStyle(NTVActionButtonStyle(capsule: true))
                 .accessibilityIdentifier("ntv.live.more")
             } else if section.channels.isEmpty {
                 Button("Réessayer") { Task { await viewModel.load(addonManager: addonManager) } }
-                    .buttonStyle(PlainCardButtonStyle())
+                    .buttonStyle(NTVActionButtonStyle(capsule: true))
             }
         }
         .padding(.horizontal, OrivioSpacing.huge)

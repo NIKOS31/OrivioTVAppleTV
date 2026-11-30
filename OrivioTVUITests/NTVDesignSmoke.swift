@@ -1901,6 +1901,9 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertLessThanOrEqual(firstMovie.frame.minX, screen.minX + 70, "The closed drawer must leave the full gallery width available.")
         XCTAssertGreaterThanOrEqual(row.map { $0.frame.maxX }.max() ?? 0, screen.maxX - 80,
                                     "The last column must reach the right content margin.")
+        XCTAssertTrue(app.staticTexts["ntv.catalog.band.title"].waitForExistence(timeout: 5),
+                      "Under the top menu the presentation's title is hidden: the band must name it.")
+        XCTAssertFalse(app.staticTexts["ntv.spotlight.title"].exists)
         capture("ntv-films-full-width")
         app.terminate()
     }
@@ -2265,6 +2268,9 @@ final class NTVDesignSmoke: XCTestCase {
         // holds focus, so this query identifies the selected copy unambiguously.
         let selectedPoster = app.buttons.matching(NSPredicate(
             format: "identifier == %@ AND hasFocus == true", focusedMovie.identifier)).firstMatch
+        XCTAssertTrue(app.staticTexts["ntv.spotlight.title"].exists)
+        XCTAssertFalse(app.staticTexts["ntv.catalog.band.title"].exists,
+                       "On the first shelf the presentation already names the title: the band must not repeat it.")
         capture("ntv-films-real-catalog")
         remote.press(.select)
         XCTAssertTrue(app.descendants(matching: .any)["ntv.detail.screen"].firstMatch.waitForExistence(timeout: 30),

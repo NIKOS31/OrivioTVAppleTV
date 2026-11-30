@@ -37,6 +37,7 @@ struct NTVCatalogSpotlight: View {
     @ObservedObject var model: NTVCatalogShelfModel
     let hero: HeroFocus
     var focus: FocusState<Bool>.Binding
+    let band: NTVCatalogBandState
     let mediaType: String
     let active: Bool
     let onSelect: (MetaItem) -> Void
@@ -63,7 +64,7 @@ struct NTVCatalogSpotlight: View {
         // The loader must mount before the first recommendation exists.
         VStack(alignment: .leading, spacing: 0) {
             if hasRecommendations {
-                NTVHomeSpotlight(hero: hero, playFocus: focus, onSelect: onSelect, onBack: onBack,
+                NTVHomeSpotlight(hero: hero, band: band, playFocus: focus, onSelect: onSelect, onBack: onBack,
                     identifier: "ntv.catalog.\(mediaType).spotlight",
                     routerID: "ntv.catalog.\(mediaType).spotlight",
                     featureIdentifier: "ntv.catalog.\(mediaType).feature",
@@ -95,6 +96,8 @@ struct NTVCatalogSpotlight: View {
 /// the catalog rows whenever the viewer moves between posters.
 struct NTVHomeSpotlight: View {
     @ObservedObject var hero: HeroFocus
+    /// Films and Series only, where a fixed band names the title once it has scrolled away.
+    var band: NTVCatalogBandState?
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 48
     @ScaledMetric(relativeTo: .callout) private var metadataSize: CGFloat = 25
     @ScaledMetric(relativeTo: .body) private var synopsisSize: CGFloat = 29
@@ -116,11 +119,14 @@ struct NTVHomeSpotlight: View {
                         .lineLimit(2)
                         .hidden()
                         .accessibilityHidden(true)
+                    // One line above the shelves: the first of two would be cut by the band.
                     Text(item.name)
                         .font(.system(size: titleSize, weight: .semibold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.75)
+                        .lineLimit(band == nil ? 2 : 1)
+                        .minimumScaleFactor(band == nil ? 0.75 : 0.6)
+                        .accessibilityIdentifier("ntv.spotlight.title")
                 }
+                .ntvUnderBand(band)
                 NTVTinted { tint in
                     Text([item.year, item.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -128,6 +134,7 @@ struct NTVHomeSpotlight: View {
                         .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary)
                         .lineLimit(1, reservesSpace: true)
                 }
+                .ntvUnderBand(band)
                 // Reserve text geometry even while metadata arrives.
                 Text(item.description ?? "")
                     .font(.system(size: synopsisSize))

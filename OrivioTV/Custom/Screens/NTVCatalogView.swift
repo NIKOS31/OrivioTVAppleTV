@@ -233,9 +233,10 @@ struct NTVCatalogView: View {
                                 // Written to an object the catalog body does
                                 // not observe: a row move redraws the band only.
                                 .onGeometryChange(for: Bool.self) { geometry in
-                                    // Once the title itself is under the band: judged by
-                                    // the bottom, the title could be hidden and unnamed.
-                                    geometry.frame(in: .scrollView).minY < -60
+                                    // Once the title itself goes under the band. The page
+                                    // rests near -71 on the first shelf with the side menu
+                                    // (title in full) and -146 with the top menu (title gone).
+                                    geometry.frame(in: .scrollView).minY < -90
                                 } action: { collapsed in
                                     band.collapsed = collapsed
                                 }
@@ -447,7 +448,7 @@ struct NTVCatalogView: View {
     private func catalogSpotlight(_ proxy: ScrollViewProxy) -> some View {
         if let first = viewModel.sources.first {
             NTVCatalogSpotlight(model: viewModel.shelf(first), hero: hero,
-                focus: $spotlightFocused, mediaType: mediaType, active: isAtRoot && !menuVisible,
+                focus: $spotlightFocused, band: band, mediaType: mediaType, active: isAtRoot && !menuVisible,
                 onSelect: { item in
                     ContentFocusRouter.shared.cancelLanding()
                     cancelEntryRequests()
@@ -720,6 +721,24 @@ final class NTVCatalogBandState: ObservableObject {
     @Published var collapsed = false
 }
 
+/// What the band names is not also shown, half faded, right under it.
+private struct NTVUnderBand: ViewModifier {
+    @ObservedObject var state: NTVCatalogBandState
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(state.collapsed ? 0 : 1)
+            .animation(PerformanceSettingsStore.shared.motion(.easeOut(duration: 0.2)), value: state.collapsed)
+            .accessibilityHidden(state.collapsed)
+    }
+}
+
+extension View {
+    @ViewBuilder func ntvUnderBand(_ state: NTVCatalogBandState?) -> some View {
+        if let state { modifier(NTVUnderBand(state: state)) } else { self }
+    }
+}
+
 /// Half of the shade where shelves pass under the band: darkest where the two
 /// halves meet, clear at both ends, and gone while the recommendation shows.
 private struct NTVCatalogBandScrim: View {
@@ -761,6 +780,7 @@ private struct NTVCatalogBandSelection: View {
                 .font(.system(size: titleSize, weight: .semibold))
                 .foregroundStyle(NTVDesign.textPrimary)
                 .lineLimit(1)
+                .accessibilityIdentifier("ntv.catalog.band.title")
             Text([item?.year, item?.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: metaSize, weight: .medium))

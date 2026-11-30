@@ -27,9 +27,43 @@ enum NTVFrench {
             "Trending & Top Rated":"Tendances et meilleures notes", "Dark":"Sombre", "Bright":"Clair", "Stereo":"Stéréo", "5.1 Surround":"5.1", "7.1 Surround":"7.1",
             "Sex & Nudity":"Sexualité et nudité", "Violence & Gore":"Violence",
             "Profanity":"Langage", "Alcohol & Drugs":"Alcool et drogues", "Frightening":"Scènes effrayantes",
-            "Mild":"Léger", "Moderate":"Modéré", "Severe":"Fort"
+            "Mild":"Léger", "Moderate":"Modéré", "Severe":"Fort",
+            "Folders":"Dossiers", "Rows":"Rangées", "Combined":"Regroupé",
+            "Each collection keeps the layout set inside it.":"Chaque collection garde sa propre disposition.",
+            "Every collection browses one folder at a time, with tabs across the top.":"Chaque collection montre un dossier à la fois, avec des onglets en haut.",
+            "Every collection becomes its own row of folders on Home.":"Chaque collection devient une rangée de dossiers sur l’Accueil.",
+            "Every collection's titles spread out together in one row.":"Les titres de chaque collection sont réunis dans une seule rangée."
         ]
         return names[value] ?? value
+    }
+
+    /// "1 titre", "3 titres"; zero is singular in French.
+    static func count(_ value: Int, _ word: String, _ plural: String? = nil) -> String {
+        "\(value) \(value > 1 ? plural ?? word + "s" : word)"
+    }
+
+    /// Messages the engine writes in English, translated where they are shown.
+    static func message(_ value: String) -> String {
+        let known = [
+            "Network error":"Erreur réseau.", "Bad request URL":"Adresse de requête invalide.",
+            "Bad token response":"Réponse de connexion illisible.", "Invalid device code":"Code de connexion invalide.",
+            "Login denied":"Connexion refusée.", "Someone":"Utilisateur Trakt",
+            "Account sync isn't ready yet":"La synchronisation du compte n’est pas encore prête.",
+            "Enter a valid http(s) URL":"Saisissez une adresse http ou https valide.",
+            "No usable filters in that config":"Cette configuration ne contient aucun filtre utilisable."
+        ]
+        if let text = known[value] { return text }
+        func rest(after start: String) -> String? {
+            value.hasPrefix(start) ? String(value.dropFirst(start.count)) : nil
+        }
+        if let cause = rest(after: "Import failed: ") { return "Import impossible : " + cause }
+        if let code = rest(after: "Trakt returned HTTP ") { return "Trakt a répondu par une erreur (HTTP \(code))." }
+        for start in ["Imported ", "Synced "] {
+            if let count = rest(after: start).flatMap({ Int($0.prefix { $0.isNumber }) }), value.contains(" badge filters") {
+                return (start == "Synced " ? "Récupéré du compte : " : "Importé : ") + Self.count(count, "filtre") + " de badges"
+            }
+        }
+        return value
     }
 
     static func catalogTitle(_ title: String) -> String {
@@ -54,7 +88,13 @@ enum NTVFrench {
                      "Thriller":"Thriller", "Adventure":"Aventure", "Documentary":"Documentaire",
                      "Horror":"Horreur", "Fantasy":"Fantastique", "Science Fiction":"Science-fiction",
                      "Sci-Fi":"Science-fiction", "History":"Histoire", "War":"Guerre", "Family":"Famille",
-                     "Mystery":"Mystère", "Music":"Musique", "Sport":"Sport"]
+                     "Mystery":"Mystère", "Music":"Musique", "Sport":"Sport",
+                     "TV Movie":"Téléfilm", "Action & Adventure":"Action et aventure", "Kids":"Jeunesse",
+                     "News":"Actualités", "Reality":"Téléréalité", "Reality-TV":"Téléréalité",
+                     "Sci-Fi & Fantasy":"Science-fiction et fantastique", "Soap":"Feuilleton",
+                     "Talk":"Talk-show", "Talk-Show":"Talk-show", "War & Politics":"Guerre et politique",
+                     "Short":"Court métrage", "Musical":"Comédie musicale", "Game-Show":"Jeu télévisé",
+                     "Film-Noir":"Film noir"]
         return names[value] ?? value
     }
 }

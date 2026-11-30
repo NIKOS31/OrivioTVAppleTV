@@ -114,13 +114,13 @@ enum OrivioLocalBackupService {
         watched.importItems(backup.watched)
 
         var parts = [
-            "Importé : \(backup.library.count) titres",
-            "\(backup.progress.count) progressions",
-            "\(backup.watched.count) vus",
-            "\(addonInstalled) addons",
-            "\(pluginInstalled) dépôts de plugins"
+            "Importé : " + NTVFrench.count(backup.library.count, "titre"),
+            NTVFrench.count(backup.progress.count, "progression"),
+            NTVFrench.count(backup.watched.count, "vu"),
+            NTVFrench.count(addonInstalled, "addon"),
+            NTVFrench.count(pluginInstalled, "dépôt de plugins", "dépôts de plugins")
         ]
-        if addonFailed > 0 { parts.append("\(addonFailed) addons en échec") }
+        if addonFailed > 0 { parts.append(NTVFrench.count(addonFailed, "addon en échec", "addons en échec")) }
         return parts.joined(separator: " · ")
     }
 }

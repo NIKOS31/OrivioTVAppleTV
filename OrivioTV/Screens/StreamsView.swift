@@ -1716,7 +1716,7 @@ struct StreamsView: View {
                     : "Cette source n’est pas disponible chez \(provider.displayName). Essayez-en une autre."
             case .failed(let message):
                 if autoAdvance(after: entry, all) { return }
-                resolveError = "\(provider.displayName): \(message)"
+                resolveError = "\(provider.displayName) : \(message)"
             }
         }
     }
@@ -1778,7 +1778,7 @@ struct StreamsView: View {
                     fileIdx: stream.fileIdx
                 )
             }
-            let result = outcome ?? .failed("TorrServer timed out after \(Int(budget))s")
+            let result = outcome ?? .failed("TorrServer n’a pas répondu en \(Int(budget)) secondes.")
             // Cancelled from the resolve spinner — see the debrid path.
             guard !Task.isCancelled else { return }
             resolving = false

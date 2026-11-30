@@ -131,7 +131,7 @@ struct TraktDetail: View {
                     Text(simkl.username ?? "Connecté")
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(theme.palette.textPrimary)
-                    Text("SIMKL account linked")
+                    Text("Compte SIMKL connecté")
                         .font(.system(size: 20))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
@@ -463,7 +463,7 @@ struct TraktDetail: View {
                     deviceCode = nil
                     codeExpiresAt = nil
                     showConnect = false
-                    statusMessage = message
+                    statusMessage = NTVFrench.message(message)
                     return
                 case .pending:
                     try? await Task.sleep(nanoseconds: UInt64(max(code.interval, 1)) * 1_000_000_000)

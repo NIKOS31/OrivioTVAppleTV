@@ -153,7 +153,7 @@ struct IntegrationsDetail: View {
 
                 OrivioDropdown(
                     title: "Langue",
-                    subtitle: "TMDB metadata language",
+                    subtitle: "Langue des informations TMDB",
                     selection: tmdb.settings.language,
                     options: TMDBLanguages.options.map { OrivioDropdownOption($0, TMDBLanguages.displayName($0)) }
                 ) { tmdb.settings.language = $0 }
@@ -241,7 +241,7 @@ private struct DebridProviderRow: View {
                 }
                 Spacer()
                 if debrid.preferred == provider && debrid.configuredProviders.count > 1 {
-                    MetaBadge(text: "PREFERRED", tint: theme.palette.secondary.opacity(0.2), textColor: theme.palette.secondary)
+                    MetaBadge(text: "PRÉFÉRÉ", tint: theme.palette.secondary.opacity(0.2), textColor: theme.palette.secondary)
                 }
                 Image(systemName: isConfigured ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 26))
@@ -574,7 +574,7 @@ private struct TMDBKeyEditor: View {
                 }
                 .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true))
 
-                Text("or type it here")
+                Text("ou saisissez-la ici")
                     .font(.system(size: 20))
                     .foregroundStyle(theme.palette.textTertiary)
 

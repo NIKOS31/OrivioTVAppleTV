@@ -234,13 +234,14 @@ struct ManifestCatalog: Codable, Identifiable, Hashable {
         let base = name ?? id.capitalized
         let typeLabel: String
         switch type {
-        case "movie": typeLabel = "Movies"
-        case "series": typeLabel = "Series"
+        case "movie": typeLabel = "Films"
+        case "series": typeLabel = "Séries"
         case "tv": typeLabel = "TV"
         default: typeLabel = type.capitalized
         }
-        if base.lowercased().contains(typeLabel.lowercased()) { return base }
-        return "\(base) \(typeLabel)"
+        let title = NTVFrench.catalogTitle(base)
+        if title.localizedCaseInsensitiveContains(typeLabel) { return title }
+        return "\(title) · \(typeLabel)"
     }
 }
 

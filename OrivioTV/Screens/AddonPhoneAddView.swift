@@ -207,7 +207,7 @@ struct IPTVPhoneAddView: View {
                 guard !channels.isEmpty else { return .failure(PlaylistImportError()) }
                 LiveTVSettingsStore.shared.customPlaylistURL = normalized
                 return .success(.init(manifestURL: normalized,
-                                      name: "Liste active : \(channels.count) chaînes",
+                                      name: "Liste active : " + NTVFrench.count(channels.count, "chaîne"),
                                       logo: nil, description: nil))
             }
             server.start()

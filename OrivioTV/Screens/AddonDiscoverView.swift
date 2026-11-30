@@ -16,7 +16,7 @@ struct AddonCatalogEntry: Identifiable {
 enum AddonCategory: String, CaseIterable, Identifiable {
     case streams = "Sources"
     case metadata = "Catalogues et métadonnées"
-    case anime = "Anime"
+    case anime = "Animés"
     case liveTV = "TV en direct"
     case subtitles = "Sous-titres"
     case other = "Autres addons"
@@ -52,7 +52,7 @@ enum AddonDirectory {
               category: .streams, manifestURL: "https://comet.elfhosted.com/manifest.json", needsSetup: true),
         .init(name: "Watchio.live TV", tagline: "Chaînes du monde entier, disponibles dans l’onglet TV en direct",
               category: .liveTV, manifestURL: "https://watchio-addon.pages.dev/manifest.json"),
-        .init(name: "Anime Kitsu", tagline: "Catalogues et métadonnées d’animes via Kitsu",
+        .init(name: "Anime Kitsu", tagline: "Catalogues et métadonnées d’animés via Kitsu",
               category: .anime, manifestURL: "https://anime-kitsu.strem.fun/manifest.json"),
         .init(name: "OpenSubtitles v3", tagline: "Sous-titres de la communauté dans de nombreuses langues",
               category: .subtitles, manifestURL: "https://opensubtitles-v3.strem.io/manifest.json"),

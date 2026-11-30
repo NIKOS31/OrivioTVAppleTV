@@ -86,8 +86,8 @@ struct NTVReleaseNotesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         section("Améliorations", lines: notes.improvements)
-                        section("À vérifier sur ton Apple TV", lines: notes.checks)
-                        Text("Les tests automatiques ne remplacent pas ton essai de fluidité sur la TV.")
+                        section("À vérifier sur votre Apple TV", lines: notes.checks)
+                        Text("Les tests automatiques ne remplacent pas votre essai de fluidité sur la TV.")
                             .font(.system(size: 23))
                             .foregroundStyle(NTVDesign.textSecondary)
                     }

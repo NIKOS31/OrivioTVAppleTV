@@ -93,7 +93,7 @@ final class PluginStore: ObservableObject {
     /// scraper's JS, and register them.
     func addRepository(_ rawURL: String) async {
         let manifestURL = Self.canonicalManifestURL(rawURL)
-        guard let url = URL(string: manifestURL) else { lastError = "Invalid URL"; return }
+        guard let url = URL(string: manifestURL) else { lastError = "Adresse invalide."; return }
         isBusy = true; lastError = nil; lastNotice = nil
         defer { isBusy = false }
         do {
@@ -124,7 +124,7 @@ final class PluginStore: ObservableObject {
                 if await Self.downloadBody(for: info, session: session) == nil { deferredBodies += 1 }
                 newScrapers.append(info)
             }
-            guard !newScrapers.isEmpty else { lastError = "No scrapers in this repository"; return }
+            guard !newScrapers.isEmpty else { lastError = "Ce dépôt ne contient aucun plugin."; return }
 
             repositories.removeAll { $0.id == repoID }
             scrapers.removeAll { $0.repoID == repoID }
@@ -134,10 +134,10 @@ final class PluginStore: ObservableObject {
             if deferredBodies > 0 {
                 // A notice, not an error: the repo installed fine and the
                 // missing bodies self-heal on the next run (see jsBody).
-                lastNotice = "\(deferredBodies) scraper(s) couldn't be downloaded — they'll be retried automatically."
+                lastNotice = NTVFrench.count(deferredBodies, "plugin non téléchargé", "plugins non téléchargés") + " : nouvel essai automatique."
             }
         } catch {
-            lastError = "Couldn't add repository: \(error.localizedDescription)"
+            lastError = "Ajout du dépôt impossible : \(error.localizedDescription)"
         }
     }
 

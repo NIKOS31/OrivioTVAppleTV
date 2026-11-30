@@ -420,7 +420,7 @@ enum DebridService {
     ) async -> DebridResult {
         guard !apiKey.isEmpty else { return .missingKey }
         guard let magnet = stream.magnetURI, let infoHash = stream.infoHash else {
-            return .failed("Not a torrent stream")
+            return .failed("Cette source n’est pas un torrent.")
         }
         // The stream's own index is the default so a caller that forgets to
         // forward it still gets the right episode.
@@ -606,7 +606,7 @@ enum DebridService {
         // Standard OAuth device-flow statuses: keep waiting on these two.
         switch r.error {
         case "authorization_pending", "slow_down", nil: return .pending
-        case "access_denied": return .failed("Sign-in was denied.")
+        case "access_denied": return .failed("Connexion refusée.")
         case "expired_token": return .failed("Code expiré, réessayez.")
         default: return .failed("Connexion à Premiumize impossible.")
         }

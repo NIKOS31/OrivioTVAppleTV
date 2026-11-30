@@ -105,7 +105,7 @@ struct UserProfile: Codable, Identifiable, Hashable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
-        name = (try? c.decode(String.self, forKey: .name)) ?? "Profile \(id)"
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Profil \(id)"
         // Literal rather than `ProfileStore.avatarColors[0]`: this initializer
         // is nonisolated and that store is @MainActor.
         avatarColorHex = (try? c.decode(String.self, forKey: .avatarColorHex)) ?? "#1E88E5"
@@ -246,7 +246,7 @@ final class ProfileStore: ObservableObject {
         let color = Self.avatarColors[(newID - 1) % Self.avatarColors.count]
         let profile = UserProfile(
             id: newID,
-            name: name.isEmpty ? "Profile \(newID)" : name,
+            name: name.isEmpty ? "Profil \(newID)" : name,
             avatarColorHex: color
         )
         profiles.append(profile)

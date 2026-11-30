@@ -208,7 +208,7 @@ final class TraktSyncManager: ObservableObject {
         async let watchlistCount: Int? = wantsWatchlist ? await syncWatchlist(token: token, profile: profile) : nil
         async let ratingsCount: Int? = trakt.syncRatings ? await syncRatings(token: token, profile: profile) : nil
         if let n = await watchlistCount { parts.append("\(n) à voir") } else if wantsWatchlist { failed = true }
-        if let n = await ratingsCount { parts.append("\(n) notes") }
+        if let n = await ratingsCount { parts.append(NTVFrench.count(n, "note")) }
         NSLog("[OrivioTrakt] runSync done: %@", parts.joined(separator: ", "))
         trakt.setSyncStatus(failed ? "Trakt n’a pas répondu partout, nouvel essai automatique"
                             : parts.isEmpty ? "Rien à synchroniser avec Trakt"
@@ -501,7 +501,7 @@ final class TraktSyncManager: ObservableObject {
         // other source (Stremio imports carry their original watch time), which
         // is a far bigger hammer than the user asked for.
         NSLog("[OrivioTrakt] cleared %d of %d playback rows", removed, rows.count)
-        trakt.setSyncStatus("\(removed) titres retirés de « Continuer à regarder » sur Trakt")
+        trakt.setSyncStatus(NTVFrench.count(removed, "titre retiré", "titres retirés") + " de « Continuer à regarder » sur Trakt")
         return removed
     }
 

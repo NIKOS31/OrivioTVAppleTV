@@ -233,7 +233,7 @@ enum SimklService {
         var errorDescription: String? {
             switch self {
             case .notConfigured:
-                return "this build has no SIMKL client id. Add one to Secrets.swift as simklClientID."
+                return "SIMKL n’est pas configuré dans cette version."
             case .service(let message):
                 return message
             }
@@ -275,10 +275,10 @@ enum SimklService {
         let (data, response) = try await session.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            throw StartError.service(serviceMessage(data) ?? "SIMKL returned HTTP \(status).")
+            throw StartError.service(serviceMessage(data) ?? "SIMKL a répondu par une erreur (HTTP \(status)).")
         }
         guard let r = try? JSONDecoder().decode(Response.self, from: data) else {
-            throw StartError.service(serviceMessage(data) ?? "SIMKL sent a login code we couldn't read.")
+            throw StartError.service(serviceMessage(data) ?? "Le code de connexion de SIMKL est illisible.")
         }
         return SimklDeviceCode(
             userCode: r.user_code,
@@ -300,11 +300,11 @@ enum SimklService {
             let message: String?
         }
         guard let req = request("/oauth/pin/\(userCode)?client_id=\(SimklStore.clientID)") else {
-            return .failed("Bad request URL")
+            return .failed("Adresse de requête invalide.")
         }
         guard let (data, response) = try? await session.data(for: req),
               let http = response as? HTTPURLResponse else {
-            return .failed("Network error")
+            return .failed("Erreur réseau.")
         }
         // A 5xx (or any body we can't read) shouldn't end a login that is
         // otherwise fine; the caller's deadline still bounds the spinning.
@@ -315,7 +315,7 @@ enum SimklService {
         // A rejected client id answers 412 with the envelope above, not with a
         // pending result — surface SIMKL's own wording rather than guessing.
         if !(200..<300).contains(http.statusCode) {
-            return .failed(serviceMessage(data) ?? "SIMKL returned HTTP \(http.statusCode)")
+            return .failed(serviceMessage(data) ?? "SIMKL a répondu par une erreur (HTTP \(http.statusCode)).")
         }
         if let token = r.access_token, !token.isEmpty { return .authorized(access: token) }
         // "Authorization pending" is the normal answer until the viewer
@@ -324,7 +324,7 @@ enum SimklService {
         if message.contains("pending") || message.contains("slow") { return .pending }
         if message.contains("expired") { return .expired }
         if r.result == "OK" { return .pending }        // OK without a token yet
-        return message.isEmpty ? .pending : .failed(r.message ?? "SIMKL login failed")
+        return message.isEmpty ? .pending : .failed(r.message ?? "Connexion à SIMKL impossible.")
     }
 
     /// Fetch the signed-in user's display name. Best-effort: a nil name just

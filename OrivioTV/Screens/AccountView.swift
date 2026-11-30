@@ -537,7 +537,9 @@ struct AccountView: View {
     private var pendingQueueLabel: String {
         guard let counts = sync?.pendingSyncCounts else { return "Indisponible" }
         guard counts.total > 0 else { return "Vide" }
-        return "\(counts.progressDeletes) progressions, \(counts.libraryDeletes) titres enregistrés, \(counts.watchedDeletes) titres vus"
+        return [NTVFrench.count(counts.progressDeletes, "progression"),
+                NTVFrench.count(counts.libraryDeletes, "titre enregistré", "titres enregistrés"),
+                NTVFrench.count(counts.watchedDeletes, "titre vu", "titres vus")].joined(separator: ", ")
     }
 
     private func correctSkippedFocus(_ oldFocus: AccountFocus?, _ newFocus: AccountFocus?) {

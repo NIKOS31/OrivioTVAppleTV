@@ -2255,8 +2255,8 @@ struct RootView: View {
             // one straight to a player fetches HTML.
             if LiveStreamClassifier.isYouTube(playURL) {
                 guard let resolved = await LiveStreamResolver.resolveYouTube(playURL) else {
-                    liveChannelError = "Couldn't open this YouTube channel. YouTube may have "
-                        + "ended the broadcast or changed how it serves this video."
+                    liveChannelError = "Cette chaîne YouTube ne s’ouvre pas. La diffusion est peut-être "
+                        + "terminée, ou YouTube a changé sa façon de la fournir."
                     return
                 }
                 playURL = resolved.url
@@ -2268,7 +2268,7 @@ struct RootView: View {
             }
             let stream = Stream(name: "Live", title: channel.name, description: nil,
                                 url: playURL, infoHash: nil, behaviorHints: hints)
-            let entry = StreamEntry(addonName: "Live TV", stream: stream)
+            let entry = StreamEntry(addonName: "TV en direct", stream: stream)
             let meta = MetaItem(id: channel.id, type: "tv", name: channel.name,
                                 poster: channel.logo, background: channel.logo, logo: channel.logo)
             startPlayback(PlaybackRequest(
@@ -2732,7 +2732,7 @@ struct RootView: View {
             do {
                 try await addonManager.install(manifestURL: pending.manifestURL)
                 ToastCenter.shared.show(
-                    pending.isUpdate ? "Updated \(pending.name)" : "Installed \(pending.name)",
+                    pending.isUpdate ? "\(pending.name) mis à jour" : "\(pending.name) installé",
                     icon: "checkmark.circle"
                 )
             } catch {

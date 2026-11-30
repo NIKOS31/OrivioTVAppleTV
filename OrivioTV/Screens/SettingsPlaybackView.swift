@@ -74,7 +74,7 @@ struct PlaybackSettingsDetail: View {
                     subtitle: "Durée d’un clic gauche ou droit. Les clics répétés accélèrent le déplacement.",
                     icon: "goforward",
                     selection: String(store.settings.skipSeconds),
-                    options: PlayerSettings.skipValues.map { OrivioDropdownOption(String($0), "\($0) seconds") }
+                    options: PlayerSettings.skipValues.map { OrivioDropdownOption(String($0), "\($0) secondes") }
                 ) { store.settings.skipSeconds = Int($0) ?? 10 }
 
                 OrivioDropdown(
@@ -83,7 +83,7 @@ struct PlaybackSettingsDetail: View {
                     icon: "forward.frame.fill",
                     selection: String(store.settings.scrubJumpSeconds),
                     options: PlayerSettings.scrubJumpValues.map {
-                        OrivioDropdownOption(String($0), $0 < 60 ? "\($0) seconds" : "\($0 / 60) minute\($0 >= 120 ? "s" : "")")
+                        OrivioDropdownOption(String($0), $0 < 60 ? "\($0) secondes" : "\($0 / 60) minute\($0 >= 120 ? "s" : "")")
                     }
                 ) { store.settings.scrubJumpSeconds = Int($0) ?? 10 }
 
@@ -124,7 +124,7 @@ struct PlaybackSettingsDetail: View {
                         icon: "square.stack.3d.up.fill",
                         selection: String(store.settings.sourcesPerSizeTier),
                         options: PlayerSettings.sourcesPerTierValues.filter { $0 > 0 }.map {
-                            OrivioDropdownOption(String($0), "\($0) links")
+                            OrivioDropdownOption(String($0), NTVFrench.count($0, "source"))
                         }
                     ) { store.settings.sourcesPerSizeTier = Int($0) ?? 6 }
                 }
@@ -135,7 +135,7 @@ struct PlaybackSettingsDetail: View {
                     icon: "clock.arrow.circlepath",
                     selection: String(store.settings.sourceSearchTimeoutSeconds),
                     options: [45, 60, 90, 120].map {
-                        OrivioDropdownOption(String($0), "\($0) seconds")
+                        OrivioDropdownOption(String($0), "\($0) secondes")
                     }
                 ) { store.settings.sourceSearchTimeoutSeconds = Int($0) ?? 45 }
 
@@ -157,7 +157,7 @@ struct PlaybackSettingsDetail: View {
 
                 PlaybackToggleRow(
                     icon: "sparkles",
-                    title: "HDR only",
+                    title: "HDR uniquement",
                     subtitle: "Afficher uniquement les sources HDR10, HLG ou Dolby Vision",
                     isOn: s.streamHDROnly
                 )
@@ -213,7 +213,7 @@ struct PlaybackSettingsDetail: View {
                             Text("Filtre de nom, facultatif")
                                 .font(.system(size: 24, weight: .semibold))
                                 .foregroundStyle(theme.palette.textPrimary)
-                            TextField("e.g. 2160p|remux", text: s.autoPlaySourceRegex)
+                            TextField("Par exemple 2160p|remux", text: s.autoPlaySourceRegex)
                                 .font(.system(size: 22))
                             Text("Le nom de la source doit contenir ce texte. Laissez vide pour choisir la première source.")
                                 .font(.system(size: 18))
@@ -236,7 +236,7 @@ struct PlaybackSettingsDetail: View {
                         icon: "clock.fill",
                         selection: String(store.settings.reuseLastLinkCacheHours),
                         options: PlayerSettings.reuseLastLinkHoursValues.map {
-                            OrivioDropdownOption(String($0), $0 < 24 ? "\($0) hours" : "\($0 / 24) day\($0 >= 48 ? "s" : "")")
+                            OrivioDropdownOption(String($0), $0 < 24 ? NTVFrench.count($0, "heure") : NTVFrench.count($0 / 24, "jour"))
                         }
                     ) { store.settings.reuseLastLinkCacheHours = Int($0) ?? 24 }
                 }
@@ -565,7 +565,7 @@ struct PlaybackSettingsDetail: View {
             icon: "clock.fill",
             selection: String(store.settings.upNextLeadSeconds),
             options: PlayerSettings.upNextLeadValues.map {
-                OrivioDropdownOption(String($0), $0 < 60 ? "\($0) seconds before end" : "\($0 / 60) min before end")
+                OrivioDropdownOption(String($0), $0 < 60 ? "\($0) s avant la fin" : "\($0 / 60) min avant la fin")
             }
         ) { store.settings.upNextLeadSeconds = Int($0) ?? 30 }
 
@@ -582,7 +582,7 @@ struct PlaybackSettingsDetail: View {
                     title: "Demander après",
                     icon: "repeat",
                     selection: String(store.settings.stillWatchingEpisodeThreshold),
-                    options: (2...6).map { OrivioDropdownOption(String($0), "\($0) episodes") }
+                    options: (2...6).map { OrivioDropdownOption(String($0), "\($0) épisodes") }
                 ) { store.settings.stillWatchingEpisodeThreshold = Int($0) ?? 3 }
             }
 
@@ -644,11 +644,11 @@ struct PlaybackSettingsDetail: View {
     /// "All languages" or "N selected" for the drill-in rows.
     private var audioLanguagesSummary: String {
         store.settings.allAudioLanguages
-            ? "Tous" : "\(store.settings.enabledAudioLanguages.count) sélectionnées"
+            ? "Toutes" : NTVFrench.count(store.settings.enabledAudioLanguages.count, "sélectionnée")
     }
     private var subtitleLanguagesSummary: String {
         store.settings.allSubtitleLanguages
-            ? "Tous" : "\(store.settings.enabledSubtitleLanguages.count) sélectionnées"
+            ? "Toutes" : NTVFrench.count(store.settings.enabledSubtitleLanguages.count, "sélectionnée")
     }
 
     private func sizeLabel(_ size: Int) -> String {
@@ -663,7 +663,7 @@ struct PlaybackSettingsDetail: View {
     private func timeoutLabel(_ seconds: Int) -> String {
         if seconds == 0 { return "Immédiat" }
         if seconds == PlayerSettings.timeoutUnlimited { return "Attendre ma validation" }
-        return "\(seconds)s"
+        return "\(seconds) s"
     }
 
 }

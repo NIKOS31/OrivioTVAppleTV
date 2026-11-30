@@ -149,7 +149,7 @@ struct PlayerScreen: View {
                     // Named like the diagnostics HUD, and for the same reason:
                     // a bare yellow line at the top of the video reads as
                     // garbage when the toggle is forgotten.
-                    Text("DEV input (Settings → Performance): \(viewModel.inputDebug)")
+                    Text("Télécommande (Réglages → Performances) : \(viewModel.inputDebug)")
                         .font(.system(size: 22, weight: .bold).monospaced())
                         .foregroundStyle(.yellow)
                         .padding(10)
@@ -777,7 +777,7 @@ struct PlayerScreen: View {
             .transition(.opacity)
         case .engine:
             InfusePickerScreen(viewModel: viewModel, spec: InfusePickerSpec(
-                title: "Engine",
+                title: "Moteur",
                 content: .items(PlayerEngine.allCases.filter { $0 != .external }.map { engine in
                     InfusePickerItem(id: engine.rawValue, title: engine.label,
                                      selected: viewModel.effectiveEngine == engine) {

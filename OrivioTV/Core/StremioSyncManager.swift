@@ -219,7 +219,7 @@ final class StremioSyncManager: ObservableObject {
             return !Task.isCancelled && self.syncGeneration == generation
                 && self.stremio.authKey == key && self.watched.profileID == profile
         }
-        if !automatic { OrivioSyncDiagnostics.record(.info, area: "Stremio", "\(reason) started.") }
+        if !automatic { OrivioSyncDiagnostics.record(.info, area: "Stremio", "\(reason) : début.") }
 
         syncTask = Task { [weak self] in
             guard let self else { return }
@@ -253,7 +253,7 @@ final class StremioSyncManager: ObservableObject {
                 StremioSync.resetPushCache()
                 OrivioSyncDiagnostics.record(
                     .warning, area: "Stremio",
-                    "A different Stremio account signed in; the previous account's Continue Watching was retired and this run pulls before it pushes."
+                    "Un autre compte Stremio s’est connecté : les reprises du compte précédent sont retirées."
                 )
             }
             // Change detection first. Unchanged since the last pull means the
@@ -308,13 +308,13 @@ final class StremioSyncManager: ObservableObject {
                 await onMergedFromStremio?()
                 guard isCurrent() else { return }
                 progress.removeLocalOnlyProgress()
-                OrivioSyncDiagnostics.record(.info, area: "Stremio", "\(reason): \(pullResult) (first pull for this account; push deferred to the next tick).")
+                OrivioSyncDiagnostics.record(.info, area: "Stremio", "\(reason) : \(pullResult) (première lecture de ce compte, envoi au prochain passage).")
                 stremio.setStatus(pullResult)
                 stremio.setSyncing(false)
                 syncTask = nil
                 return
             } else if accountChanged {
-                OrivioSyncDiagnostics.record(.failure, area: "Stremio", "\(reason): \(pullResult) — the new account's first pull failed; it retries next tick.")
+                OrivioSyncDiagnostics.record(.failure, area: "Stremio", "\(reason) : \(pullResult). Première lecture de ce compte impossible, nouvel essai automatique.")
             }
             if succeeded {
                 if lastIdentity == nil || lastIdentity != identity {

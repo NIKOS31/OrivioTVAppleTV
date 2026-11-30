@@ -809,7 +809,7 @@ struct ProfileEditView: View {
                         .opacity(globallyOff ? 0.45 : 1)
                     }
                 } else {
-                    Text("Activez le profil « \(current.name) » pour choisir ses collections parmi les \(collections.library.count) disponibles.")
+                    Text("Activez le profil « \(current.name) » pour choisir ses collections parmi celles de votre bibliothèque.")
                         .font(.system(size: 20))
                         .foregroundStyle(theme.palette.textSecondary)
                 }
@@ -826,7 +826,8 @@ struct ProfileEditView: View {
         guard collections.isVisible(collection.id) else { return "Masqué sur ce profil" }
         let total = collection.folders.count
         let on = collection.folders.filter { collections.isFolderVisible($0.id) }.count
-        return on == total ? "Les \(total) dossiers" : "\(on) dossiers sur \(total)"
+        return on == total ? (total > 1 ? "Les \(total) dossiers" : NTVFrench.count(total, "dossier"))
+            : "\(NTVFrench.count(on, "dossier")) sur \(total)"
     }
 
     private var autoLinkSection: some View {

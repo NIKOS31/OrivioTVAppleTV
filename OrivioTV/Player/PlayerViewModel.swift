@@ -4985,7 +4985,7 @@ final class PlayerViewModel: ObservableObject {
             isBuffering = false
             attemptFailover(afterError: NSError(
                 domain: "VLC", code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "VLC could not play this source."]
+                userInfo: [NSLocalizedDescriptionKey: "VLC n’a pas pu lire cette source."]
             ))
             return
         }
@@ -5138,7 +5138,7 @@ final class PlayerViewModel: ObservableObject {
 
         var subs: [TrackOption] = []
         if !engine.subtitleTracks.isEmpty {
-            subs.append(TrackOption(id: "sub-off", displayName: "Off", payload: .vlcSubtitle(-1)))
+            subs.append(TrackOption(id: "sub-off", displayName: "Désactivés", payload: .vlcSubtitle(-1)))
             subs.append(contentsOf: engine.subtitleTracks
                 .filter { $0.id >= 0 }
                 .map { TrackOption(id: "vlc-sub-\($0.id)", displayName: $0.name, payload: .vlcSubtitle($0.id)) })
@@ -5374,7 +5374,7 @@ final class PlayerViewModel: ObservableObject {
         var options: [TrackOption] = []
         let infos = subtitleModel.subtitleInfos
         if !infos.isEmpty {
-            options.append(TrackOption(id: "sub-off", displayName: "Off", payload: .off))
+            options.append(TrackOption(id: "sub-off", displayName: "Désactivés", payload: .off))
             options.append(contentsOf: infos.map { info in
                 TrackOption(
                     id: "sub-\(info.subtitleID)",
@@ -5545,7 +5545,7 @@ final class PlayerViewModel: ObservableObject {
                     // Canonicalise the tag for the label, but keep the addon's
                     // own tag as the fallback: an unrecognized code shows the
                     // raw tag instead of vanishing or reading "Unknown".
-                    let language = AudioLanguageMatch.displayName(for: sub.lang) ?? "Unknown"
+                    let language = AudioLanguageMatch.displayName(for: sub.lang) ?? "Inconnue"
                     if let engine = self.vlcEngine {
                         // VLC downloads + renders the sub itself; added without
                         // auto-selecting so the user picks from the panel.
@@ -7671,19 +7671,19 @@ final class PlayerViewModel: ObservableObject {
     /// mismatched axis. Applied as part of the same host transform as zoom.
     @Published var aspectRatioOverride: Double?
     static let aspectRatioOptions: [(value: Double?, label: String)] = [
-        (nil, "Auto"),
-        (4.0 / 3.0, "SDTV (4:3)"),
-        (16.0 / 10.0, "HDTV (16:10)"),
-        (16.0 / 9.0, "HDTV (16:9)"),
-        (1.85, "Widescreen A (1.85:1)"),
-        (2.00, "Widescreen B (2.00:1)"),
-        (2.35, "Anamorphic A (2.35:1)"),
-        (2.39, "Anamorphic B (2.39:1)"),
-        (2.40, "Anamorphic C (2.40:1)"),
-        (3.60, "Ultra-Widescreen (36:10)")
+        (nil, "Automatique"),
+        (4.0 / 3.0, "Ancienne TV (4:3)"),
+        (16.0 / 10.0, "Écran 16:10"),
+        (16.0 / 9.0, "TV (16:9)"),
+        (1.85, "Cinéma (1,85:1)"),
+        (2.00, "Cinéma (2,00:1)"),
+        (2.35, "Cinéma large (2,35:1)"),
+        (2.39, "Cinéma large (2,39:1)"),
+        (2.40, "Cinéma large (2,40:1)"),
+        (3.60, "Ultra-large (36:10)")
     ]
     var aspectRatioLabel: String {
-        Self.aspectRatioOptions.first { $0.value == aspectRatioOverride }?.label ?? "Auto"
+        Self.aspectRatioOptions.first { $0.value == aspectRatioOverride }?.label ?? "Automatique"
     }
 
     /// Infuse Video → Vertical Shift: slide a letterboxed picture to the top
@@ -7692,9 +7692,9 @@ final class PlayerViewModel: ObservableObject {
         case none, up, down
         var label: String {
             switch self {
-            case .none: return "None"
-            case .up: return "Up"
-            case .down: return "Down"
+            case .none: return "Aucun"
+            case .up: return "Vers le haut"
+            case .down: return "Vers le bas"
             }
         }
     }
@@ -7739,10 +7739,10 @@ final class PlayerViewModel: ObservableObject {
     /// session isn't (base layer), nil when the file has none.
     var dolbyVisionStatus: String? {
         if let engine = dvDirectEngine {
-            return engine.detectedDVProfile > 0 && !engine.forceHDR10 ? "On" : "Off"
+            return engine.detectedDVProfile > 0 && !engine.forceHDR10 ? "Activé" : "Désactivé"
         }
         let hasDV = playerLayer?.player.tracks(mediaType: .video).contains { $0.dovi != nil } ?? false
-        return hasDV ? "Off" : nil
+        return hasDV ? "Désactivé" : nil
     }
 
     /// The Video tab's left column: what this stream actually IS.
@@ -7919,7 +7919,7 @@ final class PlayerViewModel: ObservableObject {
         case "opus": return "Opus"
         case "mp3": return "MP3"
         case "vorbis": return "Vorbis"
-        case "-": return "Unknown"
+        case "-": return "Inconnu"
         default: return codec   // the KSPlayer path already hands over "Dolby Digital+ Atmos"
         }
     }
@@ -7931,7 +7931,7 @@ final class PlayerViewModel: ObservableObject {
         if duration > 0 {
             let total = Int(duration.rounded())
             let h = total / 3600, m = (total % 3600) / 60
-            runtime = h > 0 ? "\(h) hr \(m) min" : "\(m) min"
+            runtime = h > 0 ? "\(h) h \(String(format: "%02d", m)) min" : "\(m) min"
         }
         var details: [String] = []
         if let size = currentEntry.fileSizeLabel { details.append(size) }
@@ -8987,8 +8987,8 @@ final class PlayerViewModel: ObservableObject {
         attemptFailover(afterError: NSError(
             domain: "Orivio.Player", code: -20,
             userInfo: [NSLocalizedDescriptionKey:
-                "This source played a \(Int(seconds))-second notice instead of the title "
-                + "(a debrid \"same IP\" or \"still downloading\" message)."]
+                "Cette source a diffusé un message de \(Int(seconds)) s au lieu du titre "
+                + "(même adresse IP, ou téléchargement encore en cours chez le débrideur)."]
         ))
     }
 
@@ -11601,7 +11601,7 @@ final class PlayerViewModel: ObservableObject {
         }
 
         var subs: [MediaInfoRow] = []
-        let active = subtitleOptions.first { $0.id == selectedSubtitleID }?.displayName ?? "Off"
+        let active = subtitleOptions.first { $0.id == selectedSubtitleID }?.displayName ?? "Désactivés"
         subs.append(.init(label: "Active", value: active))
         let available = max(subtitleOptions.count - 1, 0)   // minus the "Off" row
         subs.append(.init(label: "Available", value: available == 0 ? "None" : "\(available)"))

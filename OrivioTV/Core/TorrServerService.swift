@@ -35,7 +35,7 @@ enum TorrServerService {
         let base = settings.normalizedServerURL
         do {
             guard let hash = try await addTorrent(base: base, magnet: magnet), !hash.isEmpty else {
-                return .failed("TorrServer didn't accept the torrent")
+                return .failed("TorrServer n’a pas accepté ce torrent.")
             }
             // Poll briefly for the file list to populate.
             var files: [TorrFile] = []

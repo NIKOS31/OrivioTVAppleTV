@@ -77,7 +77,7 @@ final class OrivioAccountManager: ObservableObject {
         }
         authState = .signedIn(
             userID: userID,
-            email: claims.email ?? "Signed in"
+            email: claims.email ?? "Connecté"
         )
     }
 
@@ -180,7 +180,7 @@ final class OrivioAccountManager: ObservableObject {
                 Task { [weak self] in await self?.exchange() }
             case "expired", "used", "cancelled":
                 cancelPolling()
-                errorMessage = "This login code \(status). Try again."
+                errorMessage = "Ce code de connexion n’est plus valable. Réessayez."
                 qrLogin = nil
             default:
                 break // pending — keep polling

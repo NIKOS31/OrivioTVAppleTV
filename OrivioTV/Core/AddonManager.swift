@@ -597,8 +597,8 @@ final class AddonManager: ObservableObject {
                 return "Addons actualisés. Connectez-vous pour les synchroniser avec votre compte."
             case .changed(let added, let removed):
                 var parts: [String] = []
-                if added > 0 { parts.append("\(added) ajoutés") }
-                if removed > 0 { parts.append("\(removed) supprimés") }
+                if added > 0 { parts.append(NTVFrench.count(added, "ajouté")) }
+                if removed > 0 { parts.append(NTVFrench.count(removed, "supprimé")) }
                 return "Synchronisés avec votre compte : " + parts.joined(separator: ", ")
             case .alreadyUpToDate:
                 return "Addons synchronisés et à jour"
@@ -855,7 +855,7 @@ final class AddonManager: ObservableObject {
             id: "org.stremio.opensubtitlesv3",
             name: "OpenSubtitles v3",
             version: "1.0.0",
-            description: "Subtitles from OpenSubtitles",
+            description: "Sous-titres d’OpenSubtitles",
             logo: nil,
             types: ["movie", "series"],
             idPrefixes: ["tt"],
@@ -872,7 +872,7 @@ final class AddonManager: ObservableObject {
             id: "com.linvo.cinemeta",
             name: "Cinemeta",
             version: "3.0.0",
-            description: "The official addon for movie and series catalogs",
+            description: "Les catalogues officiels de films et de séries",
             logo: nil,
             types: ["movie", "series"],
             idPrefixes: ["tt"],

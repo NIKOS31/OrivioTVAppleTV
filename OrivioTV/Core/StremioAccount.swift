@@ -676,9 +676,9 @@ enum StremioSync {
         }
         OrivioSyncDiagnostics.record(
             .info, area: "Stremio",
-            "Library \(items.count) rows · \(withState) with state · \(withPosition) with a position · "
-            + "kept \(continueWatching.count) · skipped \(skippedFinished) finished, "
-            + "\(skippedNoPosition) with no position, \(skippedCleared) before the clear point."
+            "Bibliothèque : \(items.count) · avec état : \(withState) · avec position : \(withPosition) · "
+            + "gardés : \(continueWatching.count) · ignorés : \(skippedFinished) finis, "
+            + "\(skippedNoPosition) sans position, \(skippedCleared) avant l’effacement."
         )
         if !continueWatching.isEmpty {
             let before = continueWatching.count
@@ -689,7 +689,7 @@ enum StremioSync {
             if continueWatching.count != before {
                 OrivioSyncDiagnostics.record(
                     .info, area: "Stremio",
-                    "Metadata pass dropped \(before - continueWatching.count) row(s) that turned out to be finished."
+                    "Titres finalement terminés, retirés : \(before - continueWatching.count)."
                 )
             }
             progress.mergeExternal(continueWatching)
@@ -752,7 +752,7 @@ enum StremioSync {
                 addonsSent = true
             } catch {
                 warnings.append("les addons")
-                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Add-on push to Stremio failed: \(error.localizedDescription)")
+                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Envoi des addons à Stremio impossible : \(error.localizedDescription)")
             }
         }
 
@@ -806,7 +806,7 @@ enum StremioSync {
             } catch {
                 libraryPushed = false
                 warnings.append("la bibliothèque")
-                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Library push to Stremio failed: \(error.localizedDescription)")
+                OrivioSyncDiagnostics.record(.warning, area: "Stremio", "Envoi de la bibliothèque à Stremio impossible : \(error.localizedDescription)")
             }
         }
 

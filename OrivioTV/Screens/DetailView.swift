@@ -1879,7 +1879,7 @@ struct CommentCard: View {
                 Image(systemName: "person.crop.circle.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(theme.palette.textTertiary)
-                Text(comment.user)
+                Text(NTVFrench.message(comment.user))
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                 Spacer(minLength: 0)

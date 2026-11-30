@@ -313,7 +313,7 @@ private struct ByIDPickerContent: View {
                 .foregroundStyle(.secondary)
 
             HStack {
-                TextField(kind == 0 ? "Identifiant de la chaîne" : "URL or id", text: $input)
+                TextField(kind == 0 ? "Identifiant de la chaîne" : "Adresse ou identifiant", text: $input)
                     .font(.system(size: 24))
                     .frame(maxWidth: 600)
                 Button("Rechercher") { Task { await lookup() } }

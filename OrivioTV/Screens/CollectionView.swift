@@ -798,7 +798,7 @@ struct CollectionView: View {
                 + "Ajoutez des contenus TMDB ou Trakt dans Réglages → Collections."
         case .empty:
             return "Ce dossier est vide. Ajoutez des contenus TMDB ou Trakt dans "
-                + "Settings → Collections."
+                + "Réglages → Collections."
         case .none:
             return "Aucun contenu reçu pour ce dossier. Ses sources sont peut-être vides pour le moment."
         }

@@ -398,18 +398,18 @@ struct InfuseInfoPanel: View {
                                     interactive: false)
                     InfuseOptionRow(label: "Sur le stockage",
                                     value: h.totalBytes > 0
-                                        ? "\(Self.bytes(h.onDiskBytes)) of \(Self.bytes(h.totalBytes)) (\(Int(Double(h.onDiskBytes) / Double(h.totalBytes) * 100))%)"
+                                        ? "\(Self.bytes(h.onDiskBytes)) sur \(Self.bytes(h.totalBytes)) (\(Int(Double(h.onDiskBytes) / Double(h.totalBytes) * 100))%)"
                                         : Self.bytes(h.onDiskBytes),
                                     interactive: false)
                     InfuseOptionRow(label: "Connexions",
                                     value: "\(h.busyWorkers)/\(h.workerLimit)"
-                                        + (h.originCap.map { " · capped at \($0)" } ?? ""),
+                                        + (h.originCap.map { " · limite \($0)" } ?? ""),
                                     interactive: false)
                     if h.windowed {
                         InfuseOptionRow(label: "Fenêtre du cache",
                                         value: h.pausedForSpace
-                                            ? "paused for space"
-                                            : "sliding · \(Self.bytes(h.evictedBytes)) evicted",
+                                            ? "en pause, stockage plein"
+                                            : "glissante · \(Self.bytes(h.evictedBytes)) libérés",
                                         interactive: false)
                     }
                 } else if let failure = h.failure {

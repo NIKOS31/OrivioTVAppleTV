@@ -83,7 +83,7 @@ enum CloudLibraryService {
         let (data, _) = try await session.data(from: comps.url!)
         let resp = try JSONDecoder().decode(PremiumizeListAll.self, from: data)
         return (resp.files ?? []).map {
-            CloudFile(id: $0.id ?? UUID().uuidString, name: $0.name ?? "File",
+            CloudFile(id: $0.id ?? UUID().uuidString, name: $0.name ?? "Fichier",
                       // `Int64(Double)` traps on non-finite / out-of-range input.
                       size: $0.size.flatMap { $0.isFinite && $0 >= 0 && $0 < 9.2e18 ? Int64($0) : nil },
                       directURL: $0.stream_link ?? $0.link)
@@ -98,7 +98,7 @@ enum CloudLibraryService {
         let (data, _) = try await session.data(for: req)
         let rows = try JSONDecoder().decode([RealDebridDownload].self, from: data)
         return rows.map {
-            CloudFile(id: $0.id ?? UUID().uuidString, name: $0.filename ?? "File",
+            CloudFile(id: $0.id ?? UUID().uuidString, name: $0.filename ?? "Fichier",
                       size: $0.filesize, directURL: $0.download)
         }
     }
@@ -115,7 +115,7 @@ enum CloudLibraryService {
             for file in torrent.files ?? [] {
                 out.append(CloudFile(
                     id: "\(torrent.id ?? 0):\(file.id ?? 0)",
-                    name: file.short_name ?? file.name ?? "File",
+                    name: file.short_name ?? file.name ?? "Fichier",
                     size: file.size, directURL: nil,
                     torboxTorrentID: torrent.id, torboxFileID: file.id
                 ))
@@ -132,7 +132,7 @@ enum CloudLibraryService {
         let (data, _) = try await session.data(from: comps.url!)
         let resp = try JSONDecoder().decode(AllDebridLinks.self, from: data)
         return (resp.data?.links ?? []).map {
-            CloudFile(id: $0.link ?? UUID().uuidString, name: $0.filename ?? "File",
+            CloudFile(id: $0.link ?? UUID().uuidString, name: $0.filename ?? "Fichier",
                       size: $0.size, directURL: $0.link)
         }
     }

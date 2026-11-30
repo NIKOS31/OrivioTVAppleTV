@@ -259,7 +259,7 @@ final class SimklSyncManager: ObservableObject {
         }
         if simkl.syncRatings {
             guard profileStillActive(profile) else { return }
-            parts.append("\(await syncRatings(remote: remote, safeToPush: pushableTypes, token: token)) notes")
+            parts.append(NTVFrench.count(await syncRatings(remote: remote, safeToPush: pushableTypes, token: token), "note"))
         }
         if simkl.syncContinueWatching {
             guard profileStillActive(profile) else { return }

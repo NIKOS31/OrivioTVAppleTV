@@ -22,9 +22,9 @@ enum CollectionGifQuality: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .full:    return "Full — animated"
-        case .partial: return "Partial — still images"
-        case .off:     return "Off"
+        case .full:    return "Animations complètes"
+        case .partial: return "Images fixes"
+        case .off:     return "Désactivé"
         }
     }
 

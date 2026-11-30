@@ -188,7 +188,7 @@ struct MediaServerShowView: View {
 
     var body: some View {
         DetailScaffold(title: show.title,
-                       subtitle: "\(show.kind.displayName) · \(episodes.count) episode\(episodes.count == 1 ? "" : "s")") {
+                       subtitle: "\(show.kind.displayName) · " + NTVFrench.count(episodes.count, "épisode")) {
             if isLoading {
                 OrivioLoadingView(label: "Chargement des épisodes", holdsFocus: true)
                     .frame(maxWidth: .infinity, minHeight: 300)

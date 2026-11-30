@@ -135,7 +135,7 @@ enum M3UService {
                     channels.append(M3UChannel(
                         id: url, name: nm, url: url,
                         logo: pendingLogo?.isEmpty == false ? pendingLogo : nil,
-                        group: (pendingGroup?.isEmpty == false ? pendingGroup! : "Other"),
+                        group: (pendingGroup?.isEmpty == false ? pendingGroup! : "Autres"),
                         country: pendingCountry,
                         options: options,
                         declaredSection: pendingSection

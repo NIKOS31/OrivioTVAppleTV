@@ -1294,7 +1294,7 @@ struct ContentDiscoveryDetail: View {
                     .font(.system(size: 28))
                     .foregroundStyle(theme.palette.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(streamBadges.filterCount) filtres de badges actifs")
+                    Text(NTVFrench.count(streamBadges.filterCount, "filtre de badges actif", "filtres de badges actifs"))
                         .font(.system(size: 24, weight: .medium))
                         .foregroundStyle(theme.palette.textPrimary)
                     Text(streamBadges.sourceURL)
@@ -1313,7 +1313,7 @@ struct ContentDiscoveryDetail: View {
             .padding(.vertical, 4)
             badgeExtraControls
             if let status = streamBadges.lastStatus {
-                Text(status)
+                Text(NTVFrench.message(status))
                     .font(.system(size: 19))
                     .foregroundStyle(theme.palette.textSecondary)
             }
@@ -1345,7 +1345,7 @@ struct ContentDiscoveryDetail: View {
 
             badgeExtraControls
             if let status = streamBadges.lastStatus {
-                Text(status)
+                Text(NTVFrench.message(status))
                     .font(.system(size: 19))
                     .foregroundStyle(theme.palette.textSecondary)
             }
@@ -2045,7 +2045,8 @@ private struct AddonHealthView: View {
         }.count
         let slow = results.filter { $0.status == .slow }.count
         if failed > 0 || slow > 0 {
-            return "\(failed) indisponibles, \(slow) lents, \(results.count) vérifiés"
+            return [NTVFrench.count(failed, "indisponible"), NTVFrench.count(slow, "lent"),
+                    NTVFrench.count(results.count, "vérifié")].joined(separator: ", ")
         }
         return "Les \(results.count) addons ont répondu normalement"
     }

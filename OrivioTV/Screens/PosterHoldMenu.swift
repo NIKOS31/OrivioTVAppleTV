@@ -140,7 +140,7 @@ struct ChannelHoldMenu: ViewModifier {
             let _ = HoldProbe.log("MENU BUILT — channel \(channel.name)")
             let isFavorite = favorites.isFavorite(channel.id)
             Button { favorites.toggleFavorite(channel) } label: {
-                Label(isFavorite ? "Retirer des favoris" : "Favorite",
+                Label(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris",
                       systemImage: isFavorite ? "star.slash" : "star")
             }
             // NO `role: .destructive` anywhere in here — tvOS refuses to
@@ -212,7 +212,7 @@ struct ContinueHoldMenu: ViewModifier {
                     Label("Marquer l’épisode comme vu", systemImage: "checkmark.circle")
                 }
             }
-            Button { onResumeFromStart() } label: { Label("Start Over", systemImage: "gobackward") }
+            Button { onResumeFromStart() } label: { Label("Reprendre du début", systemImage: "gobackward") }
             // NO `role: .destructive` — tvOS will not present a context menu
             // that contains one, so this single item silently killed the whole
             // Continue Watching menu while the role-free poster menu worked.

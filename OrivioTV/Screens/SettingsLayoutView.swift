@@ -342,9 +342,8 @@ struct CatalogOrderSection: View {
         }.count
         let cap = AddonSweepLimits.maxHomeRows
         guard enabled > cap else { return "Ordonner, renommer ou masquer les rangées" }
-        return "Organisez vos catalogues. L’accueil affiche les \(cap) premières rangées ; les suivantes restent "
-            + "of your \(enabled) shown rows — the rest keep their place here and stay "
-            + "accessibles depuis Découvrir."
+        return "Organisez vos catalogues. L’accueil affiche les \(cap) premières de vos \(enabled) rangées ; "
+            + "les suivantes gardent leur place ici et restent accessibles depuis Découvrir."
     }
 
     /// Keep a just-moved row in view (runs after the reorder re-lays-out).
@@ -390,7 +389,7 @@ struct CatalogOrderSection: View {
         let collectionsRow = LayoutRowInfo(
             key: HomeCatalogSettingsStore.collectionsUnit,
             defaultTitle: "Collections",
-            subtitle: "\(collections.collections.count) collection\(collections.collections.count == 1 ? "" : "s") · one Home row",
+            subtitle: NTVFrench.count(collections.collections.count, "collection") + " · une rangée d’Accueil",
             isCollection: true
         )
         var result: [LayoutRowInfo] = []
@@ -781,8 +780,8 @@ struct CollectionsSettingsDetail: View {
                         SettingsActionRow(
                             title: collection.title,
                             subtitle: on
-                                ? "\(collection.folders.count) folder\(collection.folders.count == 1 ? "" : "s")"
-                                : "Off for all profiles · \(collection.folders.count) folder\(collection.folders.count == 1 ? "" : "s")",
+                                ? NTVFrench.count(collection.folders.count, "dossier")
+                                : "Masquée pour tous les profils · " + NTVFrench.count(collection.folders.count, "dossier"),
                             leadingIcon: "rectangle.stack.fill"
                         )
                     }
@@ -828,13 +827,13 @@ private struct CollectionLayoutModePicker: View {
                     Button {
                         collections.globalLayoutMode = mode
                     } label: {
-                        FolderTabPill(label: mode.displayName,
+                        FolderTabPill(label: NTVFrench.label(mode.displayName),
                                       selected: collections.globalLayoutMode == mode)
                     }
                     .buttonStyle(PlainCardButtonStyle())
                 }
             }
-            Text(collections.globalLayoutMode.summary)
+            Text(NTVFrench.label(collections.globalLayoutMode.summary))
                 .font(.system(size: 20))
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(maxWidth: 900, alignment: .leading)
@@ -914,7 +913,7 @@ struct CollectionEditorView: View {
                             Text("Disposition")
                                 .font(.system(size: 26, weight: .semibold))
                                 .foregroundStyle(theme.palette.textPrimary)
-                            Text("Toutes les collections suivent la disposition \(collections.globalLayoutMode.displayName). Choisissez une disposition personnalisée dans Réglages → Collections pour régler celle-ci à part.")
+                            Text("Toutes les collections suivent la disposition \(NTVFrench.label(collections.globalLayoutMode.displayName)). Choisissez une disposition personnalisée dans Réglages → Collections pour régler celle-ci à part.")
                                 .font(.system(size: 20))
                                 .foregroundStyle(theme.palette.textSecondary)
                                 .frame(maxWidth: 900, alignment: .leading)
@@ -953,7 +952,7 @@ struct CollectionEditorView: View {
                                     title: folder.title.isEmpty ? "Dossier sans nom" : folder.title,
                                     subtitle: collections.isFolderGloballyVisible(folder.id)
                                         ? folderSubtitle(folder)
-                                        : "Off for all profiles — " + folderSubtitle(folder),
+                                        : "Masqué pour tous les profils · " + folderSubtitle(folder),
                                     leadingIcon: "folder.fill"
                                 )
                             }
@@ -1112,7 +1111,7 @@ struct CollectionEditorView: View {
                 CollectionResolver.addonCatalog(for: $0, addons: addonManager.addons) != nil
             }.count
             guard live > 0 else { return "Addon non installé sur ce profil" }
-            return "\(live) add-on catalog\(live == 1 ? "" : "s")"
+            return NTVFrench.count(live, "catalogue d’addon", "catalogues d’addon")
         }
         return "\(liveCount) TMDB/Trakt source\(liveCount == 1 ? "" : "s")"
     }
@@ -1187,7 +1186,7 @@ private struct FolderEditorView: View {
                                 SettingsActionRow(
                                     title: source.title?.isEmpty == false ? source.title! : (source.tmdbSourceType ?? "Liste Trakt"),
                                     subtitle: (source.isTraktSource ? "Liste Trakt" : "TMDB \((source.tmdbSourceType ?? "").capitalized)")
-                                        + " — select to remove",
+                                        + " · OK pour retirer",
                                     leadingIcon: source.isTraktSource ? "checkmark.seal.fill" : "film.fill"
                                 )
                                 Image(systemName: "trash")

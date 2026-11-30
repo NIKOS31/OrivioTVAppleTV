@@ -55,6 +55,7 @@ struct NTVTwitchPlayer: View {
     private var media: NTVTwitchMedia?
     private var target: NTVTwitchPlaybackTarget?
     private var observation: NSKeyValueObservation?
+    private var endObserver: NSObjectProtocol?
     private var version = 0
     private let resolve: (String) async throws -> NTVTwitchMedia
 
@@ -115,6 +116,7 @@ struct NTVTwitchPlayer: View {
             metadata.value = "\(target.name) · \(target.title)" as NSString
             item.externalMetadata = [metadata]
             player?.replaceCurrentItem(with: item)
+            observeEnd(of: item, request: request)
             observation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
                 Task { @MainActor [weak self] in
                     guard let self, request == self.version, self.player?.currentItem === item else { return }
@@ -130,8 +132,26 @@ struct NTVTwitchPlayer: View {
             }
     }
 
+    /// A live that ends left its last picture on screen without a word.
+    private func observeEnd(of item: AVPlayerItem, request: Int) {
+        forgetEnd()
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, request == self.version, self.player?.currentItem === item else { return }
+                    self.ready = false
+                    self.message = "Ce direct est terminé."
+                }
+            }
+    }
+    private func forgetEnd() {
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+    }
+
     func stop() {
         version &+= 1
+        forgetEnd()
         observation?.invalidate(); observation = nil
         ready = false
         player?.pause(); player?.replaceCurrentItem(with: nil); player = nil

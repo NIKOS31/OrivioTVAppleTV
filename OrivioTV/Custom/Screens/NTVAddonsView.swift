@@ -69,10 +69,10 @@ struct NTVAddonsView: View {
                                 .contextMenu {
                                     Button("Monter", systemImage: "arrow.up") { addons.moveUp(addon) }
                                     Button("Descendre", systemImage: "arrow.down") { addons.moveDown(addon) }
+                                    // No destructive role: tvOS refuses to open a menu that
+                                    // has one, and reordering went with it. The alert confirms.
                                     if addon.manifestURL != AddonManager.cinemetaURL {
-                                        Button("Retirer", systemImage: "trash", role: .destructive) {
-                                            pendingRemoval = addon
-                                        }
+                                        Button("Retirer", systemImage: "trash") { pendingRemoval = addon }
                                     }
                                 }
                             }

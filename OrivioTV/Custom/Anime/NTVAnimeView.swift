@@ -104,7 +104,7 @@ final class NTVAnimeModel: ObservableObject {
     }
     private static func message(_ error: Error) -> String {
         (error as? NTVAnimeError) == .limited
-            ? "AniList limite temporairement les demandes. Patiente un peu avant de réessayer."
+            ? "AniList limite temporairement les demandes. Patientez un peu avant de réessayer."
             : "Impossible de charger les informations des animés pour le moment."
     }
 }
@@ -213,7 +213,7 @@ struct NTVAnimeView: View {
                     }
                 }
                 .focusSection()
-                Text("Heures locales · \(TimeZone.current.identifier) · La diffusion ne garantit pas une source disponible.")
+                Text("À l’heure de votre Apple TV. Une diffusion ne garantit pas une source disponible.")
                     .font(.system(size: 24)).foregroundStyle(NTVDesign.textSecondary)
             } else if section == .season {
                 seasonControls
@@ -411,7 +411,7 @@ struct NTVAnimeView: View {
                             .font(.system(size: 30, weight: .semibold))
                         Text(followingOnly && section == .calendar
                              ? "Ajoutez des animés à suivre depuis leur fiche, ou affichez toutes les diffusions."
-                             : "Change de date ou de saison. Le planning peut encore évoluer.")
+                             : "Changez de date ou de saison. Le planning peut encore évoluer.")
                             .font(.system(size: 26)).foregroundStyle(NTVDesign.textSecondary)
                     }.padding(.vertical, 28)
                 }
@@ -515,7 +515,7 @@ private struct NTVAnimeFeature: View {
                     .lineLimit(2).minimumScaleFactor(0.75)
             }
             NTVTinted { tint in
-                Text([media.formatLabel, media.episodes.map { "\($0) épisodes" }].compactMap { $0 }.joined(separator: " · "))
+                Text([media.formatLabel, media.episodesLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 25, weight: .medium))
                     .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary).lineLimit(1)
             }
@@ -531,7 +531,7 @@ private struct NTVAnimeFeature: View {
     }
 }
 
-private struct NTVAnimePoster: View {
+struct NTVAnimePoster: View {
     @Environment(\.isFocused) private var focused
     let media: NTVAnimeMedia
     var body: some View {
@@ -554,7 +554,8 @@ private struct NTVAnimePoster: View {
                 .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 22, y: 12)
             Text(media.displayTitle).font(.system(size: 27, weight: .semibold)).lineLimit(2)
                 .frame(height: 68, alignment: .topLeading)
-            Text(media.episodes.map { "\($0) épisodes" } ?? "Fiche AniList")
+            // A blank line when unknown keeps every caption the same height.
+            Text(media.episodesLabel ?? " ")
                 .font(.system(size: 23)).foregroundStyle(NTVDesign.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -588,7 +589,7 @@ private struct NTVAnimeCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 12) {
                     if let episode = entry.episode { Text("Épisode \(episode)") }
-                    else if let count = entry.media.episodes, count > 0 { Text("\(count) épisodes") }
+                    else if let label = entry.media.episodesLabel { Text(label) }
                 }
                 .font(.system(size: 23)).foregroundStyle(secondary)
             }
@@ -619,8 +620,10 @@ private struct NTVAnimeDetail: View {
                 .frame(width: 380, height: 570).clipShape(RoundedRectangle(cornerRadius: 24))
             VStack(alignment: .leading, spacing: 30) {
                 Text(media.displayTitle).font(.system(size: 46, weight: .semibold)).lineLimit(3)
-                ScrollView { Text(verbatim: media.summary).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary) }
-                    .frame(maxHeight: 260)
+                // Nothing in it takes the selection, so tvOS could not scroll it:
+                // a long summary was cut mid-line. End it cleanly instead.
+                Text(verbatim: media.summary).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
+                    .lineLimit(7)
                 HStack(spacing: 24) {
                     Button("Chercher dans mes addons", action: search)
                         .buttonStyle(NTVActionButtonStyle(capsule: true)).focused($searchFocused)

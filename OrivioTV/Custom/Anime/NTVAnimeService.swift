@@ -27,6 +27,11 @@ struct NTVAnimeMedia: Codable, Identifiable, Sendable {
         return "Animé"
     }
     var searchTitle: String { displayTitle }
+    /// Nil when the count is unknown, and for a film (AniList says 1 episode).
+    var episodesLabel: String? {
+        guard let episodes, episodes > 0, format != "MOVIE" else { return nil }
+        return episodes == 1 ? "1 épisode" : "\(episodes) épisodes"
+    }
     var formatLabel: String {
         switch format {
         case "TV", "TV_SHORT": return "Série"
@@ -43,10 +48,10 @@ struct NTVAnimeMedia: Codable, Identifiable, Sendable {
         let raw = String((description ?? "").prefix(4000))
             .replacingOccurrences(of: "<br\\s*/?>", with: "\n\n", options: .regularExpression)
             .replacingOccurrences(of: "<[^>]{0,512}>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#039;", with: "’")
+            .replacingOccurrences(of: "&#0?39;|&apos;|&rsquo;", with: "’", options: .regularExpression)
             .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return raw.isEmpty ? "Aucun résumé disponible." : String(raw.prefix(2000))
     }

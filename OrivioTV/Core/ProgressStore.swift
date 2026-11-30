@@ -131,7 +131,8 @@ struct WatchProgress: Codable, Identifiable, Hashable {
             streamSignature: streamSignature,
             updatedAt: updatedAt,
             syncSource: syncSource,
-            newEpisodeCount: newEpisodeCount
+            newEpisodeCount: newEpisodeCount,
+            newSeasonNumber: newSeasonNumber
         )
     }
 }

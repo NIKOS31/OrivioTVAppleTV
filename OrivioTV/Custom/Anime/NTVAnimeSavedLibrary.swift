@@ -40,19 +40,12 @@ struct NTVAnimeSavedLibrary: View {
         let followed = follows.items(profile: profiles.activeProfileID)
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Text("Reprendre et retrouver mes animés").font(.system(size: 30, weight: .semibold))
                 if !followed.isEmpty {
                     Text("Animés suivis · \(followed.count)").font(.system(size: 30, weight: .semibold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 238), spacing: 28)], spacing: 28) {
                         ForEach(followed) { media in
-                            Button { onSelectFollow(media) } label: {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                        .overlay { RemoteImage(url: media.artwork, maxDimension: 550) }
-                                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    Text(media.displayTitle).font(.system(size: 25, weight: .medium)).lineLimit(2)
-                                }
-                            }
+                            // The season's poster: this one drew no selection at all.
+                            Button { onSelectFollow(media) } label: { NTVAnimePoster(media: media) }
                             .buttonStyle(PlainCardButtonStyle())
                             .accessibilityLabel(media.displayTitle)
                             .accessibilityIdentifier("ntv.anime.followed.\(media.id)")
@@ -61,15 +54,15 @@ struct NTVAnimeSavedLibrary: View {
                     }.focusSection()
                 }
                 if current.isEmpty && followed.isEmpty {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text("Ta liste commence ici").font(.system(size: 36, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Votre liste commence ici").font(.system(size: 34, weight: .semibold))
                         Text("Ouvrez un animé depuis cet espace : votre progression et vos favoris apparaîtront ici.")
                             .font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
                     }
-                    .padding(36).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(NTVDesign.surface, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(.top, 24)
                     .accessibilityIdentifier("ntv.anime.library.empty")
                 } else if !current.isEmpty {
+                    Text("Reprendre et retrouver").font(.system(size: 30, weight: .semibold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 470), spacing: 28)], spacing: 28) {
                         ForEach(current) { entry in
                             Button { onSelect(entry.meta) } label: {
@@ -88,8 +81,11 @@ struct NTVAnimeSavedLibrary: View {
                         }
                     }
                 }
-            }.padding(12)
-        }.padding(.horizontal, -12).padding(.bottom, 48)
+            }
+            .padding([.top, .horizontal], 12)
+            .padding(.bottom, 60)
+        }
+        .padding(.horizontal, -12)
     }
 }
 
@@ -112,7 +108,9 @@ private struct NTVAnimeSavedCard: View {
                         }.frame(height: 5).padding(12)
                     }
                 }
-                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(focused ? 0.9 : 0.1), lineWidth: focused ? 3 : 1) }
+                // Same focus as every nTV poster: lifted with a shadow, no white frame.
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(focused ? 0 : 0.08), lineWidth: 1) }
+                .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 22, y: 12)
             Text(meta.name).font(.system(size: 29, weight: .semibold)).lineLimit(2)
                 .frame(height: 70, alignment: .topLeading)
             Text(progress.map { row in
@@ -121,6 +119,6 @@ private struct NTVAnimeSavedCard: View {
             } ?? "Dans ma bibliothèque")
             .font(.system(size: 25)).foregroundStyle(NTVDesign.textSecondary)
         }
-        .scaleEffect(focused ? 1.025 : 1)
+        .scaleEffect(focused ? 1.05 : 1)
     }
 }

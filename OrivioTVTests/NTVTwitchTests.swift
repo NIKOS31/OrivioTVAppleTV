@@ -3,6 +3,20 @@ import AVFoundation
 @testable import OrivioTV
 
 final class NTVTwitchTests: XCTestCase {
+    func testAudienceIsWrittenInFrenchWithoutAnOrphanDot() throws {
+        func label(_ game: String, _ viewers: Int) throws -> String {
+            let json = "{\"id\":\"1\",\"user_id\":\"1\",\"user_login\":\"a\",\"user_name\":\"A\",\"game_name\":\"\(game)\",\"title\":\"t\",\"viewer_count\":\(viewers),\"thumbnail_url\":\"\"}"
+            return try JSONDecoder().decode(NTVTwitchStream.self, from: Data(json.utf8)).audienceLabel
+        }
+        XCTAssertEqual(try label("Discussion", 42), "Discussion · 42 spectateurs")
+        XCTAssertEqual(try label("Discussion", 1), "Discussion · 1 spectateur")
+        XCTAssertEqual(try label("", 0), "0 spectateur")
+        let large = try label("Jeu", 12345)
+        XCTAssertTrue(large.hasPrefix("Jeu · 12"))
+        XCTAssertTrue(large.hasSuffix("345 spectateurs"))
+        XCTAssertFalse(large.contains("12345"), "Thousands are separated.")
+    }
+
     func testQualityChoicesMatchAdvertisedVideoRenditions() throws {
         let playlist = """
         #EXTM3U

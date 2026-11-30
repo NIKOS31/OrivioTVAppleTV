@@ -296,17 +296,9 @@ private struct DebridKeyEditor: View {
                 // providers support it (RD/PM OAuth device, AD/TB device flows).
                 if provider.supportsQRAuth {
                     Button { showQR = true } label: {
-                        HStack(spacing: OrivioSpacing.sm) {
-                            Image(systemName: "qrcode")
-                            Text("Connexion par code QR")
-                        }
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(theme.palette.onSecondary)
-                        .padding(.horizontal, OrivioSpacing.xl)
-                        .padding(.vertical, OrivioSpacing.md)
-                        .background(Capsule().fill(theme.palette.secondary))
+                        Label("Connexion par code QR", systemImage: "qrcode")
                     }
-                    .buttonStyle(PlainCardButtonStyle())
+                    .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true))
                     Text("ou collez une clé API disponible sur \(provider.keyHint)")
                         .font(.system(size: 20))
                         .foregroundStyle(theme.palette.textTertiary)
@@ -578,17 +570,9 @@ private struct TMDBKeyEditor: View {
                 // The key already lives in a browser tab on the phone. Scanning
                 // beats retyping 32 hex characters on a remote.
                 Button { showQR = true } label: {
-                    HStack(spacing: OrivioSpacing.sm) {
-                        Image(systemName: "qrcode")
-                        Text("Envoyer depuis mon téléphone")
-                    }
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(theme.palette.onSecondary)
-                    .padding(.horizontal, OrivioSpacing.xl)
-                    .padding(.vertical, OrivioSpacing.md)
-                    .background(Capsule().fill(theme.palette.secondary))
+                    Label("Envoyer depuis mon téléphone", systemImage: "qrcode")
                 }
-                .buttonStyle(PlainCardButtonStyle())
+                .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true))
 
                 Text("or type it here")
                     .font(.system(size: 20))

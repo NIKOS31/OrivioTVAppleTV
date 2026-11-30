@@ -218,6 +218,12 @@ struct NTVTwitchStream: Decodable, Identifiable {
     let title: String
     let viewerCount: Int
     let thumbnailURL: String
+    /// "Discussion · 1 234 spectateurs"; a live without a category has no orphan dot.
+    var audienceLabel: String {
+        let count = max(0, viewerCount).formatted(.number.locale(Locale(identifier: "fr_FR")))
+        return [gameName, "\(count) spectateur\(viewerCount > 1 ? "s" : "")"]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
     var previewURL: URL? {
         URL(string: thumbnailURL.replacingOccurrences(of: "{width}", with: "480")
             .replacingOccurrences(of: "{height}", with: "270"))

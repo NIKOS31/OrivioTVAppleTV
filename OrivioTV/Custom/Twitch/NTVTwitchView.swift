@@ -196,7 +196,7 @@ struct NTVTwitchView: View {
                                 playing = .init(login: stream.userLogin, name: stream.userName, title: stream.title)
                             } label: {
                                 NTVTwitchCard(name: stream.userName, title: stream.title,
-                                    subtitle: "\(stream.gameName) · \(stream.viewerCount) spectateurs",
+                                    subtitle: stream.audienceLabel,
                                     thumbnail: stream.previewURL?.absoluteString ?? "", width: width)
                             }
                                 .buttonStyle(PlainCardButtonStyle())
@@ -257,13 +257,16 @@ private struct NTVTwitchCard: View {
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Color(red: 0.65, green: 0.16, blue: 0.19), in: Capsule()).padding(12)
                 }
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(focused ? .white : .white.opacity(0.1), lineWidth: focused ? 2 : 1))
-            Text(name).font(.system(size: 24, weight: .semibold)).lineLimit(1)
-            Text(title).font(.system(size: 20)).foregroundStyle(NTVDesign.textSecondary)
+                // Same focus as every nTV poster: lifted with a shadow, no white frame.
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(focused ? 0 : 0.1), lineWidth: 1))
+                .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 22, y: 12)
+            Text(name).font(.system(size: 26, weight: .semibold)).lineLimit(1)
+            Text(title).font(.system(size: 23)).foregroundStyle(focused ? NTVDesign.textPrimary : NTVDesign.textSecondary)
                 .lineLimit(2, reservesSpace: true)
             Text(subtitle).font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary).lineLimit(1)
         }
         .frame(width: width, alignment: .leading)
+        .scaleEffect(focused ? 1.04 : 1)
         .accessibilityElement(children: .combine)
     }
 }

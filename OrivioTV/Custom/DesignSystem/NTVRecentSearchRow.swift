@@ -26,15 +26,17 @@ struct NTVRecentSearchRow: View {
                     HStack(spacing: 20) {
                         ForEach(queries, id: \.self) { query in
                             Button { onSelect(query) } label: {
+                                // Wide enough for its menu: tvOS opens none on a narrow control.
                                 Label(query, systemImage: "clock.arrow.circlepath")
-                                    .lineLimit(1).frame(maxWidth: 320)
+                                    .lineLimit(1).frame(minWidth: 160, maxWidth: 320)
                             }
                             .buttonStyle(NTVActionButtonStyle())
                             .accessibilityLabel("Rechercher à nouveau : \(query)")
                             .accessibilityIdentifier("ntv.search.recent.query.\(query)")
                             .accessibilityHint("Appui prolongé pour supprimer cette recherche.")
                             .contextMenu {
-                                Button("Supprimer cette recherche", role: .destructive) {
+                                // No destructive role: tvOS refuses to open such a menu.
+                                Button("Supprimer cette recherche", systemImage: "trash") {
                                     history.remove(query, profile: profile)
                                     if history.queries(profile: profile).isEmpty { onFocusSearch() }
                                 }

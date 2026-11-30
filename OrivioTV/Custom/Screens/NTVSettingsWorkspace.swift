@@ -47,19 +47,18 @@ struct NTVSettingsWorkspace: View {
                                 if selected != category { NTVRenderProbe.evaluated(.settingsSelection) }
                                 selected = category
                             } label: {
-                                NTVSettingsCategoryLabel(category: category, selected: selected == category)
+                                NTVSettingsRailLabel(icon: category.icon, title: category.railTitle,
+                                                     selected: selected == category)
                             }
                             .buttonStyle(PlainCardButtonStyle())
                             .focused($focusedCategory, equals: category)
                             .accessibilityIdentifier("ntv.settings.category.\(category.rawValue)")
                         }
                         Button(action: onOpenProfiles) {
-                            Label("Changer de profil", systemImage: "person.2")
-                                .font(.system(size: 22))
-                                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                                .padding(.horizontal, 18)
+                            NTVSettingsRailLabel(icon: "person.2", title: "Changer de profil", selected: false)
                         }
                         .buttonStyle(PlainCardButtonStyle())
+                        .accessibilityIdentifier("ntv.settings.profiles")
                     }
                     .padding(6)
                 }
@@ -97,17 +96,18 @@ struct NTVSettingsWorkspace: View {
     }
 }
 
-private struct NTVSettingsCategoryLabel: View {
+private struct NTVSettingsRailLabel: View {
     @Environment(\.isFocused) private var focused
-    let category: SettingsCategory
+    let icon: String
+    let title: String
     let selected: Bool
 
     var body: some View {
         // Build 59: no grey fills. The open category is bright and bold, the
         // others recede; focus is the solid off-white pill.
         HStack(spacing: 14) {
-            Image(systemName: category.icon).frame(width: 28)
-            Text(category.railTitle).lineLimit(1).minimumScaleFactor(0.8)
+            Image(systemName: icon).frame(width: 28)
+            Text(title).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
         .font(.system(size: 25, weight: focused || selected ? .semibold : .medium))

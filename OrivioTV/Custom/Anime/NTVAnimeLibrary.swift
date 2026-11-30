@@ -61,7 +61,9 @@ final class NTVAnimeFollows: ObservableObject {
     private static func sanitized(_ value: NTVAnimeMedia) -> NTVAnimeMedia {
         NTVAnimeMedia(id: value.id, title: .init(romaji: value.displayTitle, english: nil, native: nil),
             coverImage: .init(large: value.artwork), bannerImage: value.backdrop,
-            description: value.summary, episodes: value.episodes.flatMap { (1...100_000).contains($0) ? $0 : nil },
+            // A few lines are enough in the list: 200 full summaries would weigh
+            // half of the 1 MB tvOS allows for all the app's settings.
+            description: String(value.summary.prefix(600)), episodes: value.episodes.flatMap { (1...100_000).contains($0) ? $0 : nil },
             format: ["TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"].contains(value.format ?? "") ? value.format : nil,
             isAdult: false)
     }

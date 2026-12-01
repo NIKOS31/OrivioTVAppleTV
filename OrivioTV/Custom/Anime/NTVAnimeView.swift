@@ -213,7 +213,7 @@ struct NTVAnimeView: View {
                     }
                 }
                 .focusSection()
-                Text("À l’heure de votre Apple TV. Une diffusion ne garantit pas une source disponible.")
+                Text("À l’heure de votre Apple TV. La diffusion ne garantit pas une source disponible.")
                     .font(.system(size: 24)).foregroundStyle(NTVDesign.textSecondary)
             } else if section == .season {
                 seasonControls

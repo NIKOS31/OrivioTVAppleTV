@@ -124,9 +124,8 @@ struct NTVHomeSpotlight: View {
                         .font(.system(size: titleSize, weight: .semibold))
                         .lineLimit(band == nil ? 2 : 1)
                         .minimumScaleFactor(band == nil ? 0.75 : 0.6)
-                        .accessibilityIdentifier("ntv.spotlight.title")
+                        .ntvUnderBand(band, identifier: "ntv.spotlight.title")
                 }
-                .ntvUnderBand(band)
                 NTVTinted { tint in
                     Text([item.year, item.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))

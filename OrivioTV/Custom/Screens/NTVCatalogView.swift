@@ -724,9 +724,12 @@ final class NTVCatalogBandState: ObservableObject {
 /// What the band names is not also shown, half faded, right under it.
 private struct NTVUnderBand: ViewModifier {
     @ObservedObject var state: NTVCatalogBandState
+    let identifier: String
 
     func body(content: Content) -> some View {
         content
+            // UI tests also list hidden elements: the name follows the display.
+            .accessibilityIdentifier(state.collapsed ? "" : identifier)
             .opacity(state.collapsed ? 0 : 1)
             .animation(PerformanceSettingsStore.shared.motion(.easeOut(duration: 0.2)), value: state.collapsed)
             .accessibilityHidden(state.collapsed)
@@ -734,8 +737,12 @@ private struct NTVUnderBand: ViewModifier {
 }
 
 extension View {
-    @ViewBuilder func ntvUnderBand(_ state: NTVCatalogBandState?) -> some View {
-        if let state { modifier(NTVUnderBand(state: state)) } else { self }
+    @ViewBuilder func ntvUnderBand(_ state: NTVCatalogBandState?, identifier: String = "") -> some View {
+        if let state {
+            modifier(NTVUnderBand(state: state, identifier: identifier))
+        } else {
+            accessibilityIdentifier(identifier)
+        }
     }
 }
 
@@ -777,7 +784,7 @@ private struct NTVCatalogBandSelection: View {
                 .font(.system(size: titleSize, weight: .semibold))
                 .foregroundStyle(NTVDesign.textPrimary)
                 .lineLimit(1)
-                .accessibilityIdentifier("ntv.catalog.band.title")
+                .accessibilityIdentifier(visible ? "ntv.catalog.band.title" : "")
             Text([item?.year, item?.genres?.prefix(2).map(NTVFrench.genre).joined(separator: " · ")]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: metaSize, weight: .medium))

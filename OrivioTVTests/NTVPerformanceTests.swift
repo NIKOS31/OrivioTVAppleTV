@@ -680,9 +680,12 @@ final class NTVPerformanceTests: XCTestCase {
             context.draw(source, in: CGRect(x: 0, y: 0, width: 480, height: 270))
         }
         for (x, y) in [(10, 10), (240, 135), (470, 60), (100, 260), (400, 250)] {
-            let expected = 1 - (1 - opacity(NTVShadeMap.across, (Double(x) + 0.5) / 480))
-                             * (1 - opacity(NTVShadeMap.down, (Double(y) + 0.5) / 270))
-            XCTAssertEqual(Double(pixels[(y * 480 + x) * 4 + 3]) / 255, expected, accuracy: 0.02, "at \(x), \(y)")
+            let across: Double = opacity(NTVShadeMap.across, (Double(x) + 0.5) / 480)
+            let down: Double = opacity(NTVShadeMap.down, (Double(y) + 0.5) / 270)
+            let expected: Double = 1 - (1 - across) * (1 - down)
+            let index: Int = (y * 480 + x) * 4 + 3
+            let drawn = Double(pixels[index]) / 255
+            XCTAssertEqual(drawn, expected, accuracy: 0.02, "at \(x), \(y)")
         }
     }
     @MainActor

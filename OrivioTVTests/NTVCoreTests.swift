@@ -1112,7 +1112,8 @@ final class NTVCoreTests: XCTestCase {
             total += NTVSeekRun.step(10, previous: run.next(forward: true, at: time, window: 0.8), duration: 7200)
             time += 0.3
         }
-        XCTAssertEqual(total, 3 * 10 + 3 * 20 + 3 * 30 + 5 * 60 + 120, accuracy: 0.001)
+        // Three presses of 10 s, three of 20, three of 30, five of 60, one of 120.
+        XCTAssertEqual(total, 600, accuracy: 0.001)
         XCTAssertEqual(run.next(forward: false, at: time, window: 0.8), 0, "Turning back is precise again.")
         XCTAssertEqual(run.next(forward: false, at: time + 5, window: 0.8), 0, "So is a press after a pause.")
         XCTAssertEqual(NTVSeekRun.step(-10, previous: 0, duration: 7200), -10)

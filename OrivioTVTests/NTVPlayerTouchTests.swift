@@ -108,6 +108,26 @@ final class NTVPlayerTouchTests: XCTestCase {
         XCTAssertEqual(model.overlay, .controls)
     }
 
+    /// TV, 1 Dec 2026: a thumb put back on the pad between two gestures is a
+    /// light tap, and it made the bar vanish.
+    func testALightTapNeverHidesTheBar() async throws {
+        let model = try await playingFixture()
+        defer { model.teardown() }
+        model.hideControls()
+        model.remoteTapped()
+        XCTAssertEqual(model.overlay, .controls)
+        model.remoteTapped()
+        XCTAssertEqual(model.overlay, .controls)
+        model.controlsFocusOnBar = true
+        drag(model, points: 400)
+        model.commitScrub()
+        model.remoteTapped()
+        XCTAssertEqual(model.overlay, .controls, "The bar stays a moment after a seek.")
+        XCTAssertTrue(model.isPlaying)
+        for _ in 0..<150 where model.overlay == .controls { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(model.overlay, .none, "And leaves on its own while the film runs.")
+    }
+
     func testOtherTransportKeepsItsExistingIdleCancellation() async throws {
         let model = try await playingFixture()
         defer { model.teardown() }

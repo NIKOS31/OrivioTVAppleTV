@@ -276,6 +276,28 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertFalse(String(decoding: stored, as: UTF8.self).contains("127.0.0.1"))
     }
 
+    @MainActor
+    func testSearchPutsTheTitleFirstAndDropsLookAlikes() {
+        func item(_ name: String) -> MetaItem { MetaItem(id: name, type: "movie", name: name) }
+        func names(_ list: [String], _ query: String) -> [String] {
+            SearchView.relevant(list.map(item), query: query).map(\.name)
+        }
+        XCTAssertEqual(names(["Night at the Museum", "Fool's Paradise", "Fool Night"], "FOOL NIGHT"), ["Fool Night"])
+        XCTAssertEqual(names(["Fool Night", "Fool Nights 2"], "fool ni"), ["Fool Night", "Fool Nights 2"])
+        XCTAssertEqual(names(["Le Seigneur des anneaux : Les Deux Tours", "Les Anneaux"], "seigneur anneaux"),
+                       ["Le Seigneur des anneaux : Les Deux Tours"])
+        XCTAssertEqual(names(["Élite", "Elite Squad", "Autre"], "elite"), ["Élite", "Elite Squad"])
+        XCTAssertEqual(names(["フールナイト", "Night Fool Moon"], "fool night").first, "Night Fool Moon")
+        XCTAssertEqual(names(["Night School", "フールナイト"], "fool night"), ["フールナイト", "Night School"],
+                       "Nothing carries the name: keep all, the translated one first.")
+        XCTAssertEqual(names(["Dune"], ""), ["Dune"])
+        let rows = SearchView.orderedRows([
+            SearchResultRow(title: "Films", items: [item("Night School")]),
+            SearchResultRow(title: "Animés", items: (0..<20).map { item("Titre \($0)") } + [item("FOOL NIGHT")])
+        ], query: "fool night")
+        XCTAssertEqual(rows.map(\.title), ["Animés", "Films"], "Even past the twelfth result.")
+    }
+
     func testEpisodeCountIsSingularAndLeftOutForAFilm() throws {
         func label(_ episodes: String, _ format: String) throws -> String? {
             let json = "{\"id\":1,\"title\":{\"romaji\":\"Test\"},\"episodes\":\(episodes),\"format\":\"\(format)\",\"isAdult\":false}"

@@ -51,14 +51,6 @@ struct AccountView: View {
             }
         }
 
-        var icon: String {
-            switch self {
-            case .orivio: return "person.crop.circle"
-            case .stremio: return "link.circle"
-            case .sync: return "arrow.triangle.2.circlepath"
-            case .backups: return "archivebox"
-            }
-        }
 
         var focus: AccountFocus {
             switch self {
@@ -200,7 +192,7 @@ struct AccountView: View {
                 } label: {
                     AccountNavRow(title: section.title,
                                   subtitle: railSubtitle(section, orivioEmail: orivioEmail),
-                                  systemImage: section.icon,
+                                  connected: railConnected(section, orivioEmail: orivioEmail),
                                   selected: selectedSection == section)
                 }
                 .buttonStyle(PlainCardButtonStyle())
@@ -244,6 +236,14 @@ struct AccountView: View {
         }
     }
 
+    private func railConnected(_ section: AccountSection, orivioEmail: String?) -> Bool {
+        switch section {
+        case .orivio: return orivioEmail != nil
+        case .stremio: return stremio.isSignedIn
+        case .sync, .backups: return false
+        }
+    }
+
     private func detailSubtitle(orivioEmail: String?) -> String {
         switch selectedSection {
         case .orivio:
@@ -270,10 +270,10 @@ struct AccountView: View {
         ].joined(separator: ", ") + "."
     }
 
-    private func actionRow(_ title: String, subtitle: String? = nil, icon: String,
+    private func actionRow(_ title: String, subtitle: String? = nil,
                            focus: AccountFocus, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            SettingsActionRow(title: title, subtitle: subtitle, leadingIcon: icon)
+            SettingsActionRow(title: title, subtitle: subtitle)
         }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focusedControl, equals: focus)
@@ -284,14 +284,14 @@ struct AccountView: View {
     private func orivioActions(signedIn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if signedIn {
-                actionRow("Se déconnecter", icon: "rectangle.portrait.and.arrow.right", focus: .signOut) {
+                actionRow("Se déconnecter", focus: .signOut) {
                     confirmSignOut = true
                 }
             } else {
-                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", icon: "qrcode", focus: .orivioSignIn) {
+                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", focus: .orivioSignIn) {
                     account.startQRLogin()
                 }
-                actionRow("Connexion par e-mail", icon: "envelope", focus: .orivioEmailSignIn) {
+                actionRow("Connexion par e-mail", focus: .orivioEmailSignIn) {
                     beginOrivioEmailSignIn()
                 }
                 if let error = account.errorMessage {
@@ -303,26 +303,26 @@ struct AccountView: View {
 
     private var syncActions: some View {
         VStack(alignment: .leading, spacing: 4) {
-            actionRow(syncing ? "Synchronisation…" : "Synchroniser", icon: "arrow.triangle.2.circlepath", focus: .mergeSync) {
+            actionRow(syncing ? "Synchronisation…" : "Synchroniser", focus: .mergeSync) {
                 runSyncAction(label: "Synchronisation") { sync in
                     await sync.syncNow()
                 }
             }
-            actionRow("Récupérer les changements", icon: "arrow.down.circle", focus: .pullUpdates) {
+            actionRow("Récupérer les changements", focus: .pullUpdates) {
                 runSyncAction(label: "Récupération des changements") { sync in
                     await sync.pullAccountUpdates()
                 }
             }
-            actionRow("Envoyer les données de cette TV", icon: "arrow.up.circle", focus: .pushDevice) {
+            actionRow("Envoyer les données de cette TV", focus: .pushDevice) {
                 runSyncAction(label: "Envoi des données de cette TV") { sync in
                     await sync.pushThisDevice()
                 }
             }
             actionRow(checkingProviders ? "Vérification des fournisseurs…" : "Vérifier les fournisseurs",
-                      subtitle: providerStatus, icon: "waveform.path.ecg", focus: .providerCheck) {
+                      subtitle: providerStatus, focus: .providerCheck) {
                 Task { await runProviderCheck() }
             }
-            actionRow("Effacer l’historique", icon: "trash", focus: .clearHistory) {
+            actionRow("Effacer l’historique", focus: .clearHistory) {
                 confirmClearHistory = true
             }
             .alert("Effacer l’historique ?", isPresented: $confirmClearHistory) {
@@ -343,7 +343,7 @@ struct AccountView: View {
 
     private var backupActions: some View {
         VStack(alignment: .leading, spacing: 4) {
-            actionRow("Exporter une sauvegarde", icon: "square.and.arrow.up", focus: .exportBackup) {
+            actionRow("Exporter une sauvegarde", focus: .exportBackup) {
                 backupText = OrivioLocalBackupService.exportBackup(
                     addonManager: addonManager,
                     plugins: plugins,
@@ -353,7 +353,7 @@ struct AccountView: View {
                 ) ?? ""
                 showBackupExport = true
             }
-            actionRow("Importer une sauvegarde", icon: "square.and.arrow.down", focus: .importBackup) {
+            actionRow("Importer une sauvegarde", focus: .importBackup) {
                 backupImportText = ""
                 backupImportStatus = nil
                 showBackupImport = true
@@ -365,11 +365,10 @@ struct AccountView: View {
     private var stremioActions: some View {
         VStack(alignment: .leading, spacing: 4) {
             if stremio.isSignedIn {
-                actionRow(stremio.isSyncing ? "Synchronisation…" : "Synchroniser Stremio",
-                          icon: "arrow.triangle.2.circlepath", focus: .stremioSync) {
+                actionRow(stremio.isSyncing ? "Synchronisation…" : "Synchroniser Stremio", focus: .stremioSync) {
                     syncStremioNow()
                 }
-                actionRow("Se déconnecter", icon: "rectangle.portrait.and.arrow.right", focus: .stremioDisconnect) {
+                actionRow("Se déconnecter", focus: .stremioDisconnect) {
                     confirmStremioSignOut = true
                 }
                 .alert("Se déconnecter de Stremio ?", isPresented: $confirmStremioSignOut) {
@@ -380,10 +379,10 @@ struct AccountView: View {
                     Button("Annuler", role: .cancel) {}
                 }
             } else {
-                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", icon: "qrcode", focus: .stremioSignIn) {
+                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", focus: .stremioSignIn) {
                     startStremioLogin()
                 }
-                actionRow("Connexion par e-mail", icon: "envelope", focus: .stremioEmailSignIn) {
+                actionRow("Connexion par e-mail", focus: .stremioEmailSignIn) {
                     beginStremioEmailSignIn()
                 }
             }
@@ -516,7 +515,7 @@ struct AccountView: View {
                 ForEach(syncLog.prefix(6)) { entry in
                     AccountSyncLogRow(entry: entry)
                 }
-                actionRow("Effacer les événements", icon: "trash", focus: .clearLog) {
+                actionRow("Effacer les événements", focus: .clearLog) {
                     OrivioSyncDiagnostics.clear()
                     syncLog = []
                     focusedControl = .clearHistory
@@ -845,16 +844,16 @@ private struct AccountNavRow: View {
     @Environment(\.isFocused) private var isFocused
     let title: String
     let subtitle: String
-    let systemImage: String
+    let connected: Bool
     let selected: Bool
 
     var body: some View {
         let ink = SettingsInk(theme: theme, focused: isFocused)
         HStack(spacing: OrivioSpacing.lg) {
-            Image(systemName: systemImage)
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(ink.primary)
-                .frame(width: 36)
+            // Words, not stock pictograms; the open section has its bar.
+            Capsule().fill(ink.primary).frame(width: 4, height: 34)
+                .opacity(selected ? 1 : 0)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 27, weight: .semibold))
@@ -866,6 +865,10 @@ private struct AccountNavRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
+            if connected {
+                Circle().fill(OrivioPrimitives.success).frame(width: 12, height: 12)
+                    .accessibilityLabel("Connecté")
+            }
         }
         .padding(.horizontal, OrivioSpacing.lg)
         .frame(minHeight: 92)

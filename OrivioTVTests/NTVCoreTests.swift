@@ -1082,23 +1082,42 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(target, 120.125, accuracy: 0.001, "Small movement must preserve scene precision.")
     }
 
-    func testTouchScrubFastSwipeRemainsBounded() {
-        // Nuvio maps displacement, not velocity, to the same target from a fixed anchor.
+    func testTouchScrubSpeedsUpAlongTheSwipeAndOverARun() {
+        // Displacement, not velocity, maps to the same target from a fixed anchor.
         for (duration, range) in [(1200.0, 60.0), (1800, 90), (3600, 120)] {
             let half = NTVScrubMotion.position(points: 960, viewportWidth: 1920, anchor: 300, duration: duration)
-            XCTAssertEqual(half, 300 + range / 2, accuracy: 0.001)
+            XCTAssertEqual(half, 300 + range * 0.75, accuracy: 0.001)
             XCTAssertEqual(NTVScrubMotion.position(points: -960, viewportWidth: 1920, anchor: 300, duration: duration),
-                           300 - range / 2, accuracy: 0.001)
+                           max(0, 300 - range * 0.75), accuracy: 0.001)
+            XCTAssertEqual(NTVScrubMotion.position(points: 960, viewportWidth: 1920, anchor: 300, duration: duration, gain: 2),
+                           300 + min(range * 1.5, duration / 3), accuracy: 0.001)
             XCTAssertEqual(NTVScrubMotion.position(points: 960, viewportWidth: 1920, anchor: 300, duration: duration), half,
                            "Repeated samples at the same finger position cannot accumulate another jump.")
         }
     }
 
     func testOneTouchGestureCannotTraverseTheWholeFilm() {
-        XCTAssertEqual(NTVScrubMotion.position(points: 7000, viewportWidth: 1920, anchor: 120, duration: 7200), 240)
+        XCTAssertEqual(NTVScrubMotion.position(points: 7000, viewportWidth: 1920, anchor: 120, duration: 7200), 480)
+        XCTAssertEqual(NTVScrubMotion.position(points: 7000, viewportWidth: 1920, anchor: 0, duration: 7200, gain: 1000), 2400,
+                       "Never more than a third of the film in one gesture.")
         XCTAssertEqual(NTVScrubMotion.position(points: -7000, viewportWidth: 1920, anchor: 120, duration: 7200), 0)
         XCTAssertEqual(NTVScrubMotion.position(points: 1920, viewportWidth: 1920, anchor: 60, duration: 90), 89)
         XCTAssertEqual(NTVScrubMotion.position(points: -1920, viewportWidth: 1920, anchor: 10, duration: 90), 0)
+    }
+
+    func testARunOfPressesSpeedsUpThenStartsOver() {
+        var run = NTVSeekRun()
+        var total = 0.0, time = 0.0
+        for _ in 0..<15 {
+            total += NTVSeekRun.step(10, previous: run.next(forward: true, at: time, window: 0.8), duration: 7200)
+            time += 0.3
+        }
+        XCTAssertEqual(total, 3 * 10 + 3 * 20 + 3 * 30 + 5 * 60 + 120, accuracy: 0.001)
+        XCTAssertEqual(run.next(forward: false, at: time, window: 0.8), 0, "Turning back is precise again.")
+        XCTAssertEqual(run.next(forward: false, at: time + 5, window: 0.8), 0, "So is a press after a pause.")
+        XCTAssertEqual(NTVSeekRun.step(-10, previous: 0, duration: 7200), -10)
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 20, duration: 600), 50, "A short title keeps short steps.")
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 20, duration: 0), 10)
     }
 
     func testTouchScrubRejectsUnknownDurationAndInvalidSamples() {

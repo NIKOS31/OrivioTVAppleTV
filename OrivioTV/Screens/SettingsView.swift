@@ -550,9 +550,11 @@ struct SettingsRowBackground: View {
 
     var body: some View {
         if theme.palette.id == NTVDesign.palette.id {
+            // Opacity 0 draws nothing: a clear shadow was a blur per row at rest.
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(isFocused ? NTVDesign.textPrimary : Color.clear)
-                .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 14, y: 6)
+                .fill(NTVDesign.textPrimary)
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                .opacity(isFocused ? 1 : 0)
         } else {
             RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous)
                 .fill(isFocused ? theme.palette.focusBackground : Color.clear)
@@ -572,7 +574,9 @@ struct DetailScaffold<Content: View>: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: OrivioSpacing.xl) {
+            // Lazy: opening a section built all of it in one frame, 53 fps on
+            // the owner's TV (1 Dec 2026). Only the groups on screen are built.
+            LazyVStack(alignment: .leading, spacing: OrivioSpacing.xl) {
                 SettingsDetailHeader(title: title, subtitle: subtitle)
                     .padding(.bottom, OrivioSpacing.xs)
                 content

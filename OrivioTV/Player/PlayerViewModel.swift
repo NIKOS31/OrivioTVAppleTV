@@ -957,7 +957,7 @@ final class PlayerViewModel: ObservableObject {
     @Published private(set) var isPlaying = false {
         didSet {
             guard isPlaying != oldValue else { return }
-            if isPlaying, overlay == .controls { restartHideTimer() }
+            if isPlaying, overlay == .controls || overlay == .pauseInfo { restartHideTimer() }
             // Keep the screen awake ONLY while actually playing. When paused,
             // browsing, or after the player closes, the idle timer must be
             // re-enabled or the Apple TV never shows its screensaver or sleeps
@@ -6459,8 +6459,13 @@ final class PlayerViewModel: ObservableObject {
     private var infoTabsAtTouchStart = false
     private var ntvTouchStartedOnTimeline = false
     private var ntvTouchAnchor: Double?
+    private var ntvSwipeRun = NTVSeekRun()
+    /// Set by the first sample of a contact that moves the target.
+    private var ntvSwipeGain: Double?
+    private var ntvPressRun = NTVSeekRun()
 
     func remoteTouchBegan() {
+        ntvSwipeGain = nil
         debug("touch ↓")
         infoTabsAtTouchStart = infoFocusOnTabs
         ntvTouchStartedOnTimeline = usesNTVControls && controlsFocusOnBar
@@ -6618,9 +6623,15 @@ final class PlayerViewModel: ObservableObject {
         scrubLastDx = dx
         guard let target = scrubValue, !wheelEngaged else { return }
         if usesNTVControls, ntvTouchAnchor == nil { ntvTouchAnchor = target }
+        if usesNTVControls, dx != 0 {
+            let now = ProcessInfo.processInfo.systemUptime
+            if ntvSwipeGain == nil {
+                ntvSwipeGain = NTVSeekRun.swipeGain(ntvSwipeRun.next(forward: dx > 0, at: now, window: 1.2))
+            } else { ntvSwipeRun.touch(at: now) }
+        }
         let clamped = usesNTVControls
             ? NTVScrubMotion.position(points: Double(dx), viewportWidth: Double(UIScreen.main.bounds.width),
-                                     anchor: ntvTouchAnchor ?? target, duration: duration)
+                                     anchor: ntvTouchAnchor ?? target, duration: duration, gain: ntvSwipeGain ?? 1)
             : max(0, min(target + Double(inc) * secondsPerPoint,
                          duration > 0 ? duration - 1 : target + Double(inc) * secondsPerPoint))
         scrubDragInContact = true
@@ -7026,14 +7037,17 @@ final class PlayerViewModel: ObservableObject {
     ///
     /// A tap only ever SHOWS: nothing hides the menu or the scrub except the
     /// auto-hide timer and Back.
-    private func remoteTapped() {
+    func remoteTapped() {
         guard acceptsTransportInput, !isScrubbing else { return }
         switch overlay {
         case .none:
             debug("tap:show")
             showControls()
         case .controls, .pauseInfo:
-            if usesNTVControls { hideControls(); return }
+            // It also hid the transport, and every thumb put back on the pad
+            // between two gestures counts as a tap: the bar vanished after
+            // each seek (owner's TV, 1 Dec 2026). Back and the timer hide it.
+            if usesNTVControls { restartHideTimer(); return }
             // Infuse: a touch with the transport up swaps the elapsed /
             // remaining figures for the wall-clock start and end times (and
             // back). The next time the controls come up they read elapsed /
@@ -7112,7 +7126,10 @@ final class PlayerViewModel: ObservableObject {
         // off" surprise as the sweep this replaced. The debounce still gathers
         // a run into ONE seek; it just adds up honestly now.
         if usesNTVControls {
-            guard let target = ntvAccumulatedSeek.append(base, position: position, duration: duration,
+            // A run of presses speeds up (owner's request, 1 Dec 2026).
+            let previous = ntvPressRun.next(forward: base > 0, at: now.timeIntervalSinceReferenceDate, window: 0.8)
+            let step = gesture ? base : NTVSeekRun.step(base, previous: previous, duration: duration)
+            guard let target = ntvAccumulatedSeek.append(step, position: position, duration: duration,
                                                         at: now.timeIntervalSinceReferenceDate) else { return }
             pendingSeekDelta = target - position
         } else {
@@ -7214,11 +7231,17 @@ final class PlayerViewModel: ObservableObject {
     func restartHideTimer() {
         hideControlsTask?.cancel()
         hideControlsTask = Task { [weak self] in
+            let started = self?.position ?? 0
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            guard !Task.isCancelled, let self, !isExiting, overlay == .controls else { return }
-            guard NTVTransportIdlePolicy.canHide(playing: isPlaying, buffering: isBuffering,
+            guard !Task.isCancelled, let self, !isExiting,
+                  overlay == .controls || overlay == .pauseInfo else { return }
+            // The picture itself is the proof: after a seek an engine can leave
+            // "buffering", "paused" or a resume target behind while the film
+            // runs, and the bar then stayed for good.
+            let moving = !pauseIntent && (2...8).contains(position - started)
+            guard NTVTransportIdlePolicy.canHide(playing: isPlaying || moving, buffering: isBuffering && !moving,
                 switching: isSwitchingSource, scrubbing: isScrubbing,
-                seeking: pendingSeekDelta != 0 || pendingResume != nil) else {
+                seeking: pendingSeekDelta != 0 || (pendingResume != nil && !moving)) else {
                 restartHideTimer()
                 return
             }
@@ -7620,9 +7643,11 @@ final class PlayerViewModel: ObservableObject {
         nudgeSeek(forward ? Double(settings.skipSeconds) : -Double(settings.skipSeconds))
     }
 
-    /// Repeated remote presses retain the configured skip, without acceleration.
+    /// One press is one configured skip; a run of presses speeds up.
     func stepNTVScrub(forward: Bool) {
-        scrubJump((forward ? 1 : -1) * Double(settings.skipSeconds))
+        let previous = ntvPressRun.next(forward: forward, at: ProcessInfo.processInfo.systemUptime, window: 0.9)
+        scrubJump(NTVSeekRun.step((forward ? 1 : -1) * Double(settings.skipSeconds),
+                                  previous: previous, duration: duration))
     }
 
     // The fast-forward / rewind SCAN transport was removed here.

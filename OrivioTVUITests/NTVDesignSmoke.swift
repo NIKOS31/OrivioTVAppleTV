@@ -2005,8 +2005,10 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertNotEqual(adjustedPosition.label, first, "Right must move the seek preview before committing.")
         let repeatedStart = seconds(adjustedPosition.label)
         for _ in 0..<8 { remote.press(.right) }
-        XCTAssertLessThanOrEqual(seconds(position.label) - repeatedStart, 81,
-                                 "Rapid presses must never accelerate into minute-sized jumps.")
+        // Owner's request (1 Dec 2026): a run of presses speeds up, within bounds.
+        let repeated = seconds(position.label) - repeatedStart
+        XCTAssertGreaterThanOrEqual(repeated, 79, "No press of the run may be lost.")
+        XCTAssertLessThanOrEqual(repeated, 241, "A run of eight presses must stay bounded.")
         capture("ntv-player-seek-preview")
         remote.press(.menu)
         XCTAssertTrue(play.waitForExistence(timeout: 8))

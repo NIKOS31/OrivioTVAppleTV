@@ -322,6 +322,9 @@ struct SearchView: View {
     var animeContext = false
     @FocusState private var searchFieldFocused: Bool
 
+    private struct RelevantInputs: Equatable { let items: [MetaItem]; let query: String }
+    @State private var relevantMemo = NTVMemo<RelevantInputs, [MetaItem]>()
+
     private var usesNTVLayout: Bool { theme.palette.id == NTVDesign.palette.id }
     private var contentInset: CGFloat { usesNTVLayout ? NTVViewport.horizontalInset : OrivioSpacing.huge }
 
@@ -360,7 +363,11 @@ struct SearchView: View {
     private func searchContent(availableWidth: CGFloat?) -> some View {
         let profile = ProfileScopedDefaults.activeProfileID
         let presentation = NTVRenderProbe.measure(.searchPartition) {
-            let results = viewModel.results
+            // Through the add-on's own search inside Animés: titles differ there.
+            let results = animeContext ? viewModel.results : relevantMemo(RelevantInputs(
+                items: viewModel.results, query: viewModel.query)) {
+                Self.relevant(viewModel.results, query: viewModel.query)
+            }
             let trending = viewModel.trending.filter { animeContext || !NTVAnimeLibrary.shared.contains($0, profile: profile) }
             // Main search: anime get their own row instead of being dropped.
             let anime = animeContext ? [] : results.filter { NTVAnimeLibrary.shared.contains($0, profile: profile) }
@@ -504,20 +511,44 @@ struct SearchView: View {
             .map { $0.row }
     }
 
-    /// How closely the best title in `items` matches the query: 3 exact,
-    /// 2 starts with it, 1 contains it, 0 otherwise. Accents and case ignored.
+    /// How closely the best title in `items` matches the query.
     static func matchScore(_ items: [MetaItem], query: String) -> Int {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        guard !needle.isEmpty else { return 0 }
+        let words = Self.words(query)
         var best = 0
-        for item in items.prefix(12) {
-            let name = item.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            let score = name == needle ? 3 : name.hasPrefix(needle) ? 2 : name.contains(needle) ? 1 : 0
-            best = max(best, score)
-            if best == 3 { break }
-        }
+        for item in items where best < 4 { best = max(best, matchScore(item.name, words: words)) }
         return best
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// 4 the title itself, 3 begins with it, 2 has every word, 1 shares nothing
+    /// (a translated title the add-on found by another name), 0 shares only some
+    /// of the words: the noise of fuzzy catalogues. The last word may be unfinished.
+    private static func matchScore(_ name: String, words: [String]) -> Int {
+        guard let last = words.last else { return 0 }
+        let title = Self.words(name)
+        if title == words { return 4 }
+        if title.count >= words.count, Array(title.prefix(words.count - 1)) == Array(words.dropLast()),
+           title[words.count - 1].hasPrefix(last) { return 3 }
+        let found = words.dropLast().filter(title.contains).count + (title.contains { $0.hasPrefix(last) } ? 1 : 0)
+        return found == words.count ? 2 : found == 0 ? 1 : 0
+    }
+
+    /// Closest titles first. Once a title carries the searched name, the ones
+    /// that only look like it are left out: "FOOL NIGHT" brought rows of films
+    /// with "night" in them above the anime itself (owner's TV, 1 Dec 2026).
+    static func relevant(_ items: [MetaItem], query: String) -> [MetaItem] {
+        let words = Self.words(query)
+        guard !words.isEmpty else { return items }
+        let scored = items.enumerated().map { (index: $0.offset, item: $0.element, score: matchScore($0.element.name, words: words)) }
+        let best = scored.map(\.score).max() ?? 0
+        let floor = best >= 3 ? 2 : best == 2 ? 1 : 0
+        return scored.filter { $0.score >= floor }
+            .sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
+            .map(\.item)
     }
 
     /// One titled horizontal row of results, its own focus section so Up/Down

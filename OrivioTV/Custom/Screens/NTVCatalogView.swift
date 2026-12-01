@@ -746,14 +746,11 @@ private struct NTVCatalogBandScrim: View {
     let darkEdge: UnitPoint
 
     var body: some View {
-        NTVTinted { tint in
-            let shade = tint?.deep ?? NTVDesign.background
+        NTVTinted(fades: true) { tint in
             // Opaque where the shelves are cut, so the cut itself is never seen.
-            LinearGradient(stops: [.init(color: shade, location: 0),
-                                   .init(color: shade.opacity(0.74), location: 0.28),
-                                   .init(color: shade.opacity(0.28), location: 0.64),
-                                   .init(color: shade.opacity(0), location: 1)],
-                           startPoint: darkEdge, endPoint: darkEdge == .top ? .bottom : .top)
+            Image(uiImage: NTVShadeMap.edge).resizable()
+                .foregroundStyle(tint?.deep ?? NTVDesign.background)
+                .rotationEffect(.degrees(darkEdge == .top ? 0 : 180))
         }
             // Past the screen edges, so the shade has no vertical border.
             .padding(.horizontal, -300)

@@ -165,27 +165,30 @@ struct NTVArtworkTint: Equatable, Sendable {
 struct NTVTintObserver<Content: View>: View {
     @ObservedObject var store: NTVCanvasTint
     @ObservedObject private var performance = PerformanceSettingsStore.shared
+    let fades: Bool
     @ViewBuilder let content: (NTVArtworkTint?) -> Content
 
-    init(store: NTVCanvasTint, @ViewBuilder content: @escaping (NTVArtworkTint?) -> Content) {
+    /// Only the page shades fade: a text would be drawn again on every frame.
+    init(store: NTVCanvasTint, fades: Bool = false, @ViewBuilder content: @escaping (NTVArtworkTint?) -> Content) {
         self.store = store
+        self.fades = fades
         self.content = content
     }
 
     var body: some View {
         let tint = performance.settings.lumiere ? store.value : nil
-        // No fade: redrawing two full-screen gradients while the picture
-        // dissolves cost frames on Left/Right (bench run 46305416869).
-        content(tint).animation(nil, value: tint)
+        content(tint)
+            .animation(fades && performance.lumiereFadeEffective ? .easeOut(duration: 0.3) : nil, value: tint)
     }
 }
 
 /// Reads the current page's colour; neutral where no canvas is installed.
 struct NTVTinted<Content: View>: View {
     @Environment(\.ntvBackdropCanvas) private var canvas
+    var fades = false
     @ViewBuilder let content: (NTVArtworkTint?) -> Content
     var body: some View {
-        if let canvas { NTVTintObserver(store: canvas.tint, content: content) } else { content(nil) }
+        if let canvas { NTVTintObserver(store: canvas.tint, fades: fades, content: content) } else { content(nil) }
     }
 }
 
@@ -227,26 +230,42 @@ struct NTVTinted<Content: View>: View {
     func clear() { pending?.cancel(); images = [:]; url = nil; NTVCanvasTint.forget() }
 }
 
-/// Dark under the titles, open on the right; a shade at the top keeps the
-/// page controls readable on bright artwork.
+/// Page shades drawn once as opacity maps: the fade then changes one colour
+/// instead of two full-screen gradients, whose fade cost frames on Left/Right
+/// (bench run 46305416869).
+@MainActor enum NTVShadeMap {
+    typealias Stop = (opacity: CGFloat, location: CGFloat)
+
+    /// Dark under the titles, open on the right; a shade at the top keeps the
+    /// page controls readable on bright artwork.
+    static let across: [Stop] = [(0.94, 0), (0.84, 0.28), (0.62, 0.48), (0.34, 0.68), (0.18, 0.84), (0.12, 1)]
+    static let down: [Stop] = [(0.50, 0), (0.22, 0.18), (0.34, 0.36), (0.78, 0.62), (0.98, 1)]
+    static let canvas = map(width: 480, height: 270, across: across, down: down)
+    /// Dark at the top, for the catalog band.
+    static let edge = map(width: 4, height: 256, across: [], down: [(1, 0), (0.74, 0.28), (0.28, 0.64), (0, 1)])
+
+    private static func map(width: CGFloat, height: CGFloat, across: [Stop], down: [Stop]) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            for (stops, end) in [(across, CGPoint(x: width, y: 0)), (down, CGPoint(x: 0, y: height))] {
+                let colours = stops.map { UIColor(white: 0, alpha: $0.opacity).cgColor } as CFArray
+                guard !stops.isEmpty,
+                      let gradient = CGGradient(colorsSpace: nil, colors: colours, locations: stops.map { $0.location })
+                else { continue }
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: end, options: [])
+            }
+        }
+        return image.withRenderingMode(.alwaysTemplate)
+    }
+}
+
 private struct NTVCanvasShade: View {
     let colour: Color
     var body: some View {
-        ZStack {
-            LinearGradient(stops: [.init(color: colour.opacity(0.94), location: 0),
-                                   .init(color: colour.opacity(0.84), location: 0.28),
-                                   .init(color: colour.opacity(0.62), location: 0.48),
-                                   .init(color: colour.opacity(0.34), location: 0.68),
-                                   .init(color: colour.opacity(0.18), location: 0.84),
-                                   .init(color: colour.opacity(0.12), location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-            LinearGradient(stops: [.init(color: colour.opacity(0.50), location: 0),
-                                   .init(color: colour.opacity(0.22), location: 0.18),
-                                   .init(color: colour.opacity(0.34), location: 0.36),
-                                   .init(color: colour.opacity(0.78), location: 0.62),
-                                   .init(color: colour.opacity(0.98), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-        }
+        Image(uiImage: NTVShadeMap.canvas).resizable().foregroundStyle(colour)
     }
 }
 
@@ -263,7 +282,7 @@ struct NTVCanvasBackdrop: View {
                                 maxPixels: PerformanceProfile.backdropPixelCap,
                                 onImage: { await canvas.tint.learn($0, for: url) })
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                    NTVTintObserver(store: canvas.tint) { NTVCanvasShade(colour: $0?.deep ?? NTVDesign.background) }
+                    NTVTintObserver(store: canvas.tint, fades: true) { NTVCanvasShade(colour: $0?.deep ?? NTVDesign.background) }
                 }
             }
         }

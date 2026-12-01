@@ -61,6 +61,13 @@ struct PerformanceSettingsDetail: View {
                 )
                 .accessibilityIdentifier("ntv.performance.lumiere")
                 PerfToggleRow(
+                    icon: "paintpalette",
+                    title: "Fondu de la couleur",
+                    subtitle: "Passer en douceur d’une couleur à l’autre. Désactivé : changer la couleur d’un coup.",
+                    isOn: s.lumiereFade
+                )
+                .accessibilityIdentifier("ntv.performance.lumiereFade")
+                PerfToggleRow(
                     icon: "square.stack.3d.forward.dottedline",
                     title: "Fondu des illustrations",
                     subtitle: "Afficher un fondu lorsque le titre change. Désactivé : changer le fond instantanément pour alléger la navigation.",

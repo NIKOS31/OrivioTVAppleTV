@@ -644,6 +644,7 @@ final class NTVPerformanceTests: XCTestCase {
     func testLumiereSwitchDefaultsOnAndPerformanceModeNeverEnablesTheTilt() throws {
         let older = try JSONDecoder().decode(PerformanceSettingsStore.Settings.self, from: Data(#"{"heroBackdrop":true}"#.utf8))
         XCTAssertTrue(older.lumiere, "A save from before the switch keeps Lumière.")
+        XCTAssertTrue(older.lumiereFade)
         var off = PerformanceSettingsStore.Settings()
         off.lumiere = false
         XCTAssertFalse(try JSONDecoder().decode(PerformanceSettingsStore.Settings.self, from: JSONEncoder().encode(off)).lumiere)
@@ -653,10 +654,36 @@ final class NTVPerformanceTests: XCTestCase {
         store.settings = PerformanceSettingsStore.Settings()
         store.setMaxPerformance(true)
         XCTAssertFalse(store.settings.lumiere)
+        XCTAssertFalse(store.settings.lumiereFade)
         XCTAssertTrue(store.isMaxPerformance)
         store.setMaxPerformance(false)
         XCTAssertTrue(store.settings.lumiere)
         XCTAssertFalse(store.settings.cardParallax, "The tilt stays the viewer's own choice.")
+    }
+    @MainActor
+    func testTheShadeMapKeepsTheTwoGradientsItReplaced() throws {
+        func opacity(_ stops: [NTVShadeMap.Stop], _ at: Double) -> Double {
+            let next = stops.firstIndex { Double($0.location) >= at } ?? stops.count - 1
+            guard next > 0 else { return Double(stops[0].opacity) }
+            let a = stops[next - 1], b = stops[next]
+            let t = (at - Double(a.location)) / Double(b.location - a.location)
+            return Double(a.opacity) + t * Double(b.opacity - a.opacity)
+        }
+        let source = try XCTUnwrap(NTVShadeMap.canvas.cgImage)
+        XCTAssertEqual([source.width, source.height], [480, 270])
+        var pixels = [UInt8](repeating: 0, count: 480 * 270 * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 480, height: 270,
+                                                  bitsPerComponent: 8, bytesPerRow: 480 * 4,
+                                                  space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(source, in: CGRect(x: 0, y: 0, width: 480, height: 270))
+        }
+        for (x, y) in [(10, 10), (240, 135), (470, 60), (100, 260), (400, 250)] {
+            let expected = 1 - (1 - opacity(NTVShadeMap.across, (Double(x) + 0.5) / 480))
+                             * (1 - opacity(NTVShadeMap.down, (Double(y) + 0.5) / 270))
+            XCTAssertEqual(Double(pixels[(y * 480 + x) * 4 + 3]) / 255, expected, accuracy: 0.02, "at \(x), \(y)")
+        }
     }
     @MainActor
     func testArtworkTintIgnoresALateImageAndReturnsToNeutral() async {

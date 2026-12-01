@@ -66,6 +66,8 @@ final class PerformanceSettingsStore: ObservableObject {
         var heroCrossfade = true
         /// Lumière: the page takes the colour of the title shown.
         var lumiere = true
+        /// The colour drifts to the next title's instead of switching.
+        var lumiereFade = true
         /// Soft drop shadows under posters and cards.
         var cardShadows = true
         /// Cards spring slightly larger when focused.
@@ -100,7 +102,7 @@ final class PerformanceSettingsStore: ObservableObject {
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case heroBackdrop, heroCrossfade, lumiere, cardShadows, focusZoom, cardParallax, showHoldProbe
+            case heroBackdrop, heroCrossfade, lumiere, lumiereFade, cardShadows, focusZoom, cardParallax, showHoldProbe
             case artworkPrefetch, artworkFadeIn
             case sidebarAnimation, buttonAnimations, showFPSOverlay, showPlayerDiagnostics
             case collectionGifQuality
@@ -114,6 +116,7 @@ final class PerformanceSettingsStore: ObservableObject {
             heroBackdrop = (try? c.decode(Bool.self, forKey: .heroBackdrop)) ?? true
             heroCrossfade = (try? c.decode(Bool.self, forKey: .heroCrossfade)) ?? true
             lumiere = (try? c.decode(Bool.self, forKey: .lumiere)) ?? true
+            lumiereFade = (try? c.decode(Bool.self, forKey: .lumiereFade)) ?? true
             cardShadows = (try? c.decode(Bool.self, forKey: .cardShadows)) ?? true
             focusZoom = (try? c.decode(Bool.self, forKey: .focusZoom)) ?? true
             cardParallax = (try? c.decode(Bool.self, forKey: .cardParallax)) ?? false
@@ -141,6 +144,7 @@ final class PerformanceSettingsStore: ObservableObject {
     // Reduce Motion. Call sites that gate an animation read these instead of
     // `settings.x` so the system setting is honored in one place.
     var heroCrossfadeEffective: Bool { settings.heroCrossfade && !reduceMotion }
+    var lumiereFadeEffective: Bool { settings.lumiereFade && !reduceMotion }
     var focusZoomEffective: Bool { settings.focusZoom && !reduceMotion }
     var sidebarAnimationEffective: Bool { settings.sidebarAnimation && !reduceMotion }
     var buttonAnimationsEffective: Bool { settings.buttonAnimations && !reduceMotion }
@@ -189,7 +193,7 @@ final class PerformanceSettingsStore: ObservableObject {
         let v = !on
         var s = settings
         s.heroBackdrop = v; s.heroCrossfade = v; s.cardShadows = v
-        s.focusZoom = v; s.artworkFadeIn = v; s.lumiere = v
+        s.focusZoom = v; s.artworkFadeIn = v; s.lumiere = v; s.lumiereFade = v
         // Leaving the mode must not turn on the one effect that is off by
         // default for costing frames on every model.
         if on { s.cardParallax = false }
@@ -228,6 +232,7 @@ final class PerformanceSettingsStore: ObservableObject {
             // animation/composite cost. Focus is still clear via rings/borders.
             s.cardShadows = false
             s.heroCrossfade = false
+            s.lumiereFade = false
             s.focusZoom = false
             s.artworkFadeIn = false
             s.sidebarAnimation = false

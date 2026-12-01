@@ -4511,7 +4511,11 @@ final class PlayerViewModel: ObservableObject {
             options.maxBufferDuration = min(options.maxBufferDuration, 12)   // see the KSOptions cap
             socketBuffer = min(socketBuffer, 2 << 20)
         } else if PerformanceProfile.isMidPower {   // ~3 GB (4K gen 1/2)
-            options.maxBufferDuration = min(options.maxBufferDuration, 12)
+            // The cap protects memory, and a light file does not threaten it: 12 s
+            // of a 2 GB episode is 9 MB. Held there, every file refilled each
+            // 6 s and a short Wi-Fi dip could stop the picture.
+            let ceiling: TimeInterval = tier == .small ? 45 : tier == .medium ? 24 : 12
+            options.maxBufferDuration = min(options.maxBufferDuration, ceiling)
             socketBuffer = min(socketBuffer, 4 << 20)
         }
 

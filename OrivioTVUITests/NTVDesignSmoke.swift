@@ -106,6 +106,50 @@ final class NTVDesignSmoke: XCTestCase {
         capture("ntv-home-recommendations-with-backdrop-disabled")
     }
 
+    /// Settings build their groups lazily since the Christmas build (53 fps on the
+    /// owner's TV). A lazy stack releases groups off screen, and on tvOS a run of
+    /// Up presses can then find nothing above and leave the pane. It must not.
+    func testSettingsPlaybackRunOfUpPressesStaysInThePane() {
+        continueAfterFailure = false
+        executionTimeAllowance = 300
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        openMainDestination("3", in: app, enterContent: false)
+        focusVertically(app.buttons["ntv.settings.category.playback"], in: app)
+        remote.press(.select)
+        remote.press(.right)
+        let first = app.buttons["ntv.settings.resumePrompt"]
+        focusVertically(first, in: app)
+        func current() -> String {
+            let element = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            return element.exists ? element.identifier + "|" + element.label : ""
+        }
+        var trail = [current()]
+        var still = 0
+        while trail.count < 90, still < 2 {
+            remote.press(.down)
+            Thread.sleep(forTimeInterval: 0.6)
+            let now = current()
+            XCTAssertFalse(now.isEmpty)
+            if now == trail.last { still += 1 } else { still = 0; trail.append(now) }
+        }
+        XCTAssertGreaterThan(trail.count, 15, "The playback pane must be long enough to release its first groups.")
+        XCTAssertFalse(first.exists && first.isHittable, "The first group must be off screen before the climb.")
+        capture("ntv-settings-playback-bottom")
+        for _ in 1..<trail.count { remote.press(.up) }
+        Thread.sleep(forTimeInterval: 1)
+        let landed = current()
+        capture("ntv-settings-playback-after-up-run")
+        XCTAssertTrue(trail.contains(landed), "A run of Up presses left the playback settings for \(landed).")
+        focusVertically(first, in: app)
+    }
+
     private func openMainDestination(_ destination: String, in app: XCUIApplication, enterContent: Bool = true) {
         let remote = XCUIRemote.shared
         let navigation = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.navigation."))

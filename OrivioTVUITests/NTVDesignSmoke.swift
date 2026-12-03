@@ -219,6 +219,49 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(after, before, "Moving between loaded shelves must not recompute the whole catalog body.")
     }
 
+    /// Owner's TV (3 Dec 2026): Up/Down in the side rail drops to 48 fps. A
+    /// measurement, not yet a rule: how often each rail step recomputes the
+    /// page behind it. The fix, if any, comes with the assertion.
+    func testMeasureCatalogBodyWorkPerRailStep() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvCatalogCategoriesDemo",
+            "-ntvRowLayoutFixture", "-ntvCatalogThreeRowsFixture", "-ntvCatalogEvaluationFixture",
+            "-orivio.diag.capture.v1", "YES"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let first = app.buttons["ntv.poster.movie.fixture.catalog.fixture-row-0.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        let movies = app.buttons["ntv.navigation.5"]
+        for _ in 0..<3 {
+            if movies.hasFocus { break }
+            remote.press(.menu)
+            if focused(movies, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(movies, timeout: 5))
+        let heading = app.staticTexts["ntv.catalog.movie.heading"]
+        let before = try XCTUnwrap(Int(heading.value as? String ?? ""))
+        let rail = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true",
+                                                    "ntv.navigation."))
+        var steps = 0
+        for direction in [XCUIRemote.Button.down, .up, .down, .up, .down, .up] {
+            remote.press(direction)
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(rail.firstMatch.exists, "Each step stays in the rail.")
+            steps += 1
+        }
+        XCTAssertTrue(focused(movies, timeout: 5))
+        let after = try XCTUnwrap(Int(heading.value as? String ?? ""))
+        let counts = XCTAttachment(string: "catalogBodyBefore=\(before); catalogBodyAfter=\(after); railSteps=\(steps)")
+        counts.name = "ntv-catalog-body-per-rail-step"
+        counts.lifetime = .keepAlways
+        add(counts)
+        print("NTV-RAIL-MEASURE catalogBody +\(after - before) for \(steps) rail steps")
+    }
+
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -9,6 +9,14 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac for this run only; Apple silicon unless the owner agreed to Intel
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -20,8 +28,10 @@ concurrency:
 jobs:
   build:
     name: Device and simulator builds
-    runs-on: macos-26
-    timeout-minutes: 120
+    # Push runs always take Apple silicon. Intel builds the same Apple TV
+    # binary but runs the simulator about twice as slowly, hence its longer cap.
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 180 || 120 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       XCODEGEN_VERSION: '2.46.0'

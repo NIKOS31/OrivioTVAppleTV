@@ -498,16 +498,19 @@ struct SearchView: View {
         .focusSection()
     }
 
-    /// Non-empty result rows, the one holding the closest title first; equal
-    /// scores keep the given order (Films, Séries, Animés).
+    /// Non-empty result rows, the one holding the closest title first. On equal
+    /// scores Animés leads, then the given order (Films, Séries): the catalogues
+    /// also list an anime under its film or series entry, so "FOOL NIGHT" tied
+    /// and came third (owner's TV, 3 Dec 2026).
     static func orderedRows(_ rows: [SearchResultRow], query: String) -> [SearchResultRow] {
         let scored = rows.enumerated()
             .filter { !$0.element.items.isEmpty }
-            .map { entry -> (index: Int, row: SearchResultRow, score: Int) in
-                (entry.offset, entry.element, matchScore(entry.element.items, query: query))
+            .map { entry -> (rank: Int, row: SearchResultRow, score: Int) in
+                (entry.element.title == "Animés" ? -1 : entry.offset, entry.element,
+                 matchScore(entry.element.items, query: query))
             }
         return scored
-            .sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
+            .sorted { $0.score == $1.score ? $0.rank < $1.rank : $0.score > $1.score }
             .map { $0.row }
     }
 

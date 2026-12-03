@@ -12,16 +12,7 @@ struct NTVRecentSearchRow: View {
         let queries = history.queries(profile: profile)
         if !queries.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 28) {
-                    Text("Recherches récentes").font(.system(size: 29, weight: .semibold))
-                    Spacer()
-                    Button("Tout effacer") {
-                        onFocusSearch()
-                        history.clear(profile: profile)
-                    }
-                        .buttonStyle(NTVActionButtonStyle())
-                        .accessibilityIdentifier("ntv.search.recent.clear")
-                }
+                Text("Recherches récentes").font(.system(size: 29, weight: .semibold))
                 ScrollView(.horizontal) {
                     HStack(spacing: 20) {
                         ForEach(queries, id: \.self) { query in
@@ -42,6 +33,14 @@ struct NTVRecentSearchRow: View {
                                 }
                             }
                         }
+                        // Last in the row: Down from the field lands on the
+                        // latest search, not on this (owner's TV, 3 Dec 2026).
+                        Button("Tout effacer") {
+                            onFocusSearch()
+                            history.clear(profile: profile)
+                        }
+                        .buttonStyle(NTVActionButtonStyle())
+                        .accessibilityIdentifier("ntv.search.recent.clear")
                     }.padding(8)
                 }
                 .scrollIndicators(.hidden)
@@ -49,9 +48,8 @@ struct NTVRecentSearchRow: View {
                 // A horizontal ScrollView otherwise takes all remaining
                 // height from Search's VStack and squeezes out the posters.
                 .frame(height: 98)
-                // Full-width section: the queries sit at the leading edge, so
-                // Down from Clear all (trailing) found nothing below it and
-                // skipped them for the posters.
+                // Full-width section: Down from the Discover button (trailing)
+                // must not skip the history for the posters.
                 .focusSection()
             }
             .focusSection()

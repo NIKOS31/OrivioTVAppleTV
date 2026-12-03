@@ -296,6 +296,13 @@ final class NTVAnimeTests: XCTestCase {
             SearchResultRow(title: "Animés", items: (0..<20).map { item("Titre \($0)") } + [item("FOOL NIGHT")])
         ], query: "fool night")
         XCTAssertEqual(rows.map(\.title), ["Animés", "Films"], "Even past the twelfth result.")
+        let tied = SearchView.orderedRows([
+            SearchResultRow(title: "Films", items: [item("Fool Night")]),
+            SearchResultRow(title: "Séries", items: [item("FOOL NIGHT")]),
+            SearchResultRow(title: "Animés", items: [item("Fool Night")])
+        ], query: "fool night")
+        XCTAssertEqual(tied.map(\.title), ["Animés", "Films", "Séries"],
+                       "The same title in every row: the anime leads.")
     }
 
     func testEpisodeCountIsSingularAndLeftOutForAFilm() throws {

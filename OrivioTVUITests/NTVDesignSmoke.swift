@@ -596,7 +596,14 @@ final class NTVDesignSmoke: XCTestCase {
         }
         XCTAssertTrue(focused(field, timeout: 5))
         remote.press(.down)
-        XCTAssertTrue(focused(clear, timeout: 5), "The clear action must be reachable without opening the keyboard.")
+        XCTAssertTrue(focused(app.buttons["ntv.search.recent.query.Dune"], timeout: 5),
+                      "Down from the field lands on the latest search (owner's TV, 3 Dec 2026).")
+        for _ in 0..<3 {
+            if clear.hasFocus { break }
+            remote.press(.right)
+            _ = focused(clear, timeout: 2)
+        }
+        XCTAssertTrue(clear.hasFocus, "The clear action must be reachable without opening the keyboard.")
         remote.press(.select)
         XCTAssertTrue(focused(field, timeout: 5), "Removing the focused history must return to Search.")
         XCTAssertFalse(clear.exists)
@@ -629,19 +636,12 @@ final class NTVDesignSmoke: XCTestCase {
                 if focused(field, timeout: 2) { break }
             }
             XCTAssertTrue(focused(field, timeout: 5), "topMenu=\(topMenu)")
-            // Field, then the history block, before any poster.
-            for _ in 0..<2 {
-                remote.press(.down)
-                if recents.firstMatch.waitForExistence(timeout: 2) { break }
-                XCTAssertTrue(clear.hasFocus, "Down must not skip the recent searches for the posters (topMenu=\(topMenu)).")
-            }
-            XCTAssertTrue(recents.firstMatch.exists, "A recent search must be reachable with Down (topMenu=\(topMenu)).")
-            for _ in 0..<2 {
-                if dune.hasFocus { break }
-                remote.press(.left)
-                _ = focused(dune, timeout: 2)
-            }
-            XCTAssertTrue(dune.hasFocus)
+            // Field, then the latest search, before any poster.
+            remote.press(.down)
+            XCTAssertTrue(recents.firstMatch.waitForExistence(timeout: 5),
+                          "Down must not skip the recent searches for the posters (topMenu=\(topMenu)).")
+            XCTAssertTrue(focused(dune, timeout: 5), "One Down reaches the latest search (topMenu=\(topMenu)).")
+            XCTAssertFalse(clear.hasFocus)
             capture("ntv-search-recent-query-focused")
             remote.press(.right)
             XCTAssertTrue(focused(silo, timeout: 5), "Each recent search is its own focus stop.")

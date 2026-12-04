@@ -219,9 +219,10 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(after, before, "Moving between loaded shelves must not recompute the whole catalog body.")
     }
 
-    /// Owner's TV (3 Dec 2026): Up/Down in the side rail drops to 48 fps. A
-    /// measurement, not yet a rule: how often each rail step recomputes the
-    /// page behind it. The fix, if any, comes with the assertion.
+    /// Owner's TV (3 Dec 2026): Up/Down in the side rail drops to 48 fps.
+    /// Run 47194722579 measured one catalog body per rail step (+6 for 6); the
+    /// rail's focus is now watched from a leaf. Still a measurement: it becomes
+    /// a rule once a run shows +0.
     func testMeasureCatalogBodyWorkPerRailStep() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

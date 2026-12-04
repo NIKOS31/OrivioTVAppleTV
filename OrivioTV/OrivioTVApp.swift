@@ -360,7 +360,6 @@ struct RootView: View {
                     && pendingAddonInstall == nil,
                 isPresented: $showReleaseNotes, onDismiss: consumePendingShelfResume))
             .onOpenURL { handleDeepLink($0) }
-            .onChange(of: sidebarFocus) { old, new in traceSidebar(old, new) }
             .onChange(of: sidebarEnabled) { _, new in traceSidebarEnabled(new) }
             // If Live TV is turned off while you're on it (or via sync), drop
             // back to Home so you're not stranded on a now-hidden tab.
@@ -956,6 +955,21 @@ struct RootView: View {
             }
     }
 
+    /// Focus ARRIVING in the rail counts as engaging it, however it got
+    /// there. `focusSidebar` and `revealSidebar` stamp their own way in, but
+    /// the common case — an always-visible rail that the focus engine simply
+    /// moves into from the first card of a row — goes through neither, and
+    /// that is exactly the case a swipe hits.
+    private func sidebarFocusChanged(_ old: Int?, _ new: Int?) {
+        traceSidebar(old, new)
+        if new == nil { sidebarExplicitlyEngaged = false }
+        if new != nil { ContentFocusRouter.shared.noteUserMovement() }
+        if old == nil, new != nil { sidebarEngagedAt = Date() }
+        // Focus left a revealed auto-hiding rail by some route other than
+        // Back / Right (which hide it themselves): it goes away again.
+        if new == nil { hideRevealedRailIfUnfocused() } else { railUnfocusedHideTask?.cancel() }
+    }
+
     private func traceSidebar(_ old: Int?, _ new: Int?) {
         #if DEBUG
         guard FocusTrace.enabled else { return }
@@ -1531,21 +1545,14 @@ struct RootView: View {
         // Every nTV rail owns its width animation (build 59: the default left
         // rail too, not only Seanime and the top bar). Do not propagate a
         // second focus spring through every poster and hero in the page.
+        // nTV never reads the rail's focus here (short-circuit): see NTVRailFocusObserver.
         .animation(perf.sidebarAnimationEffective && theme.palette.id != NTVDesign.palette.id
-                   ? .spring(response: 0.34, dampingFraction: 0.86) : nil, value: sidebarFocus != nil)
-        // Focus ARRIVING in the rail counts as engaging it, however it got
-        // there. `focusSidebar` and `revealSidebar` stamp their own way in, but
-        // the common case — an always-visible rail that the focus engine simply
-        // moves into from the first card of a row — goes through neither, and
-        // that is exactly the case a swipe hits.
-        .onChange(of: sidebarFocus) { old, new in
-            if new == nil { sidebarExplicitlyEngaged = false }
-            if new != nil { ContentFocusRouter.shared.noteUserMovement() }
-            if old == nil, new != nil { sidebarEngagedAt = Date() }
-            // Focus left a revealed auto-hiding rail by some route other than
-            // Back / Right (which hide it themselves): it goes away again.
-            if new == nil { hideRevealedRailIfUnfocused() } else { railUnfocusedHideTask?.cancel() }
-        }
+                   ? .spring(response: 0.34, dampingFraction: 0.86) : nil,
+                   value: theme.palette.id != NTVDesign.palette.id && sidebarFocus != nil)
+        // Watched from a leaf, not from this body: a read here made every
+        // Up/Down in the rail rebuild the whole page behind it (6 catalog
+        // bodies for 6 steps, run 47194722579; 48 fps on the owner's TV).
+        .background { NTVRailFocusObserver(focus: $sidebarFocus, onChange: sidebarFocusChanged) }
         .background(ATVBackground())
     }
 
@@ -2965,3 +2972,17 @@ enum FocusTrace {
     }
 }
 // (end -focusLog tracer)
+
+/// Reads the rail's focus in its own body, so only this empty leaf runs again
+/// when focus steps between rail items; the root and the page behind it do not.
+private struct NTVRailFocusObserver: View {
+    var focus: FocusState<Int?>.Binding
+    let onChange: (Int?, Int?) -> Void
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: focus.wrappedValue) { old, new in onChange(old, new) }
+    }
+}

@@ -4,6 +4,7 @@ import SwiftUI
 struct NTVRecentSearchRow: View {
     @EnvironmentObject private var profiles: ProfileStore
     @ObservedObject private var history = NTVRecentSearches.current
+    @FocusState private var focusedQuery: String?
     var onFocusSearch: () -> Void = {}
     let onSelect: (String) -> Void
 
@@ -22,6 +23,7 @@ struct NTVRecentSearchRow: View {
                                     .lineLimit(1).frame(minWidth: 160, maxWidth: 320)
                             }
                             .buttonStyle(NTVActionButtonStyle())
+                            .focused($focusedQuery, equals: query)
                             .accessibilityLabel("Rechercher à nouveau : \(query)")
                             .accessibilityIdentifier("ntv.search.recent.query.\(query)")
                             .accessibilityHint("Appui prolongé pour supprimer cette recherche.")
@@ -33,8 +35,7 @@ struct NTVRecentSearchRow: View {
                                 }
                             }
                         }
-                        // Last in the row: Down from the field lands on the
-                        // latest search, not on this (owner's TV, 3 Dec 2026).
+                        // Last in the row, after the queries it clears.
                         Button("Tout effacer") {
                             onFocusSearch()
                             history.clear(profile: profile)
@@ -53,6 +54,10 @@ struct NTVRecentSearchRow: View {
                 .focusSection()
             }
             .focusSection()
+            // Entering the history lands on the latest search. The field's
+            // focus stop is its Rechercher button, at the far right, so the
+            // nearest control below it was Tout effacer (owner's TV, 3 Dec 2026).
+            .defaultFocus($focusedQuery, queries.first, priority: .userInitiated)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ntv.search.recent")
         }

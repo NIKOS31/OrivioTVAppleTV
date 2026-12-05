@@ -8,7 +8,7 @@ struct NTVPlayerControls: View {
     var onRestoreFocus: () -> Void = {}
     @FocusState private var focus: Control?
 
-    private enum Control: String, Hashable { case timeline, play, video, speed, audio, subtitles, sources, episodes, more, info, next }
+    private enum Control: String, Hashable { case timeline, play, video, speed, audio, subtitles, sources, episodes, more, restart, info, next }
     private var pickingTracks: Bool { viewModel.overlay == .audio || viewModel.overlay == .subtitles }
     private var toolOrder: [Control] {
         var order: [Control] = [.video, .speed, .subtitles, .audio, .sources]
@@ -16,7 +16,7 @@ struct NTVPlayerControls: View {
         order.append(.more)
         return order
     }
-    private var detailOrder: [Control] { viewModel.nextEpisodeAvailable ? [.info, .next] : [.info] }
+    private var detailOrder: [Control] { [.restart, .info] + (viewModel.nextEpisodeAvailable ? [.next] : []) }
     private var footerOrder: [Control] { detailOrder + toolOrder }
 
     var body: some View {
@@ -88,6 +88,11 @@ struct NTVPlayerControls: View {
                     } else {
                         // Recreate the footer's accessible focus targets after the preview.
                         HStack(spacing: 14) {
+                            // Left of Infos, so Down from Lecture still lands on Infos
+                            // and Right from it still reaches the tools (owner, 5 Dec 2026).
+                            pillControl(.restart, title: "Recommencer", label: "Reprendre au début") {
+                                viewModel.seek(to: 0)
+                            }
                             pillControl(.info, title: "Infos", label: "Informations") { viewModel.showInfoPanel() }
                             if viewModel.nextEpisodeAvailable {
                                 pillControl(.next, title: "Suivant", label: "Épisode suivant") { viewModel.playNextEpisodeFromControls() }

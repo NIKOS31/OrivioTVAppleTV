@@ -288,8 +288,13 @@ final class NTVAnimeTests: XCTestCase {
                        ["Le Seigneur des anneaux : Les Deux Tours"])
         XCTAssertEqual(names(["Élite", "Elite Squad", "Autre"], "elite"), ["Élite", "Elite Squad"])
         XCTAssertEqual(names(["フールナイト", "Night Fool Moon"], "fool night").first, "Night Fool Moon")
-        XCTAssertEqual(names(["Night School", "フールナイト"], "fool night"), ["フールナイト", "Night School"],
-                       "Nothing carries the name: keep all, the translated one first.")
+        XCTAssertEqual(names(["Night School", "フールナイト"], "fool night"), ["フールナイト"],
+                       "Nothing carries the name: the translated one stays, the partial match goes (owner's TV, 5 Dec 2026).")
+        XCTAssertEqual(names(["Food Fight", "Fūru Naito", "Foot Soldier", "Good Night", "Fool Nihgt"], "fool night"),
+                       ["Fūru Naito"], "Words one letter off are look-alikes, not translations.")
+        XCTAssertEqual(names(["Food Fight", "Fool Night"], "fool nig"), ["Fool Night"])
+        XCTAssertEqual(names(["Night School", "Nightmare"], "fool night"), ["Night School", "Nightmare"],
+                       "Only partial matches: nothing better to show, keep them.")
         XCTAssertEqual(names(["Dune"], ""), ["Dune"])
         let rows = SearchView.orderedRows([
             SearchResultRow(title: "Films", items: [item("Night School")]),

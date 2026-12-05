@@ -534,7 +534,8 @@ struct SearchView: View {
 
     /// 4 the title itself, 3 begins with it, 2 has every word, 1 shares nothing
     /// (a translated title the add-on found by another name), 0 shares only some
-    /// of the words: the noise of fuzzy catalogues. The last word may be unfinished.
+    /// of the words or a word one letter off ("food", "foot" for "fool"): the
+    /// noise of fuzzy catalogues. The last word may be unfinished.
     private static func matchScore(_ name: String, words: [String]) -> Int {
         guard let last = words.last else { return 0 }
         let title = Self.words(name)
@@ -542,18 +543,37 @@ struct SearchView: View {
         if title.count >= words.count, Array(title.prefix(words.count - 1)) == Array(words.dropLast()),
            title[words.count - 1].hasPrefix(last) { return 3 }
         let found = words.dropLast().filter(title.contains).count + (title.contains { $0.hasPrefix(last) } ? 1 : 0)
-        return found == words.count ? 2 : found == 0 ? 1 : 0
+        if found == words.count { return 2 }
+        let lookAlike = words.enumerated().contains { index, word in
+            word.count >= 3 && title.contains { candidate in
+                // The unfinished last word is compared with as much of the title word.
+                oneLetterOff(index == words.count - 1 ? String(candidate.prefix(word.count)) : candidate, word)
+            }
+        }
+        return found == 0 && !lookAlike ? 1 : 0
+    }
+
+    /// One substitution, insertion or deletion apart (never equal).
+    private static func oneLetterOff(_ a: String, _ b: String) -> Bool {
+        let a = Array(a), b = Array(b)
+        guard a != b, abs(a.count - b.count) <= 1 else { return false }
+        var i = 0
+        while i < min(a.count, b.count), a[i] == b[i] { i += 1 }
+        if a.count == b.count { return a[(i + 1)...] == b[(i + 1)...] }
+        return a.count < b.count ? a[i...] == b[(i + 1)...] : a[(i + 1)...] == b[i...]
     }
 
     /// Closest titles first. Once a title carries the searched name, the ones
     /// that only look like it are left out: "FOOL NIGHT" brought rows of films
     /// with "night" in them above the anime itself (owner's TV, 1 Dec 2026).
+    /// Partial and look-alike titles go even when the anime is listed under
+    /// another name: "foot" and "food" films came with it (owner's TV, 5 Dec).
     static func relevant(_ items: [MetaItem], query: String) -> [MetaItem] {
         let words = Self.words(query)
         guard !words.isEmpty else { return items }
         let scored = items.enumerated().map { (index: $0.offset, item: $0.element, score: matchScore($0.element.name, words: words)) }
         let best = scored.map(\.score).max() ?? 0
-        let floor = best >= 3 ? 2 : best == 2 ? 1 : 0
+        let floor = best >= 3 ? 2 : best >= 1 ? 1 : 0
         return scored.filter { $0.score >= floor }
             .sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
             .map(\.item)

@@ -2193,6 +2193,18 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(play, timeout: 5))
         remote.press(.down)
         XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5), "The information pill must remain reachable below the bar.")
+        // Owner's request (5 Dec 2026): restart the episode from the controls.
+        XCTAssertGreaterThan(seconds(position.label), 0, "Restart must have somewhere to come back from.")
+        remote.press(.left)
+        let restart = app.buttons["ntv.player.restart"]
+        XCTAssertTrue(focused(restart, timeout: 5), "Recommencer sits left of Infos.")
+        XCTAssertEqual(restart.label, "Reprendre au début")
+        remote.press(.select)
+        let backToStart = expectation(for: NSPredicate(format: "label == %@", "0:00"), evaluatedWith: position)
+        wait(for: [backToStart], timeout: 8)
+        XCTAssertEqual(play.label, "Lecture", "Restarting keeps a paused video paused.")
+        remote.press(.right)
+        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5))
         remote.press(.right)
         let videoTool = app.buttons["ntv.player.video"]
         XCTAssertTrue(focused(videoTool, timeout: 5), "The lower action rail must connect Infos to the video, audio and subtitle tools.")

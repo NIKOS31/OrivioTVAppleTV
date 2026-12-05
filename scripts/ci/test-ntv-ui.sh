@@ -185,7 +185,7 @@ for status in "${test_pipeline[@]}" "$export_status" "$transport_export_status" 
   if ((status != 0)); then exit "$status"; fi
 done
 
-# Record the actual launch overlay, with no demo argument that skips animation.
+# Record the actual launch (no introduction since 5 Dec 2026), with no demo argument.
 # This is the simulator app built and tested above; no personal accounts exist here.
 preview_app="$output/DerivedData/Build/Products/Debug-appletvsimulator/OrivioTV.app"
 preview_bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$preview_app/Info.plist")
@@ -203,23 +203,6 @@ wait "$record_pid" || record_status=$?
 if ((record_status != 0 && record_status != 130)); then exit "$record_status"; fi
 trap - EXIT
 [[ -s "$output/screenshots/ntv-launch.mp4" ]]
-
-# A fresh simulator opens the welcome screen, which the mark hands over to.
-# Film the other path too: no cover, the mark lands in the navigation's own mark.
-xcrun simctl terminate "$simulator" "$preview_bundle" 2>/dev/null || true
-xcrun simctl io "$simulator" recordVideo --codec=h264 "$output/screenshots/ntv-launch-landing.mp4" > "$output/logs/launch-landing-recording.log" 2>&1 &
-record_pid=$!
-trap 'kill -INT "$record_pid" 2>/dev/null || true' EXIT
-sleep 1
-xcrun simctl launch "$simulator" "$preview_bundle" -ntvLaunchPreview > "$output/logs/launch-landing-preview.log"
-sleep 5
-kill -INT "$record_pid"
-record_status=0
-wait "$record_pid" || record_status=$?
-if ((record_status != 0 && record_status != 130)); then exit "$record_status"; fi
-trap - EXIT
-[[ -s "$output/screenshots/ntv-launch-landing.mp4" ]]
-xcrun simctl terminate "$simulator" "$preview_bundle" 2>/dev/null || true
 
 python3 - "$output/build-info.json" <<'PY'
 import json

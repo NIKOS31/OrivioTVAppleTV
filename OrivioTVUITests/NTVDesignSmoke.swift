@@ -1531,48 +1531,20 @@ final class NTVDesignSmoke: XCTestCase {
         app.terminate()
     }
 
-    func testLaunchLogoIsCenteredAndDoesNotReplayOnForeground() {
+    /// No launch introduction any more (owner's choice, 5 Dec 2026): nTV opens
+    /// straight on its first screen, Home or the welcome cover on a fresh install.
+    func testLaunchOpensOnTheFirstScreenWithoutAnIntroduction() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-ntvLaunchTest"]
         app.launch()
-        let logo = app.images["ntv.launch.logo"]
-        XCTAssertTrue(logo.waitForExistence(timeout: 5))
-        let screen = app.windows.firstMatch.frame
-        XCTAssertEqual(logo.frame.midX, screen.midX, accuracy: 2)
-        XCTAssertEqual(logo.frame.midY, screen.midY, accuracy: 2)
-        XCTAssertGreaterThan(logo.frame.width, 250)
-        XCTAssertTrue(screen.contains(logo.frame))
-        XCTAssertFalse(app.staticTexts["Bienvenue sur nTV"].exists,
-                       "Onboarding must not obscure the launch mark.")
-        capture("ntv-launch-centered")
-        XCUIRemote.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
-        XCTAssertFalse(logo.exists, "Returning to the foreground cannot replay the introduction.")
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(logo.waitForExistence(timeout: 5), "A fresh process presents the mark again.")
-        app.terminate()
-    }
-
-    /// Build 59, 5 Dec 2026: the mark lands in the navigation in under a
-    /// second (the old introduction took about 3 s before Home even loaded).
-    func testLaunchMarkLandsInTheNavigationAndLeavesQuickly() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-ntvLaunchPreview"]
-        app.launch()
         defer { app.terminate() }
-        let logo = app.images["ntv.launch.logo"]
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: logo)
-        wait(for: [gone], timeout: 4)
-        XCTAssertFalse(app.staticTexts["Bienvenue sur nTV"].exists, "The preview films the landing, not a cover.")
-        let mark = app.descendants(matching: .any)["ntv.brand"].firstMatch
-        XCTAssertTrue(mark.waitForExistence(timeout: 5), "The navigation's own mark is where the launch mark lands.")
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(mark.frame))
-        capture("ntv-launch-landed")
+        let home = app.buttons["ntv.navigation.0"], welcome = app.staticTexts["Bienvenue sur nTV"]
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline, !home.exists, !welcome.exists { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertTrue(home.exists || welcome.exists, "The first screen shows without waiting for a logo.")
+        XCTAssertFalse(app.images["ntv.launch.logo"].exists, "No launch logo is drawn.")
+        capture("ntv-launch-first-screen")
     }
 
     func testTwitchConnectionAndFollowedChannelsFromSettings() {

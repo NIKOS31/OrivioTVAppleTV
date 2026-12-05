@@ -34,7 +34,7 @@ struct NTVReleaseNotes: Sendable {
     func shouldPresent(installedBuild: String, seenBuild: String, arguments: [String] = []) -> Bool {
         #if DEBUG
         if !arguments.contains("-ntvReleaseNotesDemo"), arguments.contains(where: {
-            $0.localizedCaseInsensitiveContains("demo") || $0.contains("Probe") || $0 == "-ntvLaunchTest" || $0 == "-ntvLaunchPreview"
+            $0.localizedCaseInsensitiveContains("demo") || $0.contains("Probe") || $0 == "-ntvLaunchTest"
         }) { return false }
         #endif
         return installedBuild == build && seenBuild != build

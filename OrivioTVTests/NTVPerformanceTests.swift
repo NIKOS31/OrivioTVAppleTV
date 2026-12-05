@@ -137,6 +137,10 @@ final class NTVPerformanceTests: XCTestCase {
     @MainActor
     func testSpotlightPauseDwellAndManualNavigation() throws {
         try XCTSkipIf(PerformanceSettingsStore.shared.reduceMotion)
+        // The host app's own rail must not decide this test.
+        let saved = (NTVRailActivity.isOpen, NTVRailActivity.lastChange)
+        defer { (NTVRailActivity.isOpen, NTVRailActivity.lastChange) = saved }
+        NTVRailActivity.note(open: false, now: .distantPast)
         let hero = HeroFocus()
         hero.setSpotlight([MetaItem(id: "first", type: "movie", name: "First"),
                            MetaItem(id: "second", type: "movie", name: "Second")])
@@ -152,6 +156,25 @@ final class NTVPerformanceTests: XCTestCase {
         hero.spotlightPaused = true
         hero.stepSpotlight(by: 1)
         XCTAssertEqual(hero.spotlightIndex, 0, "Manual navigation must still work while paused.")
+    }
+
+    @MainActor
+    func testSpotlightHoldsStillWhileTheSideMenuIsInUse() throws {
+        try XCTSkipIf(PerformanceSettingsStore.shared.reduceMotion)
+        let saved = (NTVRailActivity.isOpen, NTVRailActivity.lastChange)
+        defer { (NTVRailActivity.isOpen, NTVRailActivity.lastChange) = saved }
+        let hero = HeroFocus()
+        hero.setSpotlight([MetaItem(id: "first", type: "movie", name: "First"),
+                           MetaItem(id: "second", type: "movie", name: "Second")])
+        let later = Date().addingTimeInterval(30)
+        NTVRailActivity.note(open: true, now: later.addingTimeInterval(-60))
+        hero.rotateIfIdle(now: later)
+        XCTAssertEqual(hero.spotlightIndex, 0, "No full-screen fade under the open menu (51 fps dips, 5 Dec 2026).")
+        NTVRailActivity.note(open: false, now: later.addingTimeInterval(-3))
+        hero.rotateIfIdle(now: later)
+        XCTAssertEqual(hero.spotlightIndex, 0, "Leaving the menu counts as an interaction.")
+        hero.rotateIfIdle(now: later.addingTimeInterval(4))
+        XCTAssertEqual(hero.spotlightIndex, 1)
     }
 
     func testRenderMeterSeparatesBodyCountsFromTimedWorkAndRejectsInvalidDurations() throws {

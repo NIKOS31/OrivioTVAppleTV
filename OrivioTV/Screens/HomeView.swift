@@ -1013,6 +1013,26 @@ final class NTVInitialHeroFocusRequest {
     deinit { task?.cancel() }
 }
 
+/// Whether the side menu is in use, for the spotlight's idle gate. Plain
+/// statics, never published: a rail step must not redraw anything behind it.
+/// A rotation is a full-screen backdrop fade; under the opening menu it was
+/// the 51 fps dips on Home (owner's TV, 5 Dec 2026).
+@MainActor
+enum NTVRailActivity {
+    static var isOpen = false
+    static var lastChange = Date.distantPast
+
+    static func note(open: Bool, now: Date = Date()) {
+        isOpen = open
+        lastChange = now
+    }
+
+    /// Closed, and left alone as long as any other interaction holds the hero.
+    static func isQuiet(now: Date) -> Bool {
+        !isOpen && now.timeIntervalSince(lastChange) > 6
+    }
+}
+
 /// The live billboard title, updated as focus moves across cards. Kept separate
 /// from HomeViewModel and owned by HomeView WITHOUT observation, so its frequent
 /// animated changes re-render only the billboard subviews — not the poster rows.
@@ -1220,6 +1240,7 @@ final class HeroFocus: ObservableObject {
               presentationActive,
               spotlight.count > 1, !trailerPlaying, !spotlightPaused,
               now.timeIntervalSince(lastInteraction) > 6,
+              NTVRailActivity.isQuiet(now: now),
               now.timeIntervalSince(lastRotation) >= dwellSeconds else { return }
         lastRotation = now
         spotlightIndex = (spotlightIndex + 1) % spotlight.count

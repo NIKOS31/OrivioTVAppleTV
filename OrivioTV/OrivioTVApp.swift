@@ -977,6 +977,7 @@ struct RootView: View {
     /// that is exactly the case a swipe hits.
     private func sidebarFocusChanged(_ old: Int?, _ new: Int?) {
         traceSidebar(old, new)
+        NTVRailActivity.note(open: new != nil)
         if new == nil { sidebarExplicitlyEngaged = false }
         if new != nil { ContentFocusRouter.shared.noteUserMovement() }
         if old == nil, new != nil { sidebarEngagedAt = Date() }

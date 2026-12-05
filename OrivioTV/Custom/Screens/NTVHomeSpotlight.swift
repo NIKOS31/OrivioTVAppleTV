@@ -44,7 +44,9 @@ struct NTVCatalogSpotlight: View {
     let onBack: () -> Void
     let onMove: (MoveCommandDirection) -> Void
     @State private var hasRecommendations = false
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// `.default`, as on Home: a common-mode timer also fires inside the
+    /// tracking mode focus and scroll animations run in.
+    private let tick = Timer.publish(every: 1, on: .main, in: .default).autoconnect()
 
     private struct Inputs: Hashable {
         let items: [MetaItem]

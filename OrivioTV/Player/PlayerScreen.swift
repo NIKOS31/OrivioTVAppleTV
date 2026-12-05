@@ -319,6 +319,13 @@ struct PlayerScreen: View {
         .overlay {
             if exitCoverVisible { Color.black.ignoresSafeArea() }
         }
+        // The app's FPS read-out sits under the full-screen cover that hosts
+        // this screen, so the player never showed it: measuring the player
+        // was impossible (owner, 5 Dec 2026). Same switch, Settings →
+        // Performance. Like any overlay it composites over the video while on.
+        .overlay {
+            if PerformanceSettingsStore.shared.settings.showFPSOverlay { FPSOverlay() }
+        }
         // These four were 0.16/0.16/0.2/0.16 — a 40ms spread nobody can see,
         // multiplying transactions over the same stack for no gain. One token.
         .animation(usesNTVControls ? nil : FusionMotion.controlsAppear, value: viewModel.isScrubbing)

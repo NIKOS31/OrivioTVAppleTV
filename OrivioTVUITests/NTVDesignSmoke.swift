@@ -220,8 +220,9 @@ final class NTVDesignSmoke: XCTestCase {
     }
 
     /// Owner's TV (3 Dec 2026): Up/Down in the side rail drops to 48 fps.
-    /// Run 47194722579 measured one catalog body per rail step (+6 for 6); the
-    /// rail's focus is now watched from a leaf. Still a measurement: it becomes
+    /// Runs 47194722579 and 47370897306 measured one catalog body per rail step
+    /// (+6 for 6), the second with the rail's focus watched from a leaf. The
+    /// page is now an equatable NTVStablePage. Still a measurement: it becomes
     /// a rule once a run shows +0.
     func testMeasureCatalogBodyWorkPerRailStep() throws {
         continueAfterFailure = false

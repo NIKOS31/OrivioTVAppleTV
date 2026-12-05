@@ -1592,27 +1592,33 @@ struct RootView: View {
             }
         case 5:
             NavigationStack(path: $moviesPath) {
-                NTVCatalogView(viewModel: moviesViewModel, mediaType: "movie", title: "Films", isAtRoot: moviesPath.isEmpty,
-                    onSelect: { moviesPath.append(Route.detail($0)) },
-                    onPlayManually: { moviesPath.append(Route.streamsManual($0, $1)) },
-                    onSeeAll: { moviesPath.append(Route.catalogSeeAll(addon: $0, catalog: $1, title: $2)) },
-                    onBackAtRoot: { focusSidebar(5) },
-                    onOpenSettings: { selectTab(7) })
-                    .modifier(NTVPageTopClearance())
-                    .probeScreen("Movies")
-                    .navigationDestination(for: Route.self) { destination(for: $0, path: $moviesPath) }
+                NTVStablePage(key: moviesPath.isEmpty) {
+                    NTVCatalogView(viewModel: moviesViewModel, mediaType: "movie", title: "Films", isAtRoot: moviesPath.isEmpty,
+                        onSelect: { moviesPath.append(Route.detail($0)) },
+                        onPlayManually: { moviesPath.append(Route.streamsManual($0, $1)) },
+                        onSeeAll: { moviesPath.append(Route.catalogSeeAll(addon: $0, catalog: $1, title: $2)) },
+                        onBackAtRoot: { focusSidebar(5) },
+                        onOpenSettings: { selectTab(7) })
+                }
+                .equatable()
+                .modifier(NTVPageTopClearance())
+                .probeScreen("Movies")
+                .navigationDestination(for: Route.self) { destination(for: $0, path: $moviesPath) }
             }
         case 6:
             NavigationStack(path: $seriesPath) {
-                NTVCatalogView(viewModel: seriesViewModel, mediaType: "series", title: "Séries", isAtRoot: seriesPath.isEmpty,
-                    onSelect: { seriesPath.append(Route.detail($0)) },
-                    onPlayManually: { seriesPath.append(Route.streamsManual($0, $1)) },
-                    onSeeAll: { seriesPath.append(Route.catalogSeeAll(addon: $0, catalog: $1, title: $2)) },
-                    onBackAtRoot: { focusSidebar(6) },
-                    onOpenSettings: { selectTab(7) })
-                    .modifier(NTVPageTopClearance())
-                    .probeScreen("Series")
-                    .navigationDestination(for: Route.self) { destination(for: $0, path: $seriesPath) }
+                NTVStablePage(key: seriesPath.isEmpty) {
+                    NTVCatalogView(viewModel: seriesViewModel, mediaType: "series", title: "Séries", isAtRoot: seriesPath.isEmpty,
+                        onSelect: { seriesPath.append(Route.detail($0)) },
+                        onPlayManually: { seriesPath.append(Route.streamsManual($0, $1)) },
+                        onSeeAll: { seriesPath.append(Route.catalogSeeAll(addon: $0, catalog: $1, title: $2)) },
+                        onBackAtRoot: { focusSidebar(6) },
+                        onOpenSettings: { selectTab(7) })
+                }
+                .equatable()
+                .modifier(NTVPageTopClearance())
+                .probeScreen("Series")
+                .navigationDestination(for: Route.self) { destination(for: $0, path: $seriesPath) }
             }
         case 8:
             NavigationStack(path: $animePath) {
@@ -2985,4 +2991,19 @@ private struct NTVRailFocusObserver: View {
             .accessibilityHidden(true)
             .onChange(of: focus.wrappedValue) { old, new in onChange(old, new) }
     }
+}
+
+/// A page the root builds again whenever any of its own state moves, Up/Down
+/// in the side rail included (+6 catalog bodies for 6 steps, run 47370897306,
+/// even with the rail's focus no longer read in the root body). The page runs
+/// again only when `key` changes; its own stores and the environment still
+/// reach it directly. Its closures act through the root's state, so an older
+/// copy behaves the same.
+struct NTVStablePage<Key: Equatable, Content: View>: View, Equatable {
+    let key: Key
+    @ViewBuilder let content: () -> Content
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key }
+
+    var body: some View { content() }
 }

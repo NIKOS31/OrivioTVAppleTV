@@ -72,4 +72,83 @@ final class NTVPlayerBarTests: XCTestCase {
             }
         }
     }
+
+    /// Player split, step 0 (owner's request, 5 Dec 2026): how often the
+    /// player's views are evaluated, paused and playing with the controls up.
+    /// The reference every later step of the split is compared with; the
+    /// counts are attached to the result as "ntv-player-redraws".
+    func testPlayerRedrawCountsReference() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvPlayerDemo", "-ntvPlayerEvaluationFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let play = app.buttons["ntv.player.play"]
+        var opened = false
+        for _ in 0..<10 {
+            remote.press(.up)
+            if play.waitForExistence(timeout: 2) { opened = true; break }
+        }
+        XCTAssertTrue(opened, "The demo player must show its transport.")
+        let transport = app.descendants(matching: .any)["ntv.player.transport"].firstMatch
+
+        func find(_ identifier: String, in snapshot: XCUIElementSnapshot) -> XCUIElementSnapshot? {
+            if snapshot.identifier == identifier { return snapshot }
+            for child in snapshot.children { if let hit = find(identifier, in: child) { return hit } }
+            return nil
+        }
+        func counts(_ snapshot: XCUIElementSnapshot?) throws -> [String: Int] {
+            let value = try XCTUnwrap(snapshot?.value as? String, "The redraw counters must be exposed.")
+            var result: [String: Int] = [:]
+            for part in value.split(separator: ";") {
+                let pair = part.split(separator: "=")
+                if pair.count == 2, let number = Int(pair[1]) { result[String(pair[0])] = number }
+            }
+            return result
+        }
+        /// Controls count from the Play button, time count from the time label,
+        /// both from one snapshot.
+        func read() throws -> (controls: Int, time: Int, label: String) {
+            let snapshot = try transport.snapshot()
+            let playSnapshot = find("ntv.player.play", in: snapshot)
+            let controls = try XCTUnwrap(try counts(playSnapshot)["controls"])
+            let time = try XCTUnwrap(try counts(find("ntv.player.position", in: snapshot))["time"])
+            return (controls, time, playSnapshot?.label ?? "")
+        }
+
+        // Paused, controls up: nothing on screen changes.
+        remote.press(.playPause)
+        let paused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Lecture"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 5), .completed)
+        Thread.sleep(forTimeInterval: 1.5)
+        let pausedStart = try read()
+        XCTAssertGreaterThan(pausedStart.controls, 0, "The controls counter must be live.")
+        XCTAssertGreaterThan(pausedStart.time, 0, "The time counter must be live.")
+        Thread.sleep(forTimeInterval: 4)
+        let pausedEnd = try read()
+
+        // Playing, controls still up (they hide after five idle seconds).
+        remote.press(.playPause)
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
+        let playingStart = try read()
+        Thread.sleep(forTimeInterval: 2.5)
+        let playingEnd = try read()
+        XCTAssertEqual(playingEnd.label, "Pause", "The window must end before the controls hide.")
+        XCTAssertGreaterThanOrEqual(playingEnd.time - playingStart.time, 2,
+                                    "Playing, the time label must follow the clock.")
+
+        let report = """
+        paused 4 s: controls +\(pausedEnd.controls - pausedStart.controls), time +\(pausedEnd.time - pausedStart.time)
+        playing 2.5 s: controls +\(playingEnd.controls - playingStart.controls), time +\(playingEnd.time - playingStart.time)
+        """
+        print("NTV-PLAYER-REDRAWS " + report.replacingOccurrences(of: "\n", with: " | "))
+        let attachment = XCTAttachment(string: report)
+        attachment.name = "ntv-player-redraws"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

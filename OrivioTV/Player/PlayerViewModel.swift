@@ -971,7 +971,10 @@ final class PlayerViewModel: ObservableObject {
             if ownsSharedState { UIApplication.shared.isIdleTimerDisabled = isPlaying }
         }
     }
-    @Published private(set) var isBuffering = true {
+    // Not @Published (step 1 of the player split, 5 Dec 2026): no view reads
+    // it, the spinner has its own `showBufferSpinner`, and every write
+    // re-rendered all eighteen observers of this model during a stall.
+    private(set) var isBuffering = true {
         // BOTH side effects only on TRANSITIONS: engines re-fire same-value
         // buffering callbacks repeatedly during a stall. Re-arming the
         // watchdog on identical writes would perpetually reset its 20s timer;
@@ -8085,7 +8088,8 @@ final class PlayerViewModel: ObservableObject {
     @Published private(set) var chapters: [Chapter] = []
     /// AnimeSkip op/ed intervals for the current episode (time-based skip data
     /// for anime that ships no named chapters). Feeds intro/credits fallback.
-    @Published private(set) var animeSkipIntervals: [AnimeSkipInterval] = []
+    // Not @Published: only the private skip-segment logic reads it.
+    private(set) var animeSkipIntervals: [AnimeSkipInterval] = []
     private var animeSkipFetched = false
 
     /// A resolved intro/credits segment — from a file chapter or AnimeSkip.
@@ -11381,7 +11385,8 @@ final class PlayerViewModel: ObservableObject {
 
     /// TMDB cast with headshots, so the pull-down's Details tab shows the same
     /// circular cast chips as the Detail page (not a plain text list).
-    @Published private(set) var tmdbCast: [TMDBService.CastMember] = []
+    // Not @Published: no view reads it.
+    private(set) var tmdbCast: [TMDBService.CastMember] = []
 
     private func fetchEnrichedMeta() {
         // TMDB cast (with headshots) for the pull-down — same source as the

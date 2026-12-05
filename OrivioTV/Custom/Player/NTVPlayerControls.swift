@@ -20,6 +20,7 @@ struct NTVPlayerControls: View {
     private var footerOrder: [Control] { detailOrder + toolOrder }
 
     var body: some View {
+        let _ = NTVRenderProbe.evaluated(.playerControls)
         VStack(alignment: .trailing, spacing: 12) {
             // Reserve the picker's real height above the entire transport.
             // An offset above the tool row still covers the timeline and time.
@@ -176,6 +177,11 @@ struct NTVPlayerControls: View {
         .accessibilityLabel(viewModel.isPlaying ? "Pause" : "Lecture")
         .accessibilityHint("Haut pour parcourir la vidéo. Gauche ou droite pour un saut rapide.")
         .accessibilityIdentifier("ntv.player.play")
+        #if DEBUG
+        // Redraw counters for the player measurement test (player split, step 0).
+        .accessibilityValue(NTVPlayerProbeFixture.enabled
+            ? NTVPlayerProbeFixture.counts() : "")
+        #endif
         .onMoveCommand { direction in
             guard !viewModel.moveSuppressed else { return }
             viewModel.noteSelectPressed()
@@ -322,10 +328,14 @@ private struct NTVPlayerTimeValue: View {
     }
 
     var body: some View {
+        let _ = NTVRenderProbe.evaluated(.playerTime)
         Text(TimeFormat.clock(target))
             .font(.system(size: 23, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.9))
             .accessibilityIdentifier("ntv.player.position")
+            #if DEBUG
+            .accessibilityValue(NTVPlayerProbeFixture.enabled ? NTVPlayerProbeFixture.counts() : "")
+            #endif
     }
 }
 
@@ -557,3 +567,17 @@ private struct NTVTrackPickerContent: View {
         .accessibilityIdentifier("ntv.player.tracks.delay." + id)
     }
 }
+
+#if DEBUG
+/// The player measurement test's read-out: how many times the screen, the
+/// controls and the time label have been evaluated, as "screen=…;controls=…;time=…".
+/// Each element refreshes it only when its own view is evaluated, so a count
+/// that does not move means that view was not redrawn.
+enum NTVPlayerProbeFixture {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("-ntvPlayerEvaluationFixture")
+    static func counts() -> String {
+        let samples = NTVRenderProbe.snapshot() ?? [:]
+        return "screen=\(samples[.playerScreen]?.evaluations ?? -1);controls=\(samples[.playerControls]?.evaluations ?? -1);time=\(samples[.playerTime]?.evaluations ?? -1)"
+    }
+}
+#endif

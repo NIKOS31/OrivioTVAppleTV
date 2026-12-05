@@ -66,6 +66,7 @@ struct PlayerScreen: View {
     }
 
     var body: some View {
+        let _ = NTVRenderProbe.evaluated(.playerScreen)
         ZStack {
             Color.black.ignoresSafeArea()
             // NB: the exit cover is added at the END of this ZStack (see the

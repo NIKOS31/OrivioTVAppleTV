@@ -39,14 +39,15 @@ struct NTVSeekRun {
     /// A long swipe ends well after it began.
     mutating func touch(at now: TimeInterval) { lastAt = now }
 
-    /// Five plain presses before it speeds up, and never past six: from 3 and
-    /// up to 12, it started too soon and ran too fast (owner's TV, 3 Dec 2026).
+    /// Six plain presses, then gentle steps up to three times: from 3 and up to
+    /// 12 it started too soon and ran too fast (owner's TV, 3 Dec 2026), and
+    /// 1, 2, 3, 6 still felt a bit too steep after five or six presses (5 Dec).
     static func pressFactor(_ previous: Int) -> Double {
         switch previous {
-        case ..<5: return 1
-        case ..<10: return 2
-        case ..<16: return 3
-        default: return 6
+        case ..<6: return 1
+        case ..<12: return 1.5
+        case ..<18: return 2
+        default: return 3
         }
     }
 

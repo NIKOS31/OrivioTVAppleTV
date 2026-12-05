@@ -303,6 +303,12 @@ final class NTVAnimeTests: XCTestCase {
         ], query: "fool night")
         XCTAssertEqual(tied.map(\.title), ["Animés", "Films", "Séries"],
                        "The same title in every row: the anime leads.")
+        let renamed = SearchView.orderedRows([
+            SearchResultRow(title: "Films", items: [item("A Fool's Night Out")]),
+            SearchResultRow(title: "Animés", items: [item("Fūru Naito")])
+        ], query: "fool night")
+        XCTAssertEqual(renamed.map(\.title), ["Animés", "Films"],
+                       "The anime add-on's own title shares no word: the anime still leads (owner's TV, 5 Dec 2026).")
     }
 
     func testEpisodeCountIsSingularAndLeftOutForAFilm() throws {

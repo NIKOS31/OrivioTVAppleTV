@@ -262,6 +262,47 @@ final class NTVDesignSmoke: XCTestCase {
         counts.lifetime = .keepAlways
         add(counts)
         print("NTV-RAIL-MEASURE catalogBody +\(after - before) for \(steps) rail steps")
+        // +6 for 6 steps before NTVStablePage (48 fps on the owner's TV), +0 in run 47511481576.
+        XCTAssertEqual(after - before, 0, "A step in the rail must not rebuild the Films page behind it.")
+    }
+
+    /// Same check on Home, still rebuilt on each rail step until 5 Dec 2026:
+    /// the owner's rail stayed at 48 fps there after Films was fixed.
+    func testHomeBodyStaysStillWhileTheRailMoves() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture",
+                               "-ntvCatalogEvaluationFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let home = app.buttons["ntv.navigation.0"]
+        for _ in 0..<3 {
+            if home.hasFocus { break }
+            remote.press(.menu)
+            if focused(home, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(home, timeout: 5))
+        let heading = app.staticTexts["ntv.home.heading"]
+        let before = try XCTUnwrap(Int(heading.value as? String ?? ""))
+        let rail = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true",
+                                                    "ntv.navigation."))
+        for direction in [XCUIRemote.Button.down, .up, .down, .up, .down, .up] {
+            remote.press(direction)
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(rail.firstMatch.exists, "Each step stays in the rail.")
+        }
+        XCTAssertTrue(focused(home, timeout: 5))
+        let after = try XCTUnwrap(Int(heading.value as? String ?? ""))
+        let counts = XCTAttachment(string: "homeBodyBefore=\(before); homeBodyAfter=\(after); railSteps=6")
+        counts.name = "ntv-home-body-per-rail-step"
+        counts.lifetime = .keepAlways
+        add(counts)
+        print("NTV-RAIL-MEASURE homeBody +\(after - before) for 6 rail steps")
+        XCTAssertEqual(after - before, 0, "A step in the rail must not rebuild Home behind it.")
     }
 
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {

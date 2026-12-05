@@ -1563,23 +1563,31 @@ struct RootView: View {
     @ViewBuilder
     private var selectedContent: some View {
         switch selectedTab {
+        // Every tab root sits in an NTVStablePage: this body runs again on each
+        // Up/Down in the rail (the rail's @FocusState lives here), and Home,
+        // still rebuilt that way, kept the owner's rail at 48 fps (5 Dec 2026).
         case 1:
             NavigationStack(path: $searchPath) {
-                searchRoot
+                NTVStablePage(key: searchPath.isEmpty) { searchRoot }
+                    .equatable()
                     .modifier(NTVPageTopClearance())
                     .onExitCommand { focusSidebar(1) }
                     .navigationDestination(for: Route.self) { destination(for: $0, path: $searchPath) }
             }
         case 2:
             NavigationStack(path: $libraryPath) {
-                libraryRoot
+                NTVStablePage(key: libraryPath.isEmpty) { libraryRoot }
+                    .equatable()
                     .modifier(NTVPageTopClearance())
                     .onExitCommand { focusSidebar(2) }
                     .navigationDestination(for: Route.self) { destination(for: $0, path: $libraryPath) }
             }
         case 3:
             NavigationStack {
-                ATVSettingsView(onOpenProfiles: { profileGateCancellable = true; showProfileGate = true })
+                NTVStablePage(key: 3) {
+                    ATVSettingsView(onOpenProfiles: { profileGateCancellable = true; showProfileGate = true })
+                }
+                    .equatable()
                     .modifier(NTVPageTopClearance())
                     .onExitCommand { focusSidebar(3) }
                     .probeScreen("Settings")
@@ -1622,9 +1630,12 @@ struct RootView: View {
             }
         case 8:
             NavigationStack(path: $animePath) {
-                NTVAnimeView(onSearch: { title in
-                    animePath.append(title)
-                }, onOpenItem: { animePath.append(Route.detail($0)) }, onBackAtRoot: { focusSidebar(8) })
+                NTVStablePage(key: animePath.isEmpty) {
+                    NTVAnimeView(onSearch: { title in
+                        animePath.append(title)
+                    }, onOpenItem: { animePath.append(Route.detail($0)) }, onBackAtRoot: { focusSidebar(8) })
+                }
+                .equatable()
                 .id(profiles.activeProfileID)
                 .modifier(NTVPageTopClearance())
                 .probeScreen("Anime")
@@ -1643,13 +1654,15 @@ struct RootView: View {
             }
         case 7:
             NavigationStack {
-                NTVAddonsView(onBackAtRoot: { focusSidebar(7) })
+                NTVStablePage(key: 7) { NTVAddonsView(onBackAtRoot: { focusSidebar(7) }) }
+                    .equatable()
                     .modifier(NTVPageTopClearance())
                     .probeScreen("Addons")
             }
         default:
             NavigationStack(path: $homePath) {
-                homeRoot
+                NTVStablePage(key: homePath.isEmpty) { homeRoot }
+                    .equatable()
                     .modifier(NTVPageTopClearance(isHome: true))
                     .onExitCommand {
                         // Ignore a Menu that lands right after popping back from

@@ -1112,14 +1112,15 @@ final class NTVCoreTests: XCTestCase {
             total += NTVSeekRun.step(10, previous: run.next(forward: true, at: time, window: 0.8), duration: 7200)
             time += 0.3
         }
-        // Five presses of 10 s, five of 20, five of 30.
-        XCTAssertEqual(total, 300, accuracy: 0.001)
-        XCTAssertEqual(NTVSeekRun.step(10, previous: 4, duration: 7200), 10, "The fifth press is still plain.")
-        XCTAssertEqual(NTVSeekRun.step(10, previous: 40, duration: 7200), 60, "Never more than six steps at once.")
+        // Six presses of 10 s, six of 15, three of 20.
+        XCTAssertEqual(total, 210, accuracy: 0.001)
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 5, duration: 7200), 10, "The sixth press is still plain.")
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 6, duration: 7200), 15, "Then it grows by half a step.")
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 40, duration: 7200), 30, "Never more than three steps at once.")
         XCTAssertEqual(run.next(forward: false, at: time, window: 0.8), 0, "Turning back is precise again.")
         XCTAssertEqual(run.next(forward: false, at: time + 5, window: 0.8), 0, "So is a press after a pause.")
         XCTAssertEqual(NTVSeekRun.step(-10, previous: 0, duration: 7200), -10)
-        XCTAssertEqual(NTVSeekRun.step(10, previous: 20, duration: 600), 50, "A short title keeps short steps.")
+        XCTAssertEqual(NTVSeekRun.step(10, previous: 20, duration: 240), 20, "A short title keeps short steps.")
         XCTAssertEqual(NTVSeekRun.step(10, previous: 20, duration: 0), 10)
     }
 

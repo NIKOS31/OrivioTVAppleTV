@@ -1774,6 +1774,10 @@ struct HomeView: View {
                         .font(.system(size: 38, weight: .semibold))
                         .foregroundStyle(NTVDesign.textPrimary)
                         .accessibilityIdentifier("ntv.home.heading")
+                        #if DEBUG
+                        .accessibilityValue(ProcessInfo.processInfo.arguments.contains("-ntvCatalogEvaluationFixture")
+                            ? String(NTVRenderProbe.snapshot()?[.home]?.evaluations ?? -1) : "")
+                        #endif
                         .ntvSeasonalDecor(.heading)
                         .padding(.horizontal, NTVViewport.horizontalInset)
                     NTVHomeSpotlight(hero: hero, playFocus: $heroPlayFocused,

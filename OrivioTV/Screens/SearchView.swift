@@ -498,19 +498,24 @@ struct SearchView: View {
         .focusSection()
     }
 
-    /// Non-empty result rows, the one holding the closest title first. On equal
-    /// scores Animés leads, then the given order (Films, Séries): the catalogues
-    /// also list an anime under its film or series entry, so "FOOL NIGHT" tied
-    /// and came third (owner's TV, 3 Dec 2026).
+    /// Non-empty result rows. Animés always leads when it has results (they
+    /// passed the same relevance floor as the rest); then the row holding the
+    /// closest title, then the given order (Films, Séries). Ranking Animés by
+    /// title too let "FOOL NIGHT" come third on a tie (3 Dec 2026), then second
+    /// behind films that only share its words (5 Dec): the anime add-on names
+    /// it its own way, so its title can score lower than an unrelated film.
     static func orderedRows(_ rows: [SearchResultRow], query: String) -> [SearchResultRow] {
         let scored = rows.enumerated()
             .filter { !$0.element.items.isEmpty }
-            .map { entry -> (rank: Int, row: SearchResultRow, score: Int) in
-                (entry.element.title == "Animés" ? -1 : entry.offset, entry.element,
+            .map { entry -> (anime: Bool, rank: Int, row: SearchResultRow, score: Int) in
+                (entry.element.title == "Animés", entry.offset, entry.element,
                  matchScore(entry.element.items, query: query))
             }
         return scored
-            .sorted { $0.score == $1.score ? $0.rank < $1.rank : $0.score > $1.score }
+            .sorted {
+                if $0.anime != $1.anime { return $0.anime }
+                return $0.score == $1.score ? $0.rank < $1.rank : $0.score > $1.score
+            }
             .map { $0.row }
     }
 

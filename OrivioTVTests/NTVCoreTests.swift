@@ -1134,6 +1134,34 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(profile.avatarURL, "https://example.invalid/old.png")
     }
 
+    /// Owner's request, 5 Dec 2026: a launch profile skips "Qui regarde ?".
+    @MainActor
+    func testLaunchProfileOpensDirectlyButNeverSkipsItsPIN() throws {
+        let defaults = UserDefaults.standard
+        let keys = ["orivio.profiles.v1", "orivio.profiles.active", "ntv.profiles.startup.v1",
+                    "orivio.profiles.deleted.v1"]
+        let saved = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) } }
+        let stored = [UserProfile(id: 1, name: "Nicolas", avatarColorHex: "#123456"),
+                      UserProfile(id: 2, name: "Invité", avatarColorHex: "#654321")]
+        defaults.set(try JSONEncoder().encode(stored), forKey: keys[0])
+        defaults.set(1, forKey: keys[1])
+        defaults.removeObject(forKey: keys[2])
+        defaults.removeObject(forKey: keys[3])
+        let store = ProfileStore()
+        XCTAssertEqual(store.launchEntry, .usual, "No choice yet: the usual chooser.")
+        store.setStartupProfile(2)
+        XCTAssertEqual(ProfileStore().launchEntry, .open(2), "The choice survives a relaunch.")
+        store.setPinEnabled(id: 2, true)
+        XCTAssertEqual(ProfileStore().launchEntry, .unlock(2), "A PIN is never skipped.")
+        store.setStartupProfile(99)
+        XCTAssertEqual(ProfileStore().launchEntry, .usual, "An unknown profile brings the chooser back.")
+        store.setStartupProfile(2)
+        store.delete(id: 2)
+        XCTAssertNil(ProfileStore().startupProfileID, "A later profile reusing the id must not inherit it.")
+        XCTAssertEqual(ProfileStore().launchEntry, .usual)
+    }
+
     @MainActor
     func testLocalAvatarPersistsAndSurvivesRemoteSync() throws {
         let defaults = UserDefaults.standard

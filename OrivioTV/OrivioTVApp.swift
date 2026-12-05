@@ -307,6 +307,8 @@ struct RootView: View {
     @State private var devAddonServer: AddonImportServer?
     @State private var stremioSync: StremioSyncManager?
     @State private var showProfileGate = false
+    /// The launch profile when it has a PIN: the gate opens on its keypad.
+    @State private var launchUnlockProfileID: Int?
     /// First launch, nobody signed in — the welcome screen sits in front of
     /// everything, including the profile gate.
     @State private var showWelcome = false
@@ -651,7 +653,18 @@ struct RootView: View {
                         || args.contains("-welcomeOfferDemo")
                     showWelcome = (forceWelcome || OnboardingState.shouldShow(
                         signedIn: account.authState.isSignedIn)) && !demoMode
-                    showProfileGate = (profiles.profiles.count >= 2 || profiles.active.pinEnabled) && !demoMode
+                    // A launch profile chosen on this TV skips "Qui regarde ?";
+                    // a PIN on it still opens its keypad (5 Dec 2026).
+                    switch demoMode ? ProfileStore.LaunchEntry.usual : profiles.launchEntry {
+                    case .open(let id):
+                        profiles.setActive(id)
+                        showProfileGate = false
+                    case .unlock(let id):
+                        launchUnlockProfileID = id
+                        showProfileGate = true
+                    case .usual:
+                        showProfileGate = (profiles.profiles.count >= 2 || profiles.active.pinEnabled) && !demoMode
+                    }
                     if args.contains("-settingsDemo") { selectedTab = 3 }
                     // Settings TAB (in-place, not the full-screen pane demo) —
                     // used to drive the ATV theme's settings in the sim.
@@ -893,10 +906,11 @@ struct RootView: View {
                 // live in Settings → Account. The design is an independent look
                 // axis (Settings → Themes → Profile Screen).
                 ProfileGateView(
-                    onSelected: { showProfileGate = false; deferSidebarAfterProfileGate() },
+                    onSelected: { launchUnlockProfileID = nil; showProfileGate = false; deferSidebarAfterProfileGate() },
                     onCancel: profileGateCancellable
                         ? { showProfileGate = false; deferSidebarAfterProfileGate() }
-                        : nil
+                        : nil,
+                    unlockFirst: profileGateCancellable ? nil : launchUnlockProfileID
                 )
                 .environmentObject(theme)
                 .environmentObject(profiles)

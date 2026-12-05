@@ -1540,9 +1540,10 @@ final class NTVDesignSmoke: XCTestCase {
         app.launch()
         defer { app.terminate() }
         let home = app.buttons["ntv.navigation.0"], welcome = app.staticTexts["Bienvenue sur nTV"]
+        let chooser = app.staticTexts["Qui regarde ?"]
         let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline, !home.exists, !welcome.exists { Thread.sleep(forTimeInterval: 0.2) }
-        XCTAssertTrue(home.exists || welcome.exists, "The first screen shows without waiting for a logo.")
+        while Date() < deadline, !home.exists, !welcome.exists, !chooser.exists { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertTrue(home.exists || welcome.exists || chooser.exists, "The first screen shows without waiting for a logo.")
         XCTAssertFalse(app.images["ntv.launch.logo"].exists, "No launch logo is drawn.")
         capture("ntv-launch-first-screen")
     }
@@ -1630,6 +1631,54 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.menu)
         XCTAssertTrue(app.staticTexts["ntv.settings.heading"].waitForExistence(timeout: 5))
         app.terminate()
+    }
+
+    /// Owner's request, 5 Dec 2026: long press a profile in "Qui regarde ?" to
+    /// open nTV on it next time, and again to bring the chooser back.
+    func testLongPressAProfileToOpenNTVOnItAtLaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvTopMenuDemo"]
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let navigation = app.buttons["ntv.navigation.3"]
+        XCTAssertTrue(navigation.waitForExistence(timeout: 20))
+        for _ in 0..<3 {
+            if navigation.hasFocus { break }
+            remote.press(.menu)
+            if focused(navigation, timeout: 3) { break }
+        }
+        XCTAssertTrue(navigation.hasFocus)
+        remote.press(.right)
+        let chip = app.buttons["ntv.navigation.profile"]
+        XCTAssertTrue(focused(chip, timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Qui regarde ?"].waitForExistence(timeout: 10))
+        let tile = app.buttons["ntv.profiles.gate.1"]
+        XCTAssertTrue(focused(tile, timeout: 5))
+        let hint = app.staticTexts["ntv.profiles.startup.hint"]
+        XCTAssertTrue(hint.exists, "The gate says how to choose the launch profile.")
+        let badge = app.descendants(matching: .any)["ntv.profiles.startup.badge"]
+        XCTAssertFalse(badge.exists)
+
+        remote.press(.select, forDuration: 1.6)
+        let setStartup = app.buttons["ntv.profiles.startup.set"]
+        XCTAssertTrue(setStartup.waitForExistence(timeout: 5), "A long press offers to open nTV on this profile.")
+        XCTAssertTrue(focused(setStartup, timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(badge.waitForExistence(timeout: 5), "The launch profile is marked on its tile.")
+        capture("ntv-profiles-launch-profile-set")
+
+        // Leave the simulator as found: the next tests expect the chooser.
+        XCTAssertTrue(focused(tile, timeout: 5))
+        remote.press(.select, forDuration: 1.6)
+        let clear = app.buttons["ntv.profiles.startup.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        XCTAssertTrue(focused(clear, timeout: 5))
+        remote.press(.select)
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: badge)
+        wait(for: [gone], timeout: 5)
     }
 
     func testSettingsWorkspaceAndProfileCustomization() {

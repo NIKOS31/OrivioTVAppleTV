@@ -183,6 +183,42 @@ final class ProfileStore: ObservableObject {
 
     private static let listKey = "orivio.profiles.v1"
     private static let activeKey = "orivio.profiles.active"
+    /// The profile nTV opens on at launch, skipping "Qui regarde ?" (owner's
+    /// request, 5 Dec 2026). Device-local, never synced: each TV picks its own.
+    private static let startupKey = "ntv.profiles.startup.v1"
+
+    @Published private(set) var startupProfileID: Int? =
+        UserDefaults.standard.object(forKey: ProfileStore.startupKey) as? Int
+
+    /// The launch profile, only while it still exists.
+    var startupProfile: UserProfile? {
+        startupProfileID.flatMap { id in profiles.first { $0.id == id } }
+    }
+
+    /// Opens nTV on `id` from the next launch on; nil brings the chooser back.
+    func setStartupProfile(_ id: Int?) {
+        if let id, profiles.contains(where: { $0.id == id }) {
+            startupProfileID = id
+            UserDefaults.standard.set(id, forKey: Self.startupKey)
+        } else {
+            startupProfileID = nil
+            UserDefaults.standard.removeObject(forKey: Self.startupKey)
+        }
+    }
+
+    enum LaunchEntry: Equatable {
+        /// The usual rule: "Qui regarde ?" with two profiles or more, or a PIN.
+        case usual
+        /// Straight into the launch profile.
+        case open(Int)
+        /// The launch profile has a PIN: its keypad, never a way around it.
+        case unlock(Int)
+    }
+
+    var launchEntry: LaunchEntry {
+        guard let startup = startupProfile else { return .usual }
+        return startup.pinEnabled ? .unlock(startup.id) : .open(startup.id)
+    }
 
     init() {
         load()
@@ -335,6 +371,8 @@ final class ProfileStore: ObservableObject {
     func delete(id: Int) {
         guard id != 1, profiles.contains(where: { $0.id == id }) else { return }
         profiles.removeAll { $0.id == id }
+        // A later profile reusing this id must not inherit the launch choice.
+        if startupProfileID == id { setStartupProfile(nil) }
         deletedProfileIDs.insert(id)
         onProfileDeleted?(id)
         saveList()

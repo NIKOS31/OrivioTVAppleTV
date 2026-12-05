@@ -91,8 +91,11 @@ struct ProfileGateView: View {
     /// Back handler when the gate is opened as a MODAL (rail profile chip,
     /// Settings → Switch Profile). nil on cold launch, where Back is a no-op.
     var onCancel: (() -> Void)? = nil
+    /// Cold launch on a PIN-locked launch profile: open its keypad first.
+    var unlockFirst: Int? = nil
 
     @State private var pinProfile: UserProfile?
+    @State private var openedUnlockFirst = false
     @State private var showManagement = false
     // Open with focus on the profile you last used, so the trackpad starts on a
     // sensible tile rather than an arbitrary one.
@@ -132,12 +135,28 @@ struct ProfileGateView: View {
                     HStack(alignment: .top, spacing: OrivioSpacing.xl) {
                         ForEach(profiles.profiles) { profile in
                             Button { select(profile) } label: {
-                                GateTile(title: profile.name, locked: profile.pinEnabled) {
+                                GateTile(title: profile.name, locked: profile.pinEnabled,
+                                         startup: profiles.startupProfileID == profile.id) {
                                     ProfileAvatarView(profile: profile, size: 180)
                                 }
                             }
                             .buttonStyle(PlainCardButtonStyle())
                             .focused($focusedProfile, equals: profile.id)
+                            .accessibilityIdentifier("ntv.profiles.gate.\(profile.id)")
+                            // Long press: the profile nTV opens on next time.
+                            .contextMenu {
+                                if profiles.startupProfileID == profile.id {
+                                    Button("Ne plus ouvrir nTV sur ce profil", systemImage: "star.slash") {
+                                        profiles.setStartupProfile(nil)
+                                    }
+                                    .accessibilityIdentifier("ntv.profiles.startup.clear")
+                                } else {
+                                    Button("Ouvrir nTV sur ce profil", systemImage: "star") {
+                                        profiles.setStartupProfile(profile.id)
+                                    }
+                                    .accessibilityIdentifier("ntv.profiles.startup.set")
+                                }
+                            }
                         }
                         // Hidden ONLY when it would actually defeat a lock: on
                         // the non-cancellable launch gate with a PIN-enabled
@@ -158,6 +177,11 @@ struct ProfileGateView: View {
                         // Manage Profiles and Orivio Account moved to Settings → Account.
                     }
                     .defaultFocus($focusedProfile, profiles.active.id)
+                    Text(profiles.startupProfile.map { "nTV s’ouvre sur « \($0.name) ». Maintiens OK sur un profil pour changer." }
+                         ?? "Maintiens OK sur un profil pour ouvrir nTV directement dessus.")
+                        .font(.system(size: 24))
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .accessibilityIdentifier("ntv.profiles.startup.hint")
                     if onCancel != nil {
                         Button("Personnaliser les profils") { showManagement = true }
                             .buttonStyle(NTVActionButtonStyle())
@@ -172,6 +196,11 @@ struct ProfileGateView: View {
         // system (which would otherwise exit the app). Opened from the rail
         // or Settings, Back closes it and keeps the current profile.
         .onExitCommand { onCancel?() }
+        .onAppear {
+            guard !openedUnlockFirst, let id = unlockFirst else { return }
+            openedUnlockFirst = true
+            pinProfile = profiles.profiles.first { $0.id == id && $0.pinEnabled }
+        }
         .task { await profiles.loadAvatarCatalog() }
         .fullScreenCover(isPresented: $showManagement) {
             ProfileManageView { showManagement = false }
@@ -213,6 +242,8 @@ private struct GateTile<Content: View>: View {
     @Environment(\.isFocused) private var isFocused
     let title: String
     var locked: Bool = false
+    /// The profile nTV opens on at launch.
+    var startup: Bool = false
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -237,6 +268,12 @@ private struct GateTile<Content: View>: View {
                 .foregroundStyle(isFocused ? theme.palette.textPrimary : theme.palette.textSecondary)
                 .lineLimit(1)
                 .frame(maxWidth: 200)
+            if startup {
+                Label("Au démarrage", systemImage: "star.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityIdentifier("ntv.profiles.startup.badge")
+            }
         }
     }
 }

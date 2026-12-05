@@ -243,6 +243,7 @@ struct RootView: View {
     @EnvironmentObject private var ratings: RatingsStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.ntvLaunchActive) private var launchActive
 
     // One navigation stack per tab (tvOS expects TabView at the top level with
     // an independent NavigationStack inside each tab; a shared stack under one
@@ -345,6 +346,11 @@ struct RootView: View {
         theme.palette.id == NTVDesign.palette.id && NTVInterfaceVariant.isSeanime && !navIsTop
     }
 
+    /// A launch cover, presented only once the launch mark has handed over.
+    private func afterLaunchMark(_ flag: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { flag.wrappedValue && !launchActive }, set: { flag.wrappedValue = $0 })
+    }
+
     private var releaseNotesDue: Bool {
         NTVReleaseNotes.current.shouldPresent(
             installedBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
@@ -355,9 +361,12 @@ struct RootView: View {
     var body: some View {
         let _ = NTVRenderProbe.evaluated(.root)
         content
+            // The launch mark hands over to a cover instead of revealing Home.
+            .preference(key: NTVLaunchCoverPendingKey.self,
+                        value: showWelcome || showProfileGate || releaseNotesDue)
             .modifier(NTVReleaseNotesPresentation(
                 eligible: launchSetupComplete && !showWelcome && !showProfileGate && playback == nil
-                    && pendingAddonInstall == nil,
+                    && pendingAddonInstall == nil && !launchActive,
                 isPresented: $showReleaseNotes, onDismiss: consumePendingShelfResume))
             .onOpenURL { handleDeepLink($0) }
             .onChange(of: sidebarEnabled) { _, new in traceSidebarEnabled(new) }
@@ -648,8 +657,14 @@ struct RootView: View {
                     // look at this screen twice on one install.
                     let forceWelcome = args.contains("-welcomeDemo")
                         || args.contains("-welcomeOfferDemo")
+                    // CI films the launch mark landing in the navigation, which
+                    // a fresh simulator's welcome screen would cover.
+                    var launchPreview = false
+                    #if DEBUG
+                    launchPreview = args.contains("-ntvLaunchPreview")
+                    #endif
                     showWelcome = (forceWelcome || OnboardingState.shouldShow(
-                        signedIn: account.authState.isSignedIn)) && !demoMode
+                        signedIn: account.authState.isSignedIn)) && !demoMode && !launchPreview
                     showProfileGate = (profiles.profiles.count >= 2 || profiles.active.pinEnabled) && !demoMode
                     if args.contains("-settingsDemo") { selectedTab = 3 }
                     // Settings TAB (in-place, not the full-screen pane demo) —
@@ -873,14 +888,16 @@ struct RootView: View {
             // Presented AFTER the profile gate's modifier so it layers on
             // top: on a fresh install both would otherwise want the screen,
             // and "who's watching" makes no sense before "who are you".
-            .fullScreenCover(isPresented: $showWelcome, onDismiss: consumePendingShelfResume) {
+            // Both covers wait for the launch mark (its flags stay set from
+            // the first frame, so deep links still wait for them too).
+            .fullScreenCover(isPresented: afterLaunchMark($showWelcome), onDismiss: consumePendingShelfResume) {
                 WelcomeView(account: account, addonManager: addonManager) {
                     OnboardingState.completed = true
                     showWelcome = false
                 }
                 .environmentObject(theme)
             }
-            .fullScreenCover(isPresented: $showProfileGate, onDismiss: consumePendingShelfResume) {
+            .fullScreenCover(isPresented: afterLaunchMark($showProfileGate), onDismiss: consumePendingShelfResume) {
                 if ProcessInfo.processInfo.arguments.contains("-ntvProfileDemo") {
                     ProfileEditView(profile: profiles.active) { showProfileGate = false }
                         .environmentObject(theme)

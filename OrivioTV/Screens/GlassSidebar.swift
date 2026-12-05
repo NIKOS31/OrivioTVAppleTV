@@ -147,6 +147,7 @@ struct GlassSidebar: View {
     private var ntvHorizontalBody: some View {
         HStack(spacing: 16) {
             NTVWordmark(size: 18)
+                .ntvLaunchMarkTarget()
                 .padding(.trailing, 8)
 
             HStack(spacing: 4) {
@@ -220,6 +221,7 @@ struct GlassSidebar: View {
     private var horizontalBody: some View {
         HStack(alignment: .center, spacing: 0) {
             NTVWordmark(size: 24)
+                .ntvLaunchMarkTarget()
                 .padding(.trailing, OrivioSpacing.lg)
             Button(action: onProfileTap) {
                 GlassProfileHeader(profile: profiles.active, compact: true)
@@ -277,6 +279,7 @@ struct GlassSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             // The mark keeps the collapsed rail's centre while the panel opens.
             NTVWordmark(size: 22)
+                .ntvLaunchMarkTarget()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(NTVBrand.name)
                 .frame(width: 80)

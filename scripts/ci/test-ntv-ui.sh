@@ -204,6 +204,23 @@ if ((record_status != 0 && record_status != 130)); then exit "$record_status"; f
 trap - EXIT
 [[ -s "$output/screenshots/ntv-launch.mp4" ]]
 
+# A fresh simulator opens the welcome screen, which the mark hands over to.
+# Film the other path too: no cover, the mark lands in the navigation's own mark.
+xcrun simctl terminate "$simulator" "$preview_bundle" 2>/dev/null || true
+xcrun simctl io "$simulator" recordVideo --codec=h264 "$output/screenshots/ntv-launch-landing.mp4" > "$output/logs/launch-landing-recording.log" 2>&1 &
+record_pid=$!
+trap 'kill -INT "$record_pid" 2>/dev/null || true' EXIT
+sleep 1
+xcrun simctl launch "$simulator" "$preview_bundle" -ntvLaunchPreview > "$output/logs/launch-landing-preview.log"
+sleep 5
+kill -INT "$record_pid"
+record_status=0
+wait "$record_pid" || record_status=$?
+if ((record_status != 0 && record_status != 130)); then exit "$record_status"; fi
+trap - EXIT
+[[ -s "$output/screenshots/ntv-launch-landing.mp4" ]]
+xcrun simctl terminate "$simulator" "$preview_bundle" 2>/dev/null || true
+
 python3 - "$output/build-info.json" <<'PY'
 import json
 import sys

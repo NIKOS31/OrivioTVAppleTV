@@ -1557,6 +1557,24 @@ final class NTVDesignSmoke: XCTestCase {
         app.terminate()
     }
 
+    /// Build 59, 5 Dec 2026: the mark lands in the navigation in under a
+    /// second (the old introduction took about 3 s before Home even loaded).
+    func testLaunchMarkLandsInTheNavigationAndLeavesQuickly() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvLaunchPreview"]
+        app.launch()
+        defer { app.terminate() }
+        let logo = app.images["ntv.launch.logo"]
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: logo)
+        wait(for: [gone], timeout: 4)
+        XCTAssertFalse(app.staticTexts["Bienvenue sur nTV"].exists, "The preview films the landing, not a cover.")
+        let mark = app.descendants(matching: .any)["ntv.brand"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "The navigation's own mark is where the launch mark lands.")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(mark.frame))
+        capture("ntv-launch-landed")
+    }
+
     func testTwitchConnectionAndFollowedChannelsFromSettings() {
         continueAfterFailure = false
         let app = XCUIApplication()

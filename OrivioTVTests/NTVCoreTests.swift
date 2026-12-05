@@ -1594,3 +1594,17 @@ final class NTVPlayerComfortTests: XCTestCase {
         XCTAssertNil(MetaVideo(id: "bad", title: nil, season: 2, episode: 2, absoluteEpisode: -1).absoluteEpisode)
     }
 }
+
+@MainActor
+final class NTVSourceNameTests: XCTestCase {
+    func testSourceNameDropsTheQualityItsGroupAlreadyShows() {
+        func name(_ value: String, _ resolution: String?) -> String { StreamRowView.withoutQuality(value, resolution: resolution) }
+        XCTAssertEqual(name("1080p · Une seconde version", "1080p"), "Une seconde version")
+        XCTAssertEqual(name("Torrentio · 4k DV | HDR", "2160p"), "Torrentio · DV | HDR")
+        XCTAssertEqual(name("Torrentio · 1080p", "1080p"), "Torrentio")
+        XCTAssertEqual(name("1080pFlix · Source", "1080p"), "1080pFlix · Source", "Part of a word is not the quality.")
+        XCTAssertEqual(name("720p · Une version", "1080p"), "720p · Une version", "Only the group's own quality goes.")
+        XCTAssertEqual(name("1080p", "1080p"), "1080p", "A name that is only the quality stays whole.")
+        XCTAssertEqual(name("Source sans définition", nil), "Source sans définition")
+    }
+}

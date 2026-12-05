@@ -33,9 +33,14 @@ extension View {
     func ntvFocusSurface<S: Shape>(_ shape: S, _ focused: Bool, fill: Color = NTVDesign.textPrimary,
                                    shadow: Double = 0.45, radius: CGFloat = 18, y: CGFloat = 10) -> some View {
         background {
-            shape.fill(fill)
-                .shadow(color: .black.opacity(shadow), radius: radius, y: y)
-                .opacity(focused ? 1 : 0)
+            // No shadow pass at all when there is none to see.
+            if shadow > 0 {
+                shape.fill(fill)
+                    .shadow(color: .black.opacity(shadow), radius: radius, y: y)
+                    .opacity(focused ? 1 : 0)
+            } else {
+                shape.fill(fill).opacity(focused ? 1 : 0)
+            }
         }
     }
 }
@@ -192,7 +197,10 @@ struct NTVSidebarLabel: View {
         // bold with a dot, the others recede.
         .foregroundStyle(focused ? NTVDesign.background
                          : selected ? NTVDesign.textPrimary : NTVDesign.textSecondary.opacity(0.85))
-        .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0.4, radius: 12, y: 6)
+        // No shadow: the open rail sits on an opaque black fade, where a black
+        // shadow cannot be seen but is still drawn on every move (side menu
+        // at 55 fps on the owner's TV, 5 Dec 2026).
+        .ntvFocusSurface(Capsule(style: .continuous), focused, shadow: 0)
         .overlay(alignment: .bottom) {
             Circle()
                 .fill(NTVDesign.textPrimary)

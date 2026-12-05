@@ -20,7 +20,7 @@ struct NTVRecentSearchRow: View {
                             Button { onSelect(query) } label: {
                                 // Wide enough for its menu: tvOS opens none on a narrow control.
                                 Label(query, systemImage: "clock.arrow.circlepath")
-                                    .lineLimit(1).frame(minWidth: 160, maxWidth: 320)
+                                    .lineLimit(1).frame(minWidth: 160, maxWidth: 320, alignment: .leading)
                             }
                             .buttonStyle(NTVActionButtonStyle())
                             .focused($focusedQuery, equals: query)
@@ -46,6 +46,11 @@ struct NTVRecentSearchRow: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
+                // The buttons draw no platter at rest: pull the row out by their
+                // inner padding (30) so the first icon sits by the heading and the
+                // posters, 75 px further in before. The row's own 8 stay, so the
+                // lifted platter keeps clear of the screen edge.
+                .padding(.horizontal, -30)
                 // A horizontal ScrollView otherwise takes all remaining
                 // height from Search's VStack and squeezes out the posters.
                 .frame(height: 98)

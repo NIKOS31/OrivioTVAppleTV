@@ -149,7 +149,10 @@ struct GlassSidebar: View {
             NTVWordmark(size: 18)
                 .padding(.trailing, 8)
 
-            HStack(spacing: 4) {
+            // Each tab as wide as its word, one constant gap: equal-width cells
+            // left Accueil and Films far apart and Bibliothèque against TV en
+            // direct (audit, 5 Dec 2026).
+            HStack(spacing: 8) {
                 ForEach(AppTab.sidebarOrder.filter {
                     [AppTab.home, .movies, .series, .anime, .library, .liveTV].contains($0)
                         && ($0 != .liveTV || liveTV.enabled)
@@ -157,7 +160,7 @@ struct GlassSidebar: View {
                     ntvTopButton(tab, iconOnly: false)
                 }
             }
-            .frame(maxWidth: 1120)
+            .fixedSize(horizontal: true, vertical: true)
             .padding(6)
             .background { ntvTopGlass }
 
@@ -203,7 +206,6 @@ struct GlassSidebar: View {
         } label: {
             NTVTopNavigationLabel(tab: tab, selected: selected == tab.rawValue,
                                   iconOnly: iconOnly)
-                .frame(maxWidth: iconOnly ? nil : .infinity)
         }
         .buttonStyle(PlainCardButtonStyle())
         .focused(focusBinding, equals: tab.rawValue)
@@ -364,7 +366,9 @@ struct GlassSidebar: View {
                                    .init(color: .black.opacity(0.16), location: 0.88),
                                    .init(color: .black.opacity(0), location: 1)],
                            startPoint: .leading, endPoint: .trailing)
-                .frame(width: NTVDesign.sidebarExpandedWidth + 640)
+                // 440 past the labels, not 640: a third fewer pixels blended
+                // while the menu opens, still opaque behind every label.
+                .frame(width: NTVDesign.sidebarExpandedWidth + 440)
                 .frame(maxHeight: .infinity)
                 .opacity(expanded ? 1 : 0)
                 .allowsHitTesting(false)
@@ -515,11 +519,10 @@ private struct NTVTopNavigationLabel: View {
                     .font(.system(size: labelSize, weight: legibility == .bold ? .bold : selected ? .semibold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 28)
             }
         }
         .frame(minHeight: 56)
-        .frame(maxWidth: iconOnly ? nil : .infinity)
         // The same language as the side rail: the solid pill in focus (grey on
         // grey did not read from the sofa), a dot under the open section.
         .foregroundStyle(focused ? NTVDesign.background

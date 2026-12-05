@@ -296,6 +296,14 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertEqual(names(["Night School", "Nightmare"], "fool night"), ["Night School", "Nightmare"],
                        "Only partial matches: nothing better to show, keep them.")
         XCTAssertEqual(names(["Dune"], ""), ["Dune"])
+        let anime = MetaItem(id: "kitsu:1", type: "anime", name: "Fūru Naito")
+        XCTAssertEqual(SearchView.relevant(["Killer Party", "Pluribus", "Black Mirror"].map(item) + [anime],
+                                           query: "fool night", isAnime: NTVAnimeDomain.contains).map(\.name),
+                       ["Fūru Naito"], "Unrelated titles that share no word go; the anime stays (owner's TV, 5 Dec 2026).")
+        XCTAssertEqual(names(["Pluribus", "フールナイト"], "fool night"), ["フールナイト"],
+                       "Another script cannot share a word: it stays.")
+        XCTAssertEqual(names(["Le Parrain"], "the godfather"), ["Le Parrain"],
+                       "Nothing else found: the catalogue's own name stays.")
         let rows = SearchView.orderedRows([
             SearchResultRow(title: "Films", items: [item("Night School")]),
             SearchResultRow(title: "Animés", items: (0..<20).map { item("Titre \($0)") } + [item("FOOL NIGHT")])

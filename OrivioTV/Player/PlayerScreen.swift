@@ -1021,9 +1021,14 @@ struct UpNextOverlay: View {
             .allowsHitTesting(false)
 
             HStack(alignment: .bottom, spacing: OrivioSpacing.xl) {
-                RemoteImage(url: viewModel.meta.background ?? viewModel.meta.poster, maxDimension: 300)
-                    .frame(width: 300, height: 169)
+                // The next episode's own still when the add-on has one, larger:
+                // the series artwork at 300 pt said little (audit, 5 Dec 2026).
+                // The credits keep playing above, so no full-screen backdrop.
+                RemoteImage(url: viewModel.upNextEpisode?.thumbnail ?? viewModel.meta.background ?? viewModel.meta.poster,
+                            maxDimension: 440)
+                    .frame(width: 440, height: 248)
                     .clipShape(RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous))
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
 
                 VStack(alignment: .leading, spacing: OrivioSpacing.sm) {
                     Text("À suivre")

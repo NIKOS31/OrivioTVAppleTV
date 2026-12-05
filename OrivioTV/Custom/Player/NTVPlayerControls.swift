@@ -88,8 +88,8 @@ struct NTVPlayerControls: View {
                     } else {
                         // Recreate the footer's accessible focus targets after the preview.
                         HStack(spacing: 14) {
-                            // Left of Infos, so Down from Lecture still lands on Infos
-                            // and Right from it still reaches the tools (owner, 5 Dec 2026).
+                            // First pill, so Down from Lecture lands on it; Infos and the
+                            // tools follow to the right (owner, 5 Dec 2026).
                             pillControl(.restart, title: "Recommencer", label: "Reprendre au début") {
                                 viewModel.seek(to: 0)
                             }
@@ -182,7 +182,8 @@ struct NTVPlayerControls: View {
             viewModel.restartHideTimer()
             switch direction {
             case .up: focus = .timeline
-            case .down: focus = .info
+            // The first pill, Recommencer: landing on Infos skipped it (owner's TV, 5 Dec 2026).
+            case .down: focus = detailOrder.first
             case .left, .right:
                 viewModel.nudgeSeek(Double(viewModel.settings.skipSeconds) * (direction == .right ? 1 : -1))
                 focus = .play

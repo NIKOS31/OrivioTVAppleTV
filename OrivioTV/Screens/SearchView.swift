@@ -366,7 +366,9 @@ struct SearchView: View {
             // Through the add-on's own search inside Animés: titles differ there.
             let results = animeContext ? viewModel.results : relevantMemo(RelevantInputs(
                 items: viewModel.results, query: viewModel.query)) {
-                Self.relevant(viewModel.results, query: viewModel.query)
+                Self.relevant(viewModel.results, query: viewModel.query) {
+                    NTVAnimeLibrary.shared.contains($0, profile: profile)
+                }
             }
             let trending = viewModel.trending.filter { animeContext || !NTVAnimeLibrary.shared.contains($0, profile: profile) }
             // Main search: anime get their own row instead of being dropped.
@@ -568,13 +570,22 @@ struct SearchView: View {
     /// with "night" in them above the anime itself (owner's TV, 1 Dec 2026).
     /// Partial and look-alike titles go even when the anime is listed under
     /// another name: "foot" and "food" films came with it (owner's TV, 5 Dec).
-    static func relevant(_ items: [MetaItem], query: String) -> [MetaItem] {
+    /// A title sharing no word is a translation only when it is an anime or is
+    /// written in another script; "Killer Party", "Pluribus" and "Black Mirror"
+    /// came with FOOL NIGHT (owner's TV, 5 Dec). If that leaves nothing, the
+    /// catalogue may know a name we do not: its unmatched titles stay.
+    static func relevant(_ items: [MetaItem], query: String,
+                         isAnime: (MetaItem) -> Bool = { _ in false }) -> [MetaItem] {
         let words = Self.words(query)
         guard !words.isEmpty else { return items }
         let scored = items.enumerated().map { (index: $0.offset, item: $0.element, score: matchScore($0.element.name, words: words)) }
         let best = scored.map(\.score).max() ?? 0
         let floor = best >= 3 ? 2 : best >= 1 ? 1 : 0
-        return scored.filter { $0.score >= floor }
+        let kept = scored.filter { $0.score >= floor }
+        let translated = kept.filter { entry in
+            entry.score != 1 || !entry.item.name.contains { $0.isASCII && $0.isLetter } || isAnime(entry.item)
+        }
+        return (translated.isEmpty ? kept : translated)
             .sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
             .map(\.item)
     }

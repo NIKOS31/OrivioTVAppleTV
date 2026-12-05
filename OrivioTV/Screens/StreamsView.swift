@@ -2105,7 +2105,9 @@ struct StreamRowView: View, Equatable {
             }
             .frame(width: 150, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
-                Text(entry.stream.name == nil ? "Source vidéo" : entry.displayName)
+                Text(entry.stream.name == nil ? "Source vidéo"
+                     : showsResolution ? entry.displayName
+                     : Self.withoutQuality(entry.displayName, resolution: entry.resolutionLabel))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(primary)
                     .lineLimit(homeCatalogSettings.fullStreamTitles ? 3 : 1)
@@ -2147,6 +2149,23 @@ struct StreamRowView: View, Equatable {
                 .accessibilityHidden(true)
         }
         .animation(perf.motion(FusionFocus.liftAnimation), value: isFocused)
+    }
+
+    /// The name without the quality its group header already shows: "1080p ·"
+    /// opened every row under "1080p" (audit, 5 Dec 2026). Only a segment that
+    /// starts with the quality loses it; the rest of the name stays.
+    static func withoutQuality(_ name: String, resolution: String?) -> String {
+        guard let resolution else { return name }
+        let tokens = [resolution.lowercased()] + (resolution == "2160p" ? ["4k", "uhd"] : [])
+        let segments = name.components(separatedBy: " · ").compactMap { segment -> String? in
+            let lower = segment.lowercased()
+            guard let token = tokens.first(where: { lower.hasPrefix($0) }) else { return segment }
+            let rest = segment.dropFirst(token.count)
+            if let next = rest.first, next.isLetter || next.isNumber { return segment }
+            let trimmed = rest.drop { $0 == " " || $0 == "-" || $0 == "|" || $0 == "·" }
+            return trimmed.isEmpty ? nil : String(trimmed)
+        }
+        return segments.isEmpty ? name : segments.joined(separator: " · ")
     }
 
     private var legacyRow: some View {

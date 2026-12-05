@@ -762,6 +762,8 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(play, timeout: 8))
         XCTAssertEqual(play.label, "Lecture")
         remote.press(.down)
+        XCTAssertTrue(focused(app.buttons["ntv.player.restart"], timeout: 5), "Down from Lecture lands on the first pill.")
+        remote.press(.right)
         XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5))
         for _ in 0..<3 { remote.press(.right) }
         let subtitles = app.buttons["ntv.player.subtitles"]
@@ -937,7 +939,7 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(skip.exists)
         // The pill must not capture moves that belong to the transport.
         remote.press(.down)
-        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5))
+        XCTAssertTrue(focused(app.buttons["ntv.player.restart"], timeout: 5))
         remote.press(.up)
         XCTAssertTrue(focused(play, timeout: 5))
         remote.press(.up)
@@ -982,6 +984,8 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(play, timeout: 8))
         XCTAssertEqual(play.label, "Lecture")
         remote.press(.down)
+        XCTAssertTrue(focused(app.buttons["ntv.player.restart"], timeout: 8))
+        remote.press(.right)
         let info = app.buttons["ntv.player.info"]
         XCTAssertTrue(focused(info, timeout: 8))
         remote.press(.select)
@@ -2191,20 +2195,19 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 8))
         XCTAssertEqual(play.label, "Lecture", "Cancelling a seek must keep a paused video paused.")
         XCTAssertTrue(focused(play, timeout: 5))
-        remote.press(.down)
-        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5), "The information pill must remain reachable below the bar.")
-        // Owner's request (5 Dec 2026): restart the episode from the controls.
+        // Owner's request (5 Dec 2026): restart the episode from the controls,
+        // and Down from Lecture lands on it, not on Infos beside it.
         XCTAssertGreaterThan(seconds(position.label), 0, "Restart must have somewhere to come back from.")
-        remote.press(.left)
+        remote.press(.down)
         let restart = app.buttons["ntv.player.restart"]
-        XCTAssertTrue(focused(restart, timeout: 5), "Recommencer sits left of Infos.")
+        XCTAssertTrue(focused(restart, timeout: 5), "Down from Lecture lands on Recommencer, the first pill.")
         XCTAssertEqual(restart.label, "Reprendre au début")
         remote.press(.select)
         let backToStart = expectation(for: NSPredicate(format: "label == %@", "0:00"), evaluatedWith: position)
         wait(for: [backToStart], timeout: 8)
         XCTAssertEqual(play.label, "Lecture", "Restarting keeps a paused video paused.")
         remote.press(.right)
-        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5))
+        XCTAssertTrue(focused(app.buttons["ntv.player.info"], timeout: 5), "The information pill must remain reachable below the bar.")
         remote.press(.right)
         let videoTool = app.buttons["ntv.player.video"]
         XCTAssertTrue(focused(videoTool, timeout: 5), "The lower action rail must connect Infos to the video, audio and subtitle tools.")

@@ -1111,6 +1111,26 @@ enum TMDBService {
     /// Pull cast (with headshots), recommendations/similar, and collection for
     /// a title in a single append_to_response call. Best-effort: returns nil on
     /// any failure so callers keep their Cinemeta fallbacks.
+    /// The summary alone, in `language`, for Home's spotlight: one small
+    /// request instead of the detail page's appended sections. Cached.
+    static func overview(imdbID: String, type: String, language: String = preferredLanguage) async -> String? {
+        let key = "\(language)|\(type)|\(imdbID)" as NSString
+        if let hit = overviewCache.object(forKey: key) { return hit as String }
+        guard let (tmdbID, isMovie) = await resolveTMDBID(from: imdbID, type: type) else { return nil }
+        struct Body: Decodable { let overview: String? }
+        guard let body: Body = try? await get(isMovie ? "/movie/\(tmdbID)" : "/tv/\(tmdbID)",
+                                              query: ["language": language]),
+              let text = body.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return nil }
+        overviewCache.setObject(text as NSString, forKey: key)
+        return text
+    }
+    nonisolated(unsafe) private static let overviewCache: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 300
+        return cache
+    }()
+
     static func detail(imdbID: String, type: String, language: String = preferredLanguage) async -> Detail? {
         guard let (tmdbID, isMovie) = await resolveTMDBID(from: imdbID, type: type) else { return nil }
         struct DetailResponse: Decodable {

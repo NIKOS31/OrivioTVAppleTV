@@ -59,9 +59,9 @@ final class NTVPlayerBarTests: XCTestCase {
             let playFocused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: play)
             XCTAssertEqual(XCTWaiter.wait(for: [playFocused], timeout: 5), .completed)
             remote.press(.down)
-            let infoFocused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: app.buttons["ntv.player.info"])
-            XCTAssertEqual(XCTWaiter.wait(for: [infoFocused], timeout: 5), .completed,
-                           "The restored information pill must expose its actual focus after cancel and commit.")
+            let pillFocused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: app.buttons["ntv.player.restart"])
+            XCTAssertEqual(XCTWaiter.wait(for: [pillFocused], timeout: 5), .completed,
+                           "The restored first pill must expose its actual focus after cancel and commit.")
             remote.press(.up)
             let restoredPlayFocused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: play)
             XCTAssertEqual(XCTWaiter.wait(for: [restoredPlayFocused], timeout: 5), .completed)

@@ -1038,7 +1038,13 @@ enum NTVRailActivity {
 /// animated changes re-render only the billboard subviews — not the poster rows.
 @MainActor
 final class HeroFocus: ObservableObject {
-    @Published var item: MetaItem?
+    @Published var item: MetaItem? { didSet { localizeIfNeeded() } }
+    /// The summary in the viewer's TMDB language, when TMDB is set up — set by
+    /// HomeView. Catalogue items carry Cinemeta's English text (audit, 5 Dec
+    /// 2026); the detail page already switched, the spotlight did not.
+    var localize: (@MainActor (MetaItem) async -> String?)?
+    private var localized: [String: String] = [:]
+    private var localizing: Set<String> = []
     /// Continue-Watching context for the committed item (episode line,
     /// remaining time), committed atomically with `item` by themes whose hero
     /// surfaces it (Onyx). nil whenever the committed item isn't a CW card.
@@ -1176,6 +1182,27 @@ final class HeroFocus: ObservableObject {
         // after its trailer had finally started.
         lastRotation = Date()
         if item == nil || item.map({ NTVAnimeLibrary.shared.contains($0) }) == true { item = items.first }
+    }
+
+    /// Swaps in the translated summary once per title, without animation: the
+    /// text changes in place, the picture does not.
+    private func localizeIfNeeded() {
+        guard let current = item, let localize else { return }
+        if let text = localized[current.id] {
+            if current.description != text { item?.description = text }
+            return
+        }
+        guard !localizing.contains(current.id) else { return }
+        localizing.insert(current.id)
+        Task { @MainActor [weak self] in
+            let text = await localize(current)
+            guard let self else { return }
+            self.localizing.remove(current.id)
+            guard let text else { return }
+            if self.localized.count >= 200 { self.localized.removeAll() }
+            self.localized[current.id] = text
+            if self.item?.id == current.id, self.item?.description != text { self.item?.description = text }
+        }
     }
 
     /// Record a user interaction so the timer holds off for a beat.
@@ -1954,6 +1981,11 @@ struct HomeView: View {
                 imdbRating: full.imdbRating, runtime: full.runtime,
                 genres: full.genres, cast: full.cast, videos: full.videos, castDetails: full.castDetails
             )
+        }
+        hero.localize = { [tmdbSettings] item in
+            let settings = tmdbSettings.settings
+            guard settings.isUsable, settings.useDetails else { return nil }
+            return await TMDBService.overview(imdbID: item.id, type: item.type, language: settings.language)
         }
         await reload()
     }

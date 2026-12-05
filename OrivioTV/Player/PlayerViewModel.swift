@@ -2101,7 +2101,9 @@ final class PlayerViewModel: ObservableObject {
             engine.onTime = { [weak self, weak engine] seconds in
                 guard let self, let engine, self.dvDirectEngine === engine else { return }
                 self.position = seconds
-                self.clock.position = seconds
+                // Same 0.4 s threshold as the other engines: paused, the ticks
+                // repeat the same time and redrew the bar twice a second.
+                if abs(self.clock.position - seconds) >= 0.4 { self.clock.position = seconds }
                 // This engine's `playableTime`. Without it `buffered` stays 0
                 // for the whole session and every buffer-health gate is dead.
                 let ahead = max(engine.bufferedUpTo, seconds)

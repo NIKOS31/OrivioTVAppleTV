@@ -1662,10 +1662,17 @@ final class NTVDesignSmoke: XCTestCase {
         let badge = app.descendants(matching: .any)["ntv.profiles.startup.badge"]
         XCTAssertFalse(badge.exists)
 
+        // tvOS exposes a context-menu item as an "Other" inside the menu's
+        // Cell, and it is the Cell that takes focus (run 47523831784).
+        func menuItem(_ id: String) -> (item: XCUIElement, cell: XCUIElement) {
+            (app.descendants(matching: .any)[id],
+             app.cells.containing(.any, identifier: id).firstMatch)
+        }
         remote.press(.select, forDuration: 1.6)
-        let setStartup = app.buttons["ntv.profiles.startup.set"]
-        XCTAssertTrue(setStartup.waitForExistence(timeout: 5), "A long press offers to open nTV on this profile.")
-        XCTAssertTrue(focused(setStartup, timeout: 5))
+        let setStartup = menuItem("ntv.profiles.startup.set")
+        XCTAssertTrue(setStartup.item.waitForExistence(timeout: 5), "A long press offers to open nTV on this profile.")
+        XCTAssertEqual(setStartup.item.label, "Ouvrir nTV sur ce profil")
+        XCTAssertTrue(focused(setStartup.cell, timeout: 5))
         remote.press(.select)
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "The launch profile is marked on its tile.")
         capture("ntv-profiles-launch-profile-set")
@@ -1673,9 +1680,10 @@ final class NTVDesignSmoke: XCTestCase {
         // Leave the simulator as found: the next tests expect the chooser.
         XCTAssertTrue(focused(tile, timeout: 5))
         remote.press(.select, forDuration: 1.6)
-        let clear = app.buttons["ntv.profiles.startup.clear"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
-        XCTAssertTrue(focused(clear, timeout: 5))
+        let clear = menuItem("ntv.profiles.startup.clear")
+        XCTAssertTrue(clear.item.waitForExistence(timeout: 5))
+        XCTAssertEqual(clear.item.label, "Ne plus ouvrir nTV sur ce profil")
+        XCTAssertTrue(focused(clear.cell, timeout: 5))
         remote.press(.select)
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: badge)
         wait(for: [gone], timeout: 5)

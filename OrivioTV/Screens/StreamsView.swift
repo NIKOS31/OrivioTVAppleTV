@@ -650,7 +650,8 @@ final class StreamsViewModel: ObservableObject {
             streamFilters = StreamFilterOptions()
             rebuildGroups()
             assert(groups.count == 2 && allEntries.count == 4)
-            assert(groups.first?.sections.map(\.title) == ["1080p", "720p", "Other"])
+            // The fourth sample gives no quality: hidden (owner's request, 6 Dec 2026).
+            assert(groups.first?.sections.map(\.title) == ["1080p", "720p"])
             isLoading = false
             return
         }

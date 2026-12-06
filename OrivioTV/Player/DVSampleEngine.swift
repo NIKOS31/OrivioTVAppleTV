@@ -565,6 +565,18 @@ final class DVSampleEngine {
         var displayHz: Double
     }
     private(set) var hudStats: HUDStats?
+    /// The audio as declared to the renderer and the file's own frame rate:
+    /// with picture AND sound at twice the speed (owner's TV, 6 Dec 2026),
+    /// these are what tell a wrong declared rate from a wrong clock.
+    var hudAudioLine: String {
+        let path = audioPath
+        guard path.codec != "-" else { return "—" }
+        return "\(path.codec.uppercased()) \(path.sampleRate) Hz \(path.channels) can."
+            + (path.passthrough ? "" : " décodé")
+    }
+    var hudVideoLine: String {
+        String(format: "%.3f i/s · profil %d", videoFPS, detectedDVProfile)
+    }
     private var hudWallStart = -1.0
     private var hudMediaStart = 0.0
     private var hudDistinct = 0

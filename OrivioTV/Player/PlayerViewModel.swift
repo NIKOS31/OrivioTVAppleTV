@@ -10928,6 +10928,8 @@ final class PlayerViewModel: ObservableObject {
         /// Dolby Vision direct only: film speed (1.000 normal) and panel rate.
         var speed: Double?
         var displayHz: Double?
+        var audioFormat: String?
+        var videoFormat: String?
 
         init(engine: String = "—", bufferedUpTo: Double? = nil, position: Double = 0) {
             self.engine = engine
@@ -10948,6 +10950,8 @@ final class PlayerViewModel: ObservableObject {
                 snap.speed = stats.speed
                 snap.displayHz = stats.displayHz > 0 ? stats.displayHz : nil
             }
+            snap.audioFormat = dvDirectEngine?.hudAudioLine
+            snap.videoFormat = dvDirectEngine?.hudVideoLine
             return snap
         }
         if usingVLC { return DiagnosticsSnapshot(engine: "VLC") }

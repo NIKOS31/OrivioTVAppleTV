@@ -30,6 +30,8 @@ struct PlayerDiagnosticsHUD: View {
             if let hz = snapshot.displayHz {
                 row("Écran", String(format: "%.0f Hz", hz))
             }
+            if let video = snapshot.videoFormat { row("Fichier", video) }
+            if let audio = snapshot.audioFormat { row("Son", audio) }
             if let speed = snapshot.speed {
                 row("Vitesse", String(format: "× %.3f", speed), bad: abs(speed - 1) > 0.01)
             }

@@ -1147,7 +1147,9 @@ final class PlayerViewModel: ObservableObject {
     @Published var overlay: PlayerOverlay = .none {
         didSet {
             guard overlay != oldValue else { return }
-            trackPickerLanguage = nil
+            // Written only when set: every @Published write re-evaluates the
+            // player screen, and this runs on each show and hide of the bar.
+            if trackPickerLanguage != nil { trackPickerLanguage = nil }
             if overlay.showsTransport, !oldValue.showsTransport {
                 controlsSession &+= 1
             }
@@ -7225,7 +7227,7 @@ final class PlayerViewModel: ObservableObject {
         // track popover (.audio / .subtitles) is the transport already, and
         // must not be knocked back to the bar by a stray call.
         if overlay == .none {
-            showsClockTimes = false
+            if showsClockTimes { showsClockTimes = false }
             overlay = .controls
         } else if overlay == .pauseInfo {
             overlay = .controls

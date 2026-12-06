@@ -148,7 +148,11 @@ struct NTVPlayerControls: View {
         }
         .onChange(of: viewModel.controlsSession) { _, _ in focus = .play }
         .onChange(of: focus) { _, selected in
-            viewModel.controlsFocusOnBar = selected == .timeline
+            // @Published announces every write, equal or not, and each
+            // announcement re-evaluates the whole player screen. Focus moves
+            // as the bar appears and as it leaves, mid-fade.
+            let onBar = selected == .timeline
+            if viewModel.controlsFocusOnBar != onBar { viewModel.controlsFocusOnBar = onBar }
             viewModel.restartHideTimer()
         }
         .onChange(of: viewModel.overlay) { old, new in

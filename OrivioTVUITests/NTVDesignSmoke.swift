@@ -2316,10 +2316,11 @@ final class NTVDesignSmoke: XCTestCase {
         // Accessibility snapshots can exceed the normal five-second idle
         // dwell; an open track menu keeps chrome visible without pausing or
         // restarting playback and therefore cannot unstick a failed seek.
+        // Down lands on Recommencer, then Infos, video, speed, subtitles.
         remote.press(.down)
-        remote.press(.right)
-        remote.press(.right)
-        remote.press(.right)
+        XCTAssertTrue(focused(app.buttons["ntv.player.restart"], timeout: 5))
+        for _ in 0..<4 { remote.press(.right) }
+        XCTAssertTrue(focused(app.buttons["ntv.player.subtitles"], timeout: 5))
         remote.press(.select)
         XCTAssertTrue(trackPicker.waitForExistence(timeout: 5))
         XCTAssertEqual(play.label, "Lecture", "A seek started while paused must remain paused, as in Nuvio.")

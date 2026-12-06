@@ -407,6 +407,11 @@ struct DetailView: View {
     private enum PendingPlay { case auto, manual, infuse }
     @State private var pendingSeriesPlay: PendingPlay?
     @State private var showRatingPicker = false
+    /// Title logo already judged (audit D6): until then it stays hidden, so an
+    /// unbalanced logo never shows for a frame before the text replaces it.
+    @State private var judgedLogo: String?
+    /// The logo judged unbalanced: the title is set in text instead.
+    @State private var textInsteadOfLogo: String?
     /// Colour of this title's artwork, observed by its own leaves only.
     @State private var artworkTint = NTVCanvasTint()
     /// Trailer playing silently in the backdrop after the idle delay.
@@ -938,6 +943,18 @@ struct DetailView: View {
         }
     }
 
+    /// Audit D6: a logo on two lines set off from each other, or far too
+    /// wide, gives way to the title in text. Judged off the main thread once
+    /// per logo URL.
+    @MainActor
+    private func judgeLogo(_ image: UIImage, url: String) async {
+        let verdict = await Task.detached(priority: .userInitiated) {
+            NTVLogoShape.verdict(for: image, key: url)
+        }.value
+        if verdict == .useText { textInsteadOfLogo = url }
+        judgedLogo = url
+    }
+
     private var headerInformation: some View {
         VStack(alignment: .leading, spacing: isNTV ? 28 : OrivioSpacing.lg) {
             // Push the logo down so it sits lower on the backdrop (APK layout).
@@ -946,10 +963,13 @@ struct DetailView: View {
             VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                 // One stable baseline for a wide film logo, a tall series logo or text.
                 Group {
-                    if let logo = isNTV ? viewModel.openingLogo : viewModel.meta.logo {
-                        RemoteImage(url: logo, contentMode: .fit, alignment: .bottomLeading, maxDimension: 520)
+                    if let logo = isNTV ? viewModel.openingLogo : viewModel.meta.logo,
+                       !(isNTV && (textInsteadOfLogo == logo || NTVLogoShape.cached(logo) == .useText)) {
+                        RemoteImage(url: logo, contentMode: .fit, alignment: .bottomLeading, maxDimension: 520,
+                                    onImage: { image in if isNTV { await judgeLogo(image, url: logo) } })
                             .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
                             .frame(width: isNTV ? 480 : 520)
+                            .opacity(!isNTV || judgedLogo == logo || NTVLogoShape.cached(logo) == .keep ? 1 : 0)
                     } else {
                         Text(viewModel.meta.name)
                             .font(isNTV ? .system(size: seanimeTitleSize, weight: .semibold)

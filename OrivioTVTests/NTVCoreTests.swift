@@ -1630,3 +1630,48 @@ final class NTVSourceNameTests: XCTestCase {
         XCTAssertNil(entry("1080p · REMUX").videoRangeLabel)
     }
 }
+
+/// Audit D6: which title logos give way to the title in text.
+final class NTVLogoShapeTests: XCTestCase {
+    /// An alpha map with opaque rectangles (x, y, width, height).
+    private func map(_ width: Int, _ height: Int, _ boxes: [(Int, Int, Int, Int)]) -> [UInt8] {
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        for (x0, y0, w, h) in boxes {
+            for y in y0 ..< y0 + h { for x in x0 ..< x0 + w { alpha[y * width + x] = 255 } }
+        }
+        return alpha
+    }
+
+    private func verdict(_ width: Int, _ height: Int, _ boxes: [(Int, Int, Int, Int)]) -> NTVLogoShape.Verdict {
+        NTVLogoShape.verdict(alpha: map(width, height, boxes), width: width, height: height)
+    }
+
+    func testTwoLinesSetOffFromEachOtherGiveWayToText() {
+        // "YOU CAN SEE" pushed right over a wider "EVERYTHING" that starts left.
+        XCTAssertEqual(verdict(240, 80, [(90, 5, 120, 30), (10, 45, 170, 30)]), .useText)
+    }
+
+    func testStackedLinesSharingAnEdgeOrACentreAreKept() {
+        XCTAssertEqual(verdict(240, 80, [(10, 5, 120, 30), (10, 45, 200, 30)]), .keep, "Left-aligned.")
+        XCTAssertEqual(verdict(240, 80, [(60, 5, 120, 30), (20, 45, 200, 30)]), .keep, "Centred.")
+        XCTAssertEqual(verdict(240, 80, [(100, 5, 120, 30), (20, 45, 200, 30)]), .keep, "Right-aligned.")
+    }
+
+    func testASmallTaglineIsNotASecondLine() {
+        XCTAssertEqual(verdict(240, 80, [(10, 5, 220, 50), (150, 64, 60, 10)]), .keep)
+    }
+
+    func testOneLineIsKeptUnlessFarTooWide() {
+        XCTAssertEqual(verdict(240, 60, [(10, 10, 220, 40)]), .keep)
+        XCTAssertEqual(verdict(240, 20, [(0, 4, 240, 12)]), .useText, "20 to 1: the letters would be tiny.")
+    }
+
+    func testTheDotOfAnIDoesNotSplitALine() {
+        XCTAssertEqual(verdict(240, 60, [(100, 5, 6, 6), (10, 13, 220, 40)]), .keep)
+    }
+
+    func testAnEmptyOrOpaqueMapIsKept() {
+        XCTAssertEqual(verdict(240, 60, []), .keep)
+        XCTAssertEqual(verdict(240, 60, [(0, 0, 240, 60)]), .keep, "A logo on a solid plate is one block.")
+    }
+}

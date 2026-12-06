@@ -1445,7 +1445,12 @@ final class NTVDesignSmoke: XCTestCase {
         // fill. Compare stable centres and the two FOCUSED hit areas instead.
         XCTAssertEqual(movies.frame.midX, moviesFrame.midX, accuracy: 2, "Leaving a tab must not move its label.")
         XCTAssertEqual(series.frame.midX, seriesCenter, accuracy: 2, "Entering a tab must not move its label.")
-        XCTAssertEqual(series.frame.width, moviesFrame.width, accuracy: 2, "Adjacent focused tabs must retain equal allocated widths.")
+        // Owner's request (audit D4, 5 Dec 2026): each tab as wide as its word,
+        // one constant gap. Equal widths were what spread the short words apart.
+        let gap = series.frame.minX - moviesFrame.maxX
+        XCTAssertGreaterThanOrEqual(gap, 0, "Adjacent focused tabs must not overlap.")
+        XCTAssertLessThanOrEqual(gap, 16, "Adjacent tabs keep the bar's small constant gap, not a wide cell.")
+        XCTAssertLessThan(series.frame.width, 260, "A tab is as wide as its word, not a fixed share of the bar.")
         XCTAssertEqual(series.frame.height, moviesFrame.height, accuracy: 2)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["ntv.catalog.series.heading"].waitForExistence(timeout: 20))

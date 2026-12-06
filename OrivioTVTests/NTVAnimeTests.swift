@@ -295,8 +295,16 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertEqual(names(["Food Fight", "Fool Night"], "fool nig"), ["Fool Night"])
         XCTAssertEqual(names(["Night School", "Nightmare"], "fool night"), ["Night School", "Nightmare"],
                        "Only partial matches: nothing better to show, keep them.")
-        XCTAssertEqual(names(["Dune"], ""), ["Dune"])
         let anime = MetaItem(id: "kitsu:1", type: "anime", name: "Fūru Naito")
+        XCTAssertEqual(names(["3 Lads, an American Fool and One Night", "Fool Night"], "fool night"), ["Fool Night"],
+                       "Both words, but apart: they go once the title is found (owner's TV, 6 Dec 2026).")
+        let lads = MetaItem(id: "tt1", type: "movie", name: "3 Lads, an American Fool and One Night")
+        XCTAssertEqual(SearchView.relevant([lads, anime], query: "fool night", isAnime: NTVAnimeDomain.contains).map(\.name),
+                       ["Fūru Naito"], "The anime under its own name: the film with the words far apart still goes.")
+        XCTAssertEqual(names(["3 Lads, an American Fool and One Night", "The Fool Night Club"], "fool night"),
+                       ["The Fool Night Club"], "Side by side inside a title still beats words apart.")
+        XCTAssertEqual(names(["Batman", "The Batman", "Batman Returns"], "batman"), ["Batman", "Batman Returns", "The Batman"])
+        XCTAssertEqual(names(["Dune"], ""), ["Dune"])
         XCTAssertEqual(SearchView.relevant(["Killer Party", "Pluribus", "Black Mirror"].map(item) + [anime],
                                            query: "fool night", isAnime: NTVAnimeDomain.contains).map(\.name),
                        ["Fūru Naito"], "Unrelated titles that share no word go; the anime stays (owner's TV, 5 Dec 2026).")

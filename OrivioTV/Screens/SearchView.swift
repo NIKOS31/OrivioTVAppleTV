@@ -525,7 +525,7 @@ struct SearchView: View {
     static func matchScore(_ items: [MetaItem], query: String) -> Int {
         let words = Self.words(query)
         var best = 0
-        for item in items where best < 4 { best = max(best, matchScore(item.name, words: words)) }
+        for item in items where best < 5 { best = max(best, matchScore(item.name, words: words)) }
         return best
     }
 
@@ -534,25 +534,37 @@ struct SearchView: View {
             .split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
-    /// 4 the title itself, 3 begins with it, 2 has every word, 1 shares nothing
-    /// (a translated title the add-on found by another name), 0 shares only some
-    /// of the words or a word one letter off ("food", "foot" for "fool"): the
-    /// noise of fuzzy catalogues. The last word may be unfinished.
+    /// 5 the title itself, 4 begins with it, 3 has the words side by side,
+    /// 2 has every word with at most one word between them, 1 shares nothing
+    /// (a translated title the add-on found by another name), 0 shares only
+    /// some of the words, has them far apart ("3 Lads, an American Fool and One
+    /// Night" for "fool night", owner's TV, 6 Dec 2026) or has a word one letter
+    /// off ("food", "foot" for "fool"): the noise of fuzzy catalogues. The last
+    /// word may be unfinished.
     private static func matchScore(_ name: String, words: [String]) -> Int {
         guard let last = words.last else { return 0 }
         let title = Self.words(name)
-        if title == words { return 4 }
-        if title.count >= words.count, Array(title.prefix(words.count - 1)) == Array(words.dropLast()),
-           title[words.count - 1].hasPrefix(last) { return 3 }
-        let found = words.dropLast().filter(title.contains).count + (title.contains { $0.hasPrefix(last) } ? 1 : 0)
-        if found == words.count { return 2 }
+        if title == words { return 5 }
+        let head = Array(words.dropLast())
+        func phrase(at start: Int) -> Bool {
+            Array(title[start..<start + head.count]) == head && title[start + head.count].hasPrefix(last)
+        }
+        if title.count >= words.count {
+            if phrase(at: 0) { return 4 }
+            if (1..<(title.count - words.count + 1)).contains(where: phrase) { return 3 }
+        }
+        let places = head.map { title.firstIndex(of: $0) } + [title.firstIndex { $0.hasPrefix(last) }]
+        let found = places.compactMap { $0 }
+        if found.count == words.count, let first = found.min(), let end = found.max() {
+            return end - first <= 2 * (words.count - 1) ? 2 : 0
+        }
         let lookAlike = words.enumerated().contains { index, word in
             word.count >= 3 && title.contains { candidate in
                 // The unfinished last word is compared with as much of the title word.
                 oneLetterOff(index == words.count - 1 ? String(candidate.prefix(word.count)) : candidate, word)
             }
         }
-        return found == 0 && !lookAlike ? 1 : 0
+        return found.isEmpty && !lookAlike ? 1 : 0
     }
 
     /// One substitution, insertion or deletion apart (never equal).
@@ -572,7 +584,8 @@ struct SearchView: View {
     /// another name: "foot" and "food" films came with it (owner's TV, 5 Dec).
     /// A title sharing no word is a translation only when it is an anime or is
     /// written in another script; "Killer Party", "Pluribus" and "Black Mirror"
-    /// came with FOOL NIGHT (owner's TV, 5 Dec). If that leaves nothing, the
+    /// came with FOOL NIGHT (owner's TV, 5 Dec). So did "3 Lads, an American
+    /// Fool and One Night", which has both words apart (6 Dec). If that leaves nothing, the
     /// catalogue may know a name we do not: its unmatched titles stay.
     static func relevant(_ items: [MetaItem], query: String,
                          isAnime: (MetaItem) -> Bool = { _ in false }) -> [MetaItem] {
@@ -580,8 +593,9 @@ struct SearchView: View {
         guard !words.isEmpty else { return items }
         let scored = items.enumerated().map { (index: $0.offset, item: $0.element, score: matchScore($0.element.name, words: words)) }
         let best = scored.map(\.score).max() ?? 0
-        let floor = best >= 3 ? 2 : best >= 1 ? 1 : 0
-        let kept = scored.filter { $0.score >= floor }
+        let floor = best >= 4 ? 3 : best >= 1 ? 1 : 0
+        // Words apart go as soon as one title has them side by side.
+        let kept = scored.filter { $0.score >= floor && ($0.score != 2 || best < 3) }
         let translated = kept.filter { entry in
             entry.score != 1 || !entry.item.name.contains { $0.isASCII && $0.isLetter } || isAnime(entry.item)
         }

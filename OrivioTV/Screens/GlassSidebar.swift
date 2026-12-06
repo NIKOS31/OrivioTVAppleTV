@@ -80,9 +80,6 @@ struct GlassSidebar: View {
     /// 28..112pt — the safe inset (~90) covers most of it.
     static let collapsedWidth: CGFloat = 60
     static let expandedWidth: CGFloat = 240
-    /// Focus value of the open nTV panel's invisible exit strip (-1 is the
-    /// profile chip, tabs are their raw values).
-    static let exitCatcherID = -2
 
     /// Transparent leading extension added to every rail item's focus frame.
     ///
@@ -324,25 +321,6 @@ struct GlassSidebar: View {
             // the labels arrive beside them (build 59).
             .padding(.leading, 12 - Self.ntvFocusGuard)
             .padding(.trailing, expanded ? OrivioSpacing.sm : 12)
-            // Right from the open panel: without this the engine moved focus
-            // to the card nearest the panel's edge (the second on Films), and
-            // the root's hand-off then moved it again to the first, a visible
-            // double hop with the backdrop changing twice (owner's video,
-            // 6 Dec 2026). This invisible strip in the panel's trailing margin
-            // is the nearest Right candidate; the root hands focus on from it.
-            // Same height as the items, so Up/Down never reach it.
-            .overlay(alignment: .trailing) {
-                if expanded {
-                    // Not Color.clear: a view with nothing drawn may not be
-                    // offered to the focus engine at all.
-                    Color.white.opacity(0.001)
-                        .frame(width: OrivioSpacing.sm)
-                        .frame(maxHeight: .infinity)
-                        .focusable()
-                        .focused(focusBinding, equals: Self.exitCatcherID)
-                        .accessibilityHidden(true)
-                }
-            }
             .defaultFocus(focusBinding, selected)
 
             Spacer(minLength: 20)

@@ -339,8 +339,6 @@ struct RootView: View {
     /// stray Menu that otherwise opens the sidebar right after backing out.
     @State private var lastHomePopAt: Date?
     @FocusState private var sidebarFocus: Int?
-    /// When the open nTV panel's exit strip last took a Right (railExitCaught).
-    @State private var railExitStripAt = Date.distantPast
     /// The rail is briefly non-focusable at launch so initial focus lands in
     /// the CONTENT (the app boots with the rail collapsed and a card focused).
     @State private var sidebarEnabled = false
@@ -983,50 +981,9 @@ struct RootView: View {
         if new == nil { sidebarExplicitlyEngaged = false }
         if new != nil { ContentFocusRouter.shared.noteUserMovement() }
         if old == nil, new != nil { sidebarEngagedAt = Date() }
-        if new == GlassSidebar.exitCatcherID { railExitCaught() }
-        // The exit strip let go: the hand-off's tile took focus. Only now is
-        // the rail closed for the content's settling window (see railExitCaught).
-        if old == GlassSidebar.exitCatcherID, new == nil {
-            setSidebarEnabled(false, reenableAfter: 0.4)
-        }
         // Focus left a revealed auto-hiding rail by some route other than
         // Back / Right (which hide it themselves): it goes away again.
         if new == nil { hideRevealedRailIfUnfocused() } else { railUnfocusedHideTask?.cancel() }
-    }
-
-    /// Focus reached the open nTV panel's invisible exit strip
-    /// (GlassSidebar.exitCatcherID): a Right out of the rail. Without the strip
-    /// the engine moved focus to the card nearest the panel's edge (the second
-    /// on Films) before the hand-off moved it again to the first, a double hop
-    /// on the TV (owner's video, 6 Dec 2026).
-    ///
-    /// The rail is neither cleared nor disabled while the strip holds focus.
-    /// The first version did both (through collapseSidebarFromExit), which
-    /// pushes focus out of the rail for the engine to re-seed somewhere; in
-    /// run 47678686681 Up from the first shelf then no longer reached See
-    /// details (two catalog tests).
-    /// Here the hand-off's tile takes focus from the strip directly; the rail
-    /// is closed once the strip has let go (sidebarFocusChanged).
-    private func railExitCaught() {
-        DispatchQueue.main.async {
-            guard sidebarFocus == GlassSidebar.exitCatcherID else { return }
-            railExitStripAt = Date()
-            // The tail of the swipe that opened the rail: stay in it.
-            guard Date().timeIntervalSince(sidebarEngagedAt) > Self.sidebarExitEchoWindow else {
-                sidebarFocus = selectedTab
-                return
-            }
-            let destination = ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
-            guard ContentFocusRouter.shared.focusRowStart(destination) else {
-                // Nowhere to hand focus to: back on the current tab.
-                sidebarFocus = selectedTab
-                return
-            }
-            // Never leave focus on the invisible strip.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                if sidebarFocus == GlassSidebar.exitCatcherID { sidebarFocus = selectedTab }
-            }
-        }
     }
 
     private func traceSidebar(_ old: Int?, _ new: Int?) {
@@ -1564,13 +1521,7 @@ struct RootView: View {
                         // engine's pick as before. The row is read NOW, before
                         // the engine's landing can re-note a different one.
                         let rowAtExit = ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
-                        // The open nTV side panel has an exit strip that takes
-                        // this press (railExitCaught owns that hand-off). The
-                        // path below runs only if the strip never got focus.
-                        let stripExit = !navIsTop && theme.palette.id == NTVDesign.palette.id
-                        let pressedAt = Date()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + (stripExit ? 0.25 : 0)) {
-                            if stripExit, railExitStripAt >= pressedAt { return }
+                        DispatchQueue.main.async {
                             if sidebarFocus != nil {
                                 collapseSidebarFromExit()
                             } else {

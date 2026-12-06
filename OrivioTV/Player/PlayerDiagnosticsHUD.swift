@@ -32,6 +32,7 @@ struct PlayerDiagnosticsHUD: View {
             }
             if let video = snapshot.videoFormat { row("Fichier", video) }
             if let audio = snapshot.audioFormat { row("Son", audio) }
+            if let feed = snapshot.feed { row("Reçu", feed) }
             if let speed = snapshot.speed {
                 row("Vitesse", String(format: "× %.3f", speed), bad: abs(speed - 1) > 0.01)
             }

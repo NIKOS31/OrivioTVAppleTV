@@ -10930,6 +10930,8 @@ final class PlayerViewModel: ObservableObject {
         var displayHz: Double?
         var audioFormat: String?
         var videoFormat: String?
+        /// What the file delivers per second of its own timestamps.
+        var feed: String?
 
         init(engine: String = "—", bufferedUpTo: Double? = nil, position: Double = 0) {
             self.engine = engine
@@ -10952,6 +10954,7 @@ final class PlayerViewModel: ObservableObject {
             }
             snap.audioFormat = dvDirectEngine?.hudAudioLine
             snap.videoFormat = dvDirectEngine?.hudVideoLine
+            snap.feed = dvDirectEngine?.hudFeedLine
             return snap
         }
         if usingVLC { return DiagnosticsSnapshot(engine: "VLC") }

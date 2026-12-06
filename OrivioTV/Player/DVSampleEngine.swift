@@ -577,6 +577,62 @@ final class DVSampleEngine {
     var hudVideoLine: String {
         String(format: "%.3f i/s · profil %d", videoFPS, detectedDVProfile)
     }
+
+    /// What the file actually delivers per second of its OWN timestamps, read
+    /// at the demux. "Vitesse" only proves the clock runs at 1x: picture and
+    /// sound both too fast with a 1x clock (owner, L'Odyssée, 6 Dec 2026)
+    /// means more content per timestamp second than the file claims, or
+    /// packets lost. Expected: the file's rate, sound x1.00, no untimed packet.
+    struct FeedCensus {
+        var videoFrames = 0
+        var videoMin = -1.0
+        var videoMax = -1.0
+        var audioSeconds = 0.0
+        var audioFirst = -1.0
+        var audioLast = -1.0
+        var audioLastChunk = 0.0
+        /// Sample rate the decoder really produced (0: passed through).
+        var audioRate = 0
+        var untimed = 0
+
+        mutating func video(_ pts: Double) {
+            // A seek starts a new window.
+            if videoMin < 0 || pts > videoMax + 5 || pts < videoMin - 5 {
+                videoFrames = 0; videoMin = pts; videoMax = pts
+            }
+            videoFrames += 1
+            videoMin = min(videoMin, pts)
+            videoMax = max(videoMax, pts)
+        }
+
+        mutating func audio(_ pts: Double, seconds: Double, rate: Int) {
+            audioRate = rate
+            if audioFirst < 0 || pts < audioLast - 1 || pts > audioLast + 5 {
+                audioSeconds = 0; audioFirst = pts; audioLast = pts; audioLastChunk = seconds
+                return
+            }
+            audioSeconds += audioLastChunk
+            audioLast = pts
+            audioLastChunk = seconds
+        }
+    }
+    @Atomic private var feedCensus = FeedCensus()
+
+    var hudFeedLine: String? {
+        let census = feedCensus
+        var parts: [String] = []
+        let videoSpan = census.videoMax - census.videoMin
+        if census.videoFrames > 48, videoSpan >= 2 {
+            parts.append(String(format: "%.3f i/s", Double(census.videoFrames - 1) / videoSpan))
+        }
+        let audioSpan = census.audioLast - census.audioFirst
+        if audioSpan >= 2 {
+            parts.append(String(format: "son × %.2f", census.audioSeconds / audioSpan)
+                         + (census.audioRate > 0 ? " à \(census.audioRate) Hz" : ""))
+        }
+        if census.untimed > 0 { parts.append("\(census.untimed) sans horodatage") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
     private var hudWallStart = -1.0
     private var hudMediaStart = 0.0
     private var hudDistinct = 0
@@ -2317,6 +2373,9 @@ final class DVSampleEngine {
                 }
             }
             guard index == videoIndex || index == activeAudio || subStreamSet.contains(index) else { continue }
+            if packet.pointee.pts == Int64.min, index == videoIndex || index == activeAudio {
+                $feedCensus.mutate { $0.untimed += 1 }
+            }
             guard packet.pointee.pts != Int64.min, let data = packet.pointee.data,
                   packet.pointee.size > 0 else { continue }
 
@@ -2330,6 +2389,7 @@ final class DVSampleEngine {
                 ? Double(packet.pointee.duration) * av_q2d(tb) : 0
 
             bytesDemuxed += Int64(packet.pointee.size)
+            if isVideo { $feedCensus.mutate { $0.video(pts) } }
             if isVideo {
                 auBytesWindow += Int(packet.pointee.size)
                 auMaxWindow = max(auMaxWindow, Int(packet.pointee.size))
@@ -2388,6 +2448,8 @@ final class DVSampleEngine {
             // Duration rides the same grid as the PTS: the container's
             // ms-rounded 41/42ms durations feed straight into the display
             // layer's scheduling; hand it the exact cadence instead.
+            // Passed-through audio: the container's own packet length.
+            if !isVideo, dur > 0 { $feedCensus.mutate { $0.audio(pts, seconds: dur, rate: 0) } }
             var sampleDur = dur
             if isVideo {
                 let frameDur = gridFrameDuration
@@ -2771,6 +2833,7 @@ final class DVSampleEngine {
             let pts = frame.pointee.pts != Int64.min
                 ? Double(frame.pointee.pts) * av_q2d(tb)
                 : Double(packet.pointee.pts) * av_q2d(tb)
+            $feedCensus.mutate { $0.audio(pts, seconds: Double(samples) / Double(rate), rate: Int(rate)) }
             if pcmBatchStartPTS < 0 { pcmBatchStartPTS = pts }
             pcmBatch.append(contentsOf: pcm)
             pcmBatchFrames += samples

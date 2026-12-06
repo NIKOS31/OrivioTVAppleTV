@@ -141,9 +141,31 @@ final class NTVPlayerBarTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(playingEnd.time - playingStart.time, 2,
                                     "Playing, the time label must follow the clock.")
 
+        // One hide and show of the transport while playing: how many times the
+        // whole screen and the controls are evaluated to bring the bar back
+        // (the owner's TV drops to 21 fps on that press, 6 Dec 2026).
+        // The bar hides by itself (five idle seconds): Back on a hidden bar
+        // would leave the player.
+        func cycleCounts() throws -> (screen: Int, controls: Int, time: Int) {
+            let snapshot = try transport.snapshot()
+            let playCounts = try counts(find("ntv.player.play", in: snapshot))
+            return (try XCTUnwrap(playCounts["screen"]), try XCTUnwrap(playCounts["controls"]),
+                    try XCTUnwrap(try counts(find("ntv.player.position", in: snapshot))["time"]))
+        }
+        let cycleStart = try cycleCounts()
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 10), .completed,
+                       "The transport must hide after five idle seconds.")
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.up)
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "Up must bring the transport back.")
+        Thread.sleep(forTimeInterval: 1)
+        let cycleEnd = try cycleCounts()
+
         let report = """
         paused 4 s: controls +\(pausedEnd.controls - pausedStart.controls), time +\(pausedEnd.time - pausedStart.time)
         playing 2.5 s: controls +\(playingEnd.controls - playingStart.controls), time +\(playingEnd.time - playingStart.time)
+        hide and show: screen +\(cycleEnd.screen - cycleStart.screen), controls +\(cycleEnd.controls - cycleStart.controls), time +\(cycleEnd.time - cycleStart.time)
         """
         print("NTV-PLAYER-REDRAWS " + report.replacingOccurrences(of: "\n", with: " | "))
         let attachment = XCTAttachment(string: report)

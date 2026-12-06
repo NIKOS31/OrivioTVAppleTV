@@ -8,9 +8,17 @@ struct NTVGlassSurface<S: Shape>: View {
     let shape: S
     var emphasized = false
     var clear = false
+    /// Drawn over playing video: no blur. Glass re-blurs the 4K HDR picture on
+    /// every frame; with the transport up the film fell from 24 to 15 frames a
+    /// second and dropped frames, none with the controls hidden (owner's
+    /// Apple TV 4K 2021, 6 Dec 2026).
+    var overVideo = false
 
     var body: some View {
-        if reduceTransparency || contrast == .increased || PerformanceProfile.isLowPower || PerformanceProfile.isMidPower {
+        if overVideo {
+            if clear { shape.fill(.black.opacity(0.45)) }
+            else { shape.fill(emphasized ? NTVDesign.raised : NTVDesign.surface).opacity(0.94) }
+        } else if reduceTransparency || contrast == .increased || PerformanceProfile.isLowPower || PerformanceProfile.isMidPower {
             shape.fill(emphasized ? NTVDesign.raised : NTVDesign.surface)
         } else if #available(tvOS 26.0, *) {
             if clear {

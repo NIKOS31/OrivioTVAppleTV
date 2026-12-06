@@ -1156,11 +1156,10 @@ struct InfusePickerScreen: View {
             Group {
                 if anchoredToTransport {
                     Color.black.opacity(0.25)
-                } else if PerformanceProfile.isLowPower || PerformanceProfile.isMidPower {
-                    Color(hex: 0x141416).opacity(0.9)
                 } else {
-                    Rectangle().fill(.ultraThinMaterial)
-                        .overlay(Color.black.opacity(0.55))
+                    // A full-screen blur over playing video costs the film its
+                    // frames (6 Dec 2026); behind 55% black it barely showed.
+                    Color(hex: 0x141416).opacity(0.9)
                 }
             }
             .ignoresSafeArea()
@@ -1210,7 +1209,7 @@ struct InfusePickerScreen: View {
                    height: anchoredToTransport ? min(420, CGFloat(max(rows.count, 1)) * 100 + 104) : nil)
             .background {
                 if anchoredToTransport {
-                    NTVGlassSurface(shape: RoundedRectangle(cornerRadius: 24), emphasized: true)
+                    NTVGlassSurface(shape: RoundedRectangle(cornerRadius: 24), emphasized: true, overVideo: true)
                 }
             }
             .accessibilityElement(children: .contain)

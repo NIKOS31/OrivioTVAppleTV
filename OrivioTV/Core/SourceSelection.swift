@@ -99,6 +99,14 @@ enum SourceSelection {
         }
     }
 
+    /// Links whose name gives their quality. The others ("Source" rows) are
+    /// hidden at the owner's request (6 Dec 2026), unless no link gives one:
+    /// an empty list would leave nothing to play.
+    static func withKnownQuality(_ entries: [StreamEntry]) -> [StreamEntry] {
+        let known = entries.filter { $0.resolutionLabel != nil }
+        return known.isEmpty ? entries : known
+    }
+
     /// First-seen order of the addons that returned links.
     private static func addonOrder(_ entries: [StreamEntry]) -> [String] {
         var order: [String] = []

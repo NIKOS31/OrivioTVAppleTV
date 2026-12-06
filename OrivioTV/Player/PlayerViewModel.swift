@@ -8682,7 +8682,7 @@ final class PlayerViewModel: ObservableObject {
         // first, then curation. Never let filters empty the list — if they
         // remove everything, fall back to the unfiltered set so playback still
         // has sources.
-        let filtered = SourceSelection.filter(entries, settings.streamFilterOptions)
+        let filtered = SourceSelection.withKnownQuality(SourceSelection.filter(entries, settings.streamFilterOptions))
         let base = filtered.isEmpty ? entries : filtered
         // Curate into size tiers with cached links first (same rule as the
         // Sources page). Filters off → raw addon order (cached still first).
@@ -10925,6 +10925,9 @@ final class PlayerViewModel: ObservableObject {
         var bitrateMbps: Double?
         var bufferSeconds: Double?
         var downloadedMB: Double?
+        /// Dolby Vision direct only: film speed (1.000 normal) and panel rate.
+        var speed: Double?
+        var displayHz: Double?
 
         init(engine: String = "—", bufferedUpTo: Double? = nil, position: Double = 0) {
             self.engine = engine
@@ -10938,7 +10941,14 @@ final class PlayerViewModel: ObservableObject {
     func diagnosticsSnapshot() -> DiagnosticsSnapshot {
         // Alternate engines must never inherit a retired KSPlayer's counters.
         if usingDVDirect {
-            return DiagnosticsSnapshot(engine: "Dolby Vision direct", bufferedUpTo: buffered, position: position)
+            var snap = DiagnosticsSnapshot(engine: "Dolby Vision direct", bufferedUpTo: buffered, position: position)
+            if let stats = dvDirectEngine?.hudStats {
+                snap.fps = stats.framesPerSecond
+                snap.droppedFrames = UInt32(clamping: stats.skippedFrames)
+                snap.speed = stats.speed
+                snap.displayHz = stats.displayHz > 0 ? stats.displayHz : nil
+            }
+            return snap
         }
         if usingVLC { return DiagnosticsSnapshot(engine: "VLC") }
         guard let player = playerLayer?.player else { return DiagnosticsSnapshot() }

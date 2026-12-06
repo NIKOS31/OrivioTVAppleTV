@@ -840,7 +840,7 @@ final class StreamsViewModel: ObservableObject {
             selectedAddon = nil
         }
         let scoped0 = selectedAddon.map { name in pool.filter { $0.addonName == name } } ?? pool
-        let scoped = SourceSelection.filter(scoped0, streamFilters)
+        let scoped = SourceSelection.withKnownQuality(SourceSelection.filter(scoped0, streamFilters))
         var built = filtersEnabled
             ? SourceSelection.byAddon(scoped, perTier: perTier)
             : SourceSelection.byAddonUnfiltered(scoped, cap: PlayerSettings.unfilteredPerAddonCap)
@@ -2117,8 +2117,11 @@ struct StreamRowView: View, Equatable {
                         .foregroundStyle(secondary)
                         .lineLimit(homeCatalogSettings.fullStreamTitles ? 4 : 2)
                 }
-                if entry.stream.isTorrent && entry.isInstant || debridShortName != nil {
+                if entry.stream.isTorrent && entry.isInstant || debridShortName != nil || entry.videoRangeLabel != nil {
                     HStack(spacing: 18) {
+                        // Dolby Vision was only in the raw release name, which
+                        // the row shortens (owner, 6 Dec 2026).
+                        if let range = entry.videoRangeLabel { Text(range) }
                         if entry.stream.isTorrent, entry.isInstant {
                             Label("Disponible", systemImage: "bolt.fill")
                         }

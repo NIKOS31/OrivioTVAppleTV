@@ -1607,4 +1607,26 @@ final class NTVSourceNameTests: XCTestCase {
         XCTAssertEqual(name("1080p", "1080p"), "1080p", "A name that is only the quality stays whole.")
         XCTAssertEqual(name("Source sans définition", nil), "Source sans définition")
     }
+
+    private func entry(_ name: String) -> StreamEntry {
+        StreamEntry(addonName: "Démonstration", stream: Stream(
+            name: name, title: nil, description: nil, url: "https://example.invalid/source.mp4",
+            infoHash: nil, behaviorHints: StreamBehaviorHints(videoSize: nil)))
+    }
+
+    /// Owner's request, 6 Dec 2026: no "Qualité non précisée" rows.
+    func testSourcesWithoutQualityAreHiddenUnlessNoneGiveIt() {
+        let mixed = [entry("1080p · Une version"), entry("Source sans définition"), entry("720p · Une autre")]
+        XCTAssertEqual(SourceSelection.withKnownQuality(mixed).map(\.displayName).count, 2)
+        XCTAssertTrue(SourceSelection.withKnownQuality(mixed).allSatisfy { $0.resolutionLabel != nil })
+        let unknown = [entry("Source sans définition"), entry("Autre source")]
+        XCTAssertEqual(SourceSelection.withKnownQuality(unknown).count, 2, "Nothing would be left to play.")
+    }
+
+    func testSourceRowNamesDolbyVisionAndHDR() {
+        XCTAssertEqual(entry("2160p · REMUX DV HDR10").videoRangeLabel, "Dolby Vision")
+        XCTAssertEqual(entry("2160p · Dolby Vision").videoRangeLabel, "Dolby Vision")
+        XCTAssertEqual(entry("2160p · REMUX HDR10").videoRangeLabel, "HDR")
+        XCTAssertNil(entry("1080p · REMUX").videoRangeLabel)
+    }
 }

@@ -550,6 +550,26 @@ final class DVSampleEngine {
     /// can carry it into `dev.dvTrail`, which is readable off the device.
     private(set) var lastVsyncCensus = ""
 
+    /// What the in-player diagnostics show for this engine, refreshed every
+    /// second from the vsync census (main only). The HUD showed nothing but the
+    /// buffer for Dolby Vision direct, so "the film looks sped up" could not
+    /// be told apart from a 60 Hz panel or a real clock fault (owner, 6 Dec 2026).
+    struct HUDStats {
+        /// Distinct film frames put on screen per second.
+        var framesPerSecond: Double
+        /// Film frames skipped since the session started.
+        var skippedFrames: Int
+        /// Film seconds per wall second: 1.000 is normal speed.
+        var speed: Double
+        /// The panel's refresh rate, from the display link.
+        var displayHz: Double
+    }
+    private(set) var hudStats: HUDStats?
+    private var hudWallStart = -1.0
+    private var hudMediaStart = 0.0
+    private var hudDistinct = 0
+    private var hudSkippedTotal = 0
+
     // Phase steering: slo-mo footage of the panel proved real repeat+catch-up
     // pairs (~3/s) with a mathematically perfect clock — the signature of
     // frame PTS riding the refresh boundary, so the layer flips a hair early
@@ -566,6 +586,7 @@ final class DVSampleEngine {
         guard synchronizer.rate > 0 else {
             dlLastIndex = -1
             dlWindowStartWall = -1
+            hudWallStart = -1
             return
         }
         let media = CMTimeGetSeconds(synchronizer.currentTime())
@@ -619,8 +640,26 @@ final class DVSampleEngine {
             dlTicks += 1
             if advance == 0 { dlRepeats += 1 }
             else if advance >= 2 { dlSkips += Int(advance - 1) }
+            if advance >= 1 { hudDistinct += 1 }
+            // A jump of more than a few frames is a seek, not a skip.
+            if advance >= 2, advance <= 6 { hudSkippedTotal += Int(advance - 1) }
         }
         dlLastIndex = index
+        if hudWallStart < 0 {
+            hudWallStart = link.timestamp
+            hudMediaStart = media
+            hudDistinct = 0
+        } else if link.timestamp - hudWallStart >= 1 {
+            let wall = link.timestamp - hudWallStart
+            let refresh = link.targetTimestamp - link.timestamp
+            hudStats = HUDStats(framesPerSecond: Double(hudDistinct) / wall,
+                                skippedFrames: hudSkippedTotal,
+                                speed: (media - hudMediaStart) / wall,
+                                displayHz: refresh > 0 ? 1 / refresh : 0)
+            hudWallStart = link.timestamp
+            hudMediaStart = media
+            hudDistinct = 0
+        }
         if dlWindowStartWall < 0 {
             dlWindowStartWall = link.timestamp
             dlWindowStartMedia = media

@@ -1413,6 +1413,8 @@ struct StreamEntry: Identifiable, Hashable {
     let displayDetail: String
     let resolutionLabel: String?
     let fileSizeLabel: String?
+    /// "Dolby Vision" or "HDR" when the release name says so; nil for SDR or unknown.
+    let videoRangeLabel: String?
     /// Numeric size for ranking; nil = unknown.
     let sizeBytes: Int64?
     /// Plays immediately (direct link / debrid-cached torrent) — precomputed,
@@ -1429,6 +1431,7 @@ struct StreamEntry: Identifiable, Hashable {
         displayDetail = stream.displayDetail
         resolutionLabel = stream.resolutionLabel
         fileSizeLabel = stream.fileSizeLabel
+        videoRangeLabel = stream.isDolbyVision ? "Dolby Vision" : stream.isHDR ? "HDR" : nil
         sizeBytes = stream.sizeBytes
         isInstant = stream.isInstant
         sourceScore = stream.qualityScore(

@@ -2655,15 +2655,18 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(rows.element(boundBy: 1), timeout: 5))
         remote.press(.up)
         XCTAssertTrue(focused(rows.firstMatch, timeout: 5), "Up must return to the preceding source.")
-        for index in 1..<4 {
+        for index in 1..<3 {
             remote.press(.down)
             XCTAssertTrue(focused(rows.element(boundBy: index), timeout: 5))
         }
-        XCTAssertEqual(rows.count, 4)
+        // The fixture's fourth link gives no quality: hidden at the owner's
+        // request while others give one (6 Dec 2026).
+        XCTAssertEqual(rows.count, 3)
         let qualities = app.staticTexts.matching(identifier: "ntv.sources.quality").allElementsBoundByIndex.map(\.label)
-        XCTAssertEqual(Set(qualities), Set(["1080p", "720p", "Qualité non précisée"]))
-        capture("ntv-sources-quality-unknown-focus")
-        for index in (0..<3).reversed() {
+        XCTAssertEqual(Set(qualities), Set(["1080p", "720p"]))
+        XCTAssertFalse(app.staticTexts["Qualité non précisée"].exists)
+        capture("ntv-sources-quality-last-focus")
+        for index in (0..<2).reversed() {
             remote.press(.up)
             XCTAssertTrue(focused(rows.element(boundBy: index), timeout: 5))
         }

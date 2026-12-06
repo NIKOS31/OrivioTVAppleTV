@@ -283,7 +283,7 @@ private struct NTVPlayerPillLabel: View {
             .frame(height: 48)
             .background {
                 if focused { Capsule().fill(.white) }
-                else { NTVGlassSurface(shape: Capsule(), clear: true) }
+                else { NTVGlassSurface(shape: Capsule(), clear: true, overVideo: true) }
             }
             .overlay(Capsule().strokeBorder(focused ? .clear : .white.opacity(0.18), lineWidth: 1))
     }
@@ -540,7 +540,7 @@ private struct NTVTrackPickerContent: View {
             .accessibilityIdentifier("ntv.player.tracks.settings")
         }
         .foregroundStyle(.white).padding(24).frame(width: 520)
-        .background { NTVGlassSurface(shape: RoundedRectangle(cornerRadius: 24), emphasized: true) }
+        .background { NTVGlassSurface(shape: RoundedRectangle(cornerRadius: 24), emphasized: true, overVideo: true) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("ntv.player.trackPicker")
         .focusSection().defaultFocus($selected, initialFocus)
         .task(id: language) { selected = initialFocus }

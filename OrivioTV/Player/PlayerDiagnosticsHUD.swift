@@ -27,6 +27,12 @@ struct PlayerDiagnosticsHUD: View {
                 bad: snapshot.fps.map { $0 < 22 } ?? false)
             row("Images perdues", snapshot.droppedFrames.map { String($0) } ?? "Indisponible",
                 bad: snapshot.droppedFrames.map { $0 > 30 } ?? false)
+            if let hz = snapshot.displayHz {
+                row("Écran", String(format: "%.0f Hz", hz))
+            }
+            if let speed = snapshot.speed {
+                row("Vitesse", String(format: "× %.3f", speed), bad: abs(speed - 1) > 0.01)
+            }
             row("Décalage A/V", snapshot.avSyncDiff.map { String(format: "%+.0f ms", $0 * 1000) } ?? "Indisponible",
                 bad: snapshot.avSyncDiff.map { abs($0) > 0.12 } ?? false)
             row("Débit", snapshot.bitrateMbps.map { String(format: "%.1f Mbit/s", $0) } ?? "Indisponible")

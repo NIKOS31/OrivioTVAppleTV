@@ -2645,7 +2645,7 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(context.exists && choices.exists)
         XCTAssertLessThan(context.frame.maxX, choices.frame.minX)
         XCTAssertLessThan(context.frame.width, choices.frame.width)
-        XCTAssertTrue(app.staticTexts["4 sources"].exists)
+        XCTAssertTrue(app.staticTexts["3 sources"].exists, "The link without a quality is hidden and not counted.")
         let screen = app.windows.firstMatch.frame
         XCTAssertLessThanOrEqual(rows.firstMatch.frame.maxX, screen.maxX - 20)
         XCTAssertLessThan(rows.firstMatch.frame.height, screen.height / 2)

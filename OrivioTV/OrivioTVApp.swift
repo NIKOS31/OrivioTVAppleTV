@@ -981,9 +981,25 @@ struct RootView: View {
         if new == nil { sidebarExplicitlyEngaged = false }
         if new != nil { ContentFocusRouter.shared.noteUserMovement() }
         if old == nil, new != nil { sidebarEngagedAt = Date() }
+        if new == GlassSidebar.exitCatcherID { railExitCaught() }
         // Focus left a revealed auto-hiding rail by some route other than
         // Back / Right (which hide it themselves): it goes away again.
         if new == nil { hideRevealedRailIfUnfocused() } else { railUnfocusedHideTask?.cancel() }
+    }
+
+    /// Focus reached the open panel's exit strip (GlassSidebar.exitCatcherID):
+    /// a Right out of the rail. Hand it on to the content, or, for the tail of
+    /// the swipe that just opened the rail, put it back on the current tab.
+    /// Never leaves focus on the invisible strip.
+    private func railExitCaught() {
+        DispatchQueue.main.async {
+            guard sidebarFocus == GlassSidebar.exitCatcherID else { return }
+            if Date().timeIntervalSince(sidebarEngagedAt) <= Self.sidebarExitEchoWindow {
+                sidebarFocus = selectedTab
+            } else {
+                collapseSidebarFromExit()
+            }
+        }
     }
 
     private func traceSidebar(_ old: Int?, _ new: Int?) {
@@ -1522,6 +1538,9 @@ struct RootView: View {
                         // the engine's landing can re-note a different one.
                         let rowAtExit = ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
                         DispatchQueue.main.async {
+                            // The exit strip caught this press: railExitCaught
+                            // hands focus on, once.
+                            if sidebarFocus == GlassSidebar.exitCatcherID { return }
                             if sidebarFocus != nil {
                                 collapseSidebarFromExit()
                             } else {

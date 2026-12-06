@@ -1089,14 +1089,31 @@ struct Stream: Codable, Hashable {
 
     /// AV1-encoded (no hardware decode on the Apple TV A10X).
     var isAV1: Bool { searchHaystack.contains("av1") }
-    /// Dolby Vision.
-    var isDolbyVision: Bool {
-        let h = searchHaystack
-        return h.contains("dolby vision") || h.contains("dolby.vision") || h.contains("dovi")
-            || h.range(of: #"\bdv\b"#, options: .regularExpression) != nil
+    /// The release text plus the file name: many addons keep "DV" / "HDR10"
+    /// only in behaviorHints.filename, so the source row never named the
+    /// range (owner, 6 Dec 2026).
+    private var rangeHaystack: String {
+        "\(searchHaystack) \(behaviorHints?.filename ?? "")".lowercased()
     }
+
+    /// "dv", "dovi", "dolby vision" / "dolby.vision" / "dolbyvision" as a token:
+    /// "_" and digits separate too ("DV_HDR10" counts, "DVDRip" does not).
+    private static let dolbyVisionRegex = try? NSRegularExpression(
+        pattern: #"(?<![a-z])(dv|dovi|dolby[ ._-]?vision)(?![a-z])"#)
+    /// "HDR", "HDR10", "HDR10+", "HLG", but not "HDRip" (an SDR rip).
+    private static let hdrRegex = try? NSRegularExpression(pattern: #"hdr(?!ip)|hlg"#)
+
+    private static func matches(_ regex: NSRegularExpression?, _ text: String) -> Bool {
+        regex?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    /// Dolby Vision.
+    var isDolbyVision: Bool { Self.matches(Self.dolbyVisionRegex, rangeHaystack) }
     /// Any HDR flavor (including Dolby Vision).
-    var isHDR: Bool { isDolbyVision || searchHaystack.contains("hdr") || searchHaystack.contains("hlg") }
+    var isHDR: Bool {
+        let h = rangeHaystack
+        return Self.matches(Self.dolbyVisionRegex, h) || Self.matches(Self.hdrRegex, h)
+    }
     /// Dolby Atmos object audio (best-effort from the release name).
     var hasAtmos: Bool { searchHaystack.contains("atmos") }
 

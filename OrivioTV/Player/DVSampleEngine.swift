@@ -581,6 +581,9 @@ final class DVSampleEngine {
     private var hudMediaStart = 0.0
     private var hudDistinct = 0
     private var hudSkippedTotal = 0
+    /// Timestamp of the previous display-link tick, to tell a missed tick
+    /// (main thread busy) from a skipped frame.
+    private var hudLastTick: CFTimeInterval = -1
 
     // Phase steering: slo-mo footage of the panel proved real repeat+catch-up
     // pairs (~3/s) with a mathematically perfect clock — the signature of
@@ -652,11 +655,22 @@ final class DVSampleEngine {
             dlTicks += 1
             if advance == 0 { dlRepeats += 1 }
             else if advance >= 2 { dlSkips += Int(advance - 1) }
-            if advance >= 1 { hudDistinct += 1 }
+            // HUD: this link runs on the MAIN thread, the layer presents in
+            // the render server. When the main thread is busy (the controls
+            // being built on a press) a tick is missed and the next one sees
+            // two frames go by: the layer showed both, nothing was lost. The
+            // owner read "4 lost frames" on every press (6 Dec 2026) that were
+            // the UI's, already shown by the separate UI counter. Only frames
+            // beyond the refreshes that actually elapsed count as skipped.
+            let refresh = link.targetTimestamp - link.timestamp
+            let elapsed = refresh > 0 && hudLastTick > 0
+                ? max(1, Int64(((link.timestamp - hudLastTick) / refresh).rounded())) : 1
+            if advance >= 1 { hudDistinct += Int(min(advance, elapsed)) }
             // A jump of more than a few frames is a seek, not a skip.
-            if advance >= 2, advance <= 6 { hudSkippedTotal += Int(advance - 1) }
+            if advance > elapsed, advance <= 6 { hudSkippedTotal += Int(advance - elapsed) }
         }
         dlLastIndex = index
+        hudLastTick = link.timestamp
         if hudWallStart < 0 {
             hudWallStart = link.timestamp
             hudMediaStart = media

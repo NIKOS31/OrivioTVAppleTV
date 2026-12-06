@@ -1608,10 +1608,10 @@ final class NTVSourceNameTests: XCTestCase {
         XCTAssertEqual(name("Source sans définition", nil), "Source sans définition")
     }
 
-    private func entry(_ name: String) -> StreamEntry {
+    private func entry(_ name: String, file: String? = nil) -> StreamEntry {
         StreamEntry(addonName: "Démonstration", stream: Stream(
             name: name, title: nil, description: nil, url: "https://example.invalid/source.mp4",
-            infoHash: nil, behaviorHints: StreamBehaviorHints(videoSize: nil)))
+            infoHash: nil, behaviorHints: StreamBehaviorHints(videoSize: nil, filename: file)))
     }
 
     /// Owner's request, 6 Dec 2026: no "Qualité non précisée" rows.
@@ -1628,6 +1628,13 @@ final class NTVSourceNameTests: XCTestCase {
         XCTAssertEqual(entry("2160p · Dolby Vision").videoRangeLabel, "Dolby Vision")
         XCTAssertEqual(entry("2160p · REMUX HDR10").videoRangeLabel, "HDR")
         XCTAssertNil(entry("1080p · REMUX").videoRangeLabel)
+        // Owner, 6 Dec 2026: the range was only in the file name.
+        XCTAssertEqual(entry("2160p · REMUX", file: "Film.2026.2160p.REMUX.DV.HDR10.mkv").videoRangeLabel, "Dolby Vision")
+        XCTAssertEqual(entry("2160p · REMUX", file: "Film_2026_2160p_HDR10+_x265.mkv").videoRangeLabel, "HDR")
+        XCTAssertEqual(entry("2160p · DolbyVision").videoRangeLabel, "Dolby Vision")
+        XCTAssertEqual(entry("2160p · DV_HDR10").videoRangeLabel, "Dolby Vision")
+        XCTAssertNil(entry("720p · DVDRip").videoRangeLabel)
+        XCTAssertNil(entry("1080p · HDRip").videoRangeLabel)
     }
 }
 

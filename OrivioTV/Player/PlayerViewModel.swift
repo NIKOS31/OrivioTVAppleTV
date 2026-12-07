@@ -947,6 +947,20 @@ final class PlaybackClock: ObservableObject {
     /// the ENTIRE PlayerScreen ZStack (which does not observe this clock) at
     /// decode rate for minutes-long stretches of every A10X session.
     @Published var previewsRevision: UInt64 = 0
+
+    /// Copies another clock's values, writing only those that differ. The
+    /// nTV bar shows a resting copy while it is hidden, so the live clock's
+    /// ticks do not re-evaluate an invisible bar (NTVPlayerControls).
+    func mirror(_ source: PlaybackClock) {
+        if position != source.position { position = source.position }
+        if duration != source.duration { duration = source.duration }
+        if buffered != source.buffered { buffered = source.buffered }
+        if scrubTarget != source.scrubTarget { scrubTarget = source.scrubTarget }
+        if wheelAngle != source.wheelAngle { wheelAngle = source.wheelAngle }
+        if cacheEnd != source.cacheEnd { cacheEnd = source.cacheEnd }
+        if cachedSpans != source.cachedSpans { cachedSpans = source.cachedSpans }
+        if previewsRevision != source.previewsRevision { previewsRevision = source.previewsRevision }
+    }
 }
 
 @MainActor
@@ -1126,6 +1140,9 @@ final class PlayerViewModel: ObservableObject {
     private(set) var duration: Double = 0
     private(set) var buffered: Double = 0
     let clock = PlaybackClock()
+    /// What the hidden nTV bar shows: the live clock as it stood when the
+    /// bar finished fading out. Nothing observes it while the bar is up.
+    let restingClock = PlaybackClock()
     /// Which engine KSPlayerLayer is currently using ("Native" / "FFmpeg").
     @Published private(set) var engineName = "Native"
 

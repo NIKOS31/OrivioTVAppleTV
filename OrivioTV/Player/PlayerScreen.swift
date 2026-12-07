@@ -208,14 +208,18 @@ struct PlayerScreen: View {
             // keeps the bar up while paused — and the audio / subtitle
             // popovers are this screen with a panel over one glyph.
             // Keep nTV's timeline mounted while its target is being adjusted.
-            if controlsVisible || (usesNTVControls && viewModel.isScrubbing) {
-                if usesNTVControls {
+            // nTV's bar stays built once the film has started and only fades
+            // in and out (NTVPlayerControls.presented): building it on each
+            // press dropped the TV to 21 fps as the controls came up.
+            if usesNTVControls {
+                if ntvTransportPresented || viewModel.hasStartedPlayback {
                     NTVPlayerControls(viewModel: viewModel, initialControlID: ntvReturnControlID,
                                       onOpenPicker: { ntvReturnControlID = $0 },
-                                      onRestoreFocus: { ntvReturnControlID = nil }).transition(.opacity)
-                } else {
-                    FusionPlayerControlsOverlay(viewModel: viewModel).transition(.opacity)
+                                      onRestoreFocus: { ntvReturnControlID = nil },
+                                      presented: ntvTransportPresented).transition(.opacity)
                 }
+            } else if controlsVisible {
+                FusionPlayerControlsOverlay(viewModel: viewModel).transition(.opacity)
             }
 
             // Sources / episodes / engine / speed reached from elsewhere
@@ -709,6 +713,9 @@ struct PlayerScreen: View {
     /// "the transport is on screen" and "the transport was just raised" can
     /// never disagree about which states count.
     private var controlsVisible: Bool { viewModel.overlay.showsTransport }
+
+    /// nTV's bar is on screen: the transport, or a scrub begun over bare video.
+    private var ntvTransportPresented: Bool { controlsVisible || viewModel.isScrubbing }
 
     private var bottomBlockVisible: Bool {
         if controlsVisible { return true }

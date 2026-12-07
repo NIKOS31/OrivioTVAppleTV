@@ -7,7 +7,20 @@ struct NTVPlayerControls: View {
     var initialControlID: String? = nil
     var onOpenPicker: (String) -> Void = { _ in }
     var onRestoreFocus: () -> Void = {}
+    /// The bar is on screen. PlayerScreen keeps it built once playback has
+    /// started and only flips this: building it on every press (heading,
+    /// timeline, ten buttons) was the 21 fps drop the owner saw each time the
+    /// controls came up (TV, 6 Dec 2026).
+    var presented = true
     @FocusState private var focus: Control?
+    /// While false (the bar hidden and its fade over), the time views read
+    /// the view model's resting clock, so the film's ticks do not
+    /// re-evaluate an invisible bar.
+    @State private var clockLive = true
+    @State private var clockGeneration = 0
+
+    private struct Presentation: Equatable { let shown: Bool; let session: Int }
+    private var shownClock: PlaybackClock { presented || clockLive ? viewModel.clock : viewModel.restingClock }
 
     private enum Control: String, Hashable { case timeline, play, video, speed, audio, subtitles, sources, episodes, more, restart, info, next }
     private var pickingTracks: Bool { viewModel.overlay == .audio || viewModel.overlay == .subtitles }
@@ -37,7 +50,7 @@ struct NTVPlayerControls: View {
                 .frame(height: 64)
 
                 ZStack {
-                    NTVPlayerTimeline(viewModel: viewModel, clock: viewModel.clock,
+                    NTVPlayerTimeline(viewModel: viewModel, clock: shownClock,
                                       highlighted: viewModel.isScrubbing || focus == .timeline,
                                       scrubbing: viewModel.isScrubbing)
                     // Keep the clock's accessible value outside the focus button's label.
@@ -70,12 +83,12 @@ struct NTVPlayerControls: View {
                 }
 
                 HStack(spacing: 12) {
-                    NTVPlayerTimeValue(viewModel: viewModel, clock: viewModel.clock)
+                    NTVPlayerTimeValue(viewModel: viewModel, clock: shownClock)
                     playControl
                     Spacer()
                     // Time remaining, read only (build 59): it was a focusable
                     // toggle, so Up from the rightmost tool landed on "04:03".
-                    NTVPlayerRuntimeLabel(clock: viewModel.clock)
+                    NTVPlayerRuntimeLabel(clock: shownClock)
                         .accessibilityIdentifier("ntv.player.runtime")
                 }
                 .frame(height: 42)
@@ -139,22 +152,34 @@ struct NTVPlayerControls: View {
         .padding(.bottom, 48)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea()
+        // Hidden, the bar stays built but is invisible, unfocusable and out of
+        // the accessibility tree (see `presented`).
+        .opacity(presented ? 1 : 0)
+        .disabled(!presented)
+        .allowsHitTesting(presented)
+        .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
         .onAppear {
-            focus = viewModel.isScrubbing ? .timeline : initialControlID.flatMap(Control.init(rawValue:)) ?? .play
-            onRestoreFocus()
+            if presented { claimFocus() } else { settleClock(shown: false) }
         }
         .onChange(of: viewModel.isScrubbing) { _, scrubbing in
             if scrubbing { focus = .timeline }
         }
-        .onChange(of: viewModel.controlsSession) { _, _ in focus = .play }
+        // One handler for both, so the two cannot race: the bar coming up is
+        // what a fresh mount used to be (the remembered control, or Play); a
+        // new session while it is already up starts again on Play.
+        .onChange(of: Presentation(shown: presented, session: viewModel.controlsSession)) { old, new in
+            if new.shown, !old.shown { claimFocus() }
+            else if new.shown, new.session != old.session { focus = .play }
+            if new.shown != old.shown { settleClock(shown: new.shown) }
+        }
         .onChange(of: focus) { _, selected in
             // @Published announces every write, equal or not, and each
             // announcement re-evaluates the whole player screen. Focus moves
             // as the bar appears and as it leaves, mid-fade.
             let onBar = selected == .timeline
             if viewModel.controlsFocusOnBar != onBar { viewModel.controlsFocusOnBar = onBar }
-            viewModel.restartHideTimer()
+            if presented { viewModel.restartHideTimer() }
         }
         .onChange(of: viewModel.overlay) { old, new in
             if new == .controls {
@@ -167,6 +192,36 @@ struct NTVPlayerControls: View {
     private func openPicker(_ control: Control, overlay: PlayerOverlay) {
         onOpenPicker(control.rawValue)
         viewModel.overlay = overlay
+    }
+
+    /// Focus as the bar comes up: the timeline mid-scrub, else the control a
+    /// picker was opened from, else Play.
+    private func claimFocus() {
+        focus = viewModel.isScrubbing ? .timeline : initialControlID.flatMap(Control.init(rawValue:)) ?? .play
+        onRestoreFocus()
+    }
+
+    /// The time views follow the live clock while the bar is up and through
+    /// its fade-out, then rest on a copy. Going back to live waits for the
+    /// fade-in (the views already read live through `presented`), so the
+    /// press itself costs no extra evaluation; the copy is refreshed on the
+    /// way up so a bar dropped within that wait still shows the current time.
+    private func settleClock(shown: Bool) {
+        clockGeneration &+= 1
+        let generation = clockGeneration
+        if shown {
+            viewModel.restingClock.mirror(viewModel.clock)
+            guard !clockLive else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if clockGeneration == generation { clockLive = true }
+            }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                guard clockGeneration == generation else { return }
+                viewModel.restingClock.mirror(viewModel.clock)
+                clockLive = false
+            }
+        }
     }
 
     private var playControl: some View {

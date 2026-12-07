@@ -162,10 +162,35 @@ final class NTVPlayerBarTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         let cycleEnd = try cycleCounts()
 
+        // Main-thread time of each raise and drop of the bar (ms over the 300 ms
+        // after it), four more cycles: Back hides the bar, Up brings it back,
+        // Down moves focus so the controls re-read the probe.
+        let restart = app.buttons["ntv.player.restart"]
+        for _ in 0..<4 {
+            remote.press(.menu)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "exists == false"), object: play)], timeout: 5), .completed,
+                "Back must hide the transport.")
+            Thread.sleep(forTimeInterval: 1)
+            remote.press(.up)
+            XCTAssertTrue(play.waitForExistence(timeout: 5), "Up must bring the transport back.")
+            Thread.sleep(forTimeInterval: 1)
+            remote.press(.down)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "hasFocus == true"), object: restart)], timeout: 5), .completed,
+                "Down from Play must reach Recommencer.")
+        }
+        let probe = (find("ntv.player.play", in: try transport.snapshot())?.value as? String) ?? ""
+        func costs(_ key: String) -> String {
+            probe.split(separator: ";").first { $0.hasPrefix(key + "=") }.map { String($0.dropFirst(key.count + 1)) } ?? "none"
+        }
+
         let report = """
         paused 4 s: controls +\(pausedEnd.controls - pausedStart.controls), time +\(pausedEnd.time - pausedStart.time)
         playing 2.5 s: controls +\(playingEnd.controls - playingStart.controls), time +\(playingEnd.time - playingStart.time)
         hide and show: screen +\(cycleEnd.screen - cycleStart.screen), controls +\(cycleEnd.controls - cycleStart.controls), time +\(cycleEnd.time - cycleStart.time)
+        main thread per show (ms): \(costs("showms"))
+        main thread per hide (ms): \(costs("hidems"))
         """
         print("NTV-PLAYER-REDRAWS " + report.replacingOccurrences(of: "\n", with: " | "))
         let attachment = XCTAttachment(string: report)

@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 /// Clock updates stay in the bar and time labels, away from focus targets.
@@ -582,6 +583,63 @@ enum NTVPlayerProbeFixture {
     static func counts() -> String {
         let samples = NTVRenderProbe.snapshot() ?? [:]
         return "screen=\(samples[.playerScreen]?.evaluations ?? -1);controls=\(samples[.playerControls]?.evaluations ?? -1);time=\(samples[.playerTime]?.evaluations ?? -1)"
+            + NTVPlayerTransportCost.shared.summary()
+    }
+}
+
+/// Main-thread time spent in the 300 ms after the transport is raised or
+/// dropped: the main run loop's awake time (after-waiting to before-waiting,
+/// observed last, so after the Core Animation commit), summed over the
+/// window. The cost of the press itself, independent of the display rate.
+/// Only with -ntvPlayerEvaluationFixture.
+final class NTVPlayerTransportCost: @unchecked Sendable {
+    static let shared = NTVPlayerTransportCost()
+    private let lock = NSLock()
+    private var observer: CFRunLoopObserver?
+    private var iterationStart: CFTimeInterval = 0
+    private var windowEnd: CFTimeInterval = 0
+    private var busy: CFTimeInterval = 0
+    private var kind: String?
+    private var samples: [String: [Double]] = [:]
+
+    func begin(_ kind: String) {
+        guard NTVPlayerProbeFixture.enabled else { return }
+        lock.lock(); defer { lock.unlock() }
+        if observer == nil {
+            let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+            let created = CFRunLoopObserverCreateWithHandler(nil, activities, true, CFIndex.max) { [weak self] _, activity in
+                self?.note(activity)
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), created, .commonModes)
+            observer = created
+            iterationStart = CACurrentMediaTime()
+        }
+        // A window still open when the next edge comes is closed as it stands.
+        if let open = self.kind { samples[open, default: []].append(busy * 1000) }
+        self.kind = kind
+        windowEnd = CACurrentMediaTime() + 0.3
+        busy = 0
+    }
+
+    private func note(_ activity: CFRunLoopActivity) {
+        let now = CACurrentMediaTime()
+        lock.lock(); defer { lock.unlock() }
+        if activity == .afterWaiting { iterationStart = now; return }
+        guard let open = kind else { return }
+        busy += now - iterationStart
+        if now >= windowEnd {
+            samples[open, default: []].append(busy * 1000)
+            kind = nil
+        }
+    }
+
+    /// ";showms=a/b/…;hidems=a/b/…", in milliseconds, or "" before any edge.
+    func summary() -> String {
+        lock.lock(); defer { lock.unlock() }
+        return ["show", "hide"].compactMap { key -> String? in
+            guard let values = samples[key], !values.isEmpty else { return nil }
+            return ";\(key)ms=" + values.map { String(format: "%.1f", $0) }.joined(separator: "/")
+        }.joined()
     }
 }
 #endif

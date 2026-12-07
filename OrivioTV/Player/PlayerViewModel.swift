@@ -1153,6 +1153,13 @@ final class PlayerViewModel: ObservableObject {
             if overlay.showsTransport, !oldValue.showsTransport {
                 controlsSession &+= 1
             }
+            #if DEBUG
+            // The player measurement test: main-thread cost of raising and
+            // dropping the transport (NTVPlayerTransportCost).
+            if overlay.showsTransport != oldValue.showsTransport {
+                NTVPlayerTransportCost.shared.begin(overlay.showsTransport ? "show" : "hide")
+            }
+            #endif
             if case .error(let message) = overlay {
                 PlayerProbe.event("fail", "ERROR OVERLAY: \(message)")
                 PlayerProbe.count("error.overlay")

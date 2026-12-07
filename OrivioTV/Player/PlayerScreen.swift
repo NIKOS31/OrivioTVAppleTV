@@ -1020,12 +1020,6 @@ struct UpNextOverlay: View {
     @ObservedObject var viewModel: PlayerViewModel
     @FocusState private var playFocused: Bool
 
-    /// Remaining fraction of the countdown for the timer bar (1 → 0).
-    private var progress: Double {
-        guard viewModel.upNextTotalSeconds > 0, let count = viewModel.upNextCountdown else { return 0 }
-        return max(0, min(1, Double(count) / Double(viewModel.upNextTotalSeconds)))
-    }
-
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             LinearGradient(
@@ -1058,36 +1052,13 @@ struct UpNextOverlay: View {
 
                     // Countdown timer bar (only while a countdown is active;
                     // an "unlimited" timeout shows no bar, just the buttons).
-                    if viewModel.upNextCountdown != nil {
-                        // `scaleEffect`, not `frame(width:)`. Animating a frame
-                        // is a LAYOUT animation: it re-ran layout every frame
-                        // for a full second, once per tick, for the whole
-                        // countdown, while video decoded behind it. A transform
-                        // composites for free — and the parent frame is a known
-                        // 360pt, so the GeometryReader that measured it was
-                        // buying a measurement pass for nothing.
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.white.opacity(0.18))
-                            Capsule().fill(theme.palette.secondary)
-                                .scaleEffect(x: max(0, min(progress, 1)), anchor: .leading)
-                        }
-                        .frame(width: 360, height: 6)
-                        .animation(.linear(duration: 1), value: progress)
-                        .padding(.top, 2)
-                    }
+                    UpNextCountdownBar(timer: viewModel.upNextTimer, fill: theme.palette.secondary)
 
                     HStack(spacing: OrivioSpacing.md) {
                         Button {
                             viewModel.playUpNextNow()
                         } label: {
-                            HStack(spacing: OrivioSpacing.sm) {
-                                Image(systemName: "play.fill")
-                                if let count = viewModel.upNextCountdown {
-                                    Text("Épisode suivant · \(count) s")
-                                } else {
-                                    Text("Épisode suivant")
-                                }
-                            }
+                            UpNextPlayLabel(timer: viewModel.upNextTimer)
                         }
                         .buttonStyle(NTVActionButtonStyle())
                         .focused($playFocused)
@@ -1116,6 +1087,49 @@ struct UpNextOverlay: View {
             .padding(OrivioSpacing.huge)
         }
         .onAppear { playFocused = true }
+    }
+}
+
+/// The Up Next card's timer bar. With the button label below, the only part
+/// of the card that follows the countdown's ticks (UpNextTimer).
+private struct UpNextCountdownBar: View {
+    @ObservedObject var timer: UpNextTimer
+    let fill: Color
+
+    var body: some View {
+        if timer.remaining != nil {
+            // `scaleEffect`, not `frame(width:)`. Animating a frame
+            // is a LAYOUT animation: it re-ran layout every frame
+            // for a full second, once per tick, for the whole
+            // countdown, while video decoded behind it. A transform
+            // composites for free — and the parent frame is a known
+            // 360pt, so the GeometryReader that measured it was
+            // buying a measurement pass for nothing.
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.18))
+                Capsule().fill(fill)
+                    .scaleEffect(x: max(0, min(timer.progress, 1)), anchor: .leading)
+            }
+            .frame(width: 360, height: 6)
+            .animation(.linear(duration: 1), value: timer.progress)
+            .padding(.top, 2)
+        }
+    }
+}
+
+/// "Épisode suivant", with the seconds left while the countdown runs.
+private struct UpNextPlayLabel: View {
+    @ObservedObject var timer: UpNextTimer
+
+    var body: some View {
+        HStack(spacing: OrivioSpacing.sm) {
+            Image(systemName: "play.fill")
+            if let count = timer.remaining {
+                Text("Épisode suivant · \(count) s")
+            } else {
+                Text("Épisode suivant")
+            }
+        }
     }
 }
 

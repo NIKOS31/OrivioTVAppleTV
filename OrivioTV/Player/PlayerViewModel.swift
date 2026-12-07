@@ -963,6 +963,23 @@ final class PlaybackClock: ObservableObject {
     }
 }
 
+/// The Up Next countdown (PlayerViewModel.upNextTimer), apart from the view
+/// model for the same reason as PlaybackClock: its once-a-second ticks only
+/// re-render the two small views that show it.
+@MainActor
+final class UpNextTimer: ObservableObject {
+    /// Remaining seconds (nil = no active countdown).
+    @Published var remaining: Int?
+    /// The starting value, 0 when there is no active countdown.
+    @Published var total: Int = 0
+
+    /// Remaining fraction for the timer bar (1 → 0).
+    var progress: Double {
+        guard total > 0, let remaining else { return 0 }
+        return max(0, min(1, Double(remaining) / Double(total)))
+    }
+}
+
 @MainActor
 final class PlayerViewModel: ObservableObject {
     // Playback state. Time values live on `clock` (see PlaybackClock); the
@@ -2843,11 +2860,22 @@ final class PlayerViewModel: ObservableObject {
     let settings: PlayerSettings
     /// The episode queued in the Up Next / Still Watching overlays.
     @Published private(set) var upNextEpisode: MetaVideo?
+    /// The Up Next countdown, published on its own object: it ticks once a
+    /// second, and as @Published values here each tick re-evaluated the whole
+    /// player screen (and the kept nTV bar) for the length of the card. Only
+    /// the card's timer bar and button label observe it.
+    let upNextTimer = UpNextTimer()
     /// Remaining seconds on the Up Next countdown (nil = no active countdown).
-    @Published private(set) var upNextCountdown: Int?
+    private(set) var upNextCountdown: Int? {
+        get { upNextTimer.remaining }
+        set { if upNextTimer.remaining != newValue { upNextTimer.remaining = newValue } }
+    }
     /// The countdown's starting value, so the Up Next card can draw a progress
     /// bar (remaining / total). 0 when there's no active countdown.
-    @Published private(set) var upNextTotalSeconds: Int = 0
+    private(set) var upNextTotalSeconds: Int {
+        get { upNextTimer.total }
+        set { if upNextTimer.total != newValue { upNextTimer.total = newValue } }
+    }
     private var countdownTask: Task<Void, Never>?
     /// True once an Up Next / auto-advance has been triggered for the current
     /// episode, so the threshold fires at most once per episode.

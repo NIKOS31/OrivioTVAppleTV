@@ -163,7 +163,10 @@ struct NTVPlayerControls: View {
         .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
         .onAppear {
-            if presented { claimFocus() } else { settleClock(shown: false) }
+            // Mounted already up (before playback starts, PlayerScreen keeps
+            // the bar only while presented): the same landing as coming up,
+            // a direct assignment is dropped here too (CI run 48123271267).
+            if presented { land() } else { settleClock(shown: false) }
         }
         .onChange(of: viewModel.isScrubbing) { _, scrubbing in
             if scrubbing { focus = .timeline }
@@ -172,22 +175,7 @@ struct NTVPlayerControls: View {
         // what a fresh mount used to be (the remembered control, or Play); a
         // new session while it is already up starts again on Play.
         .onChange(of: Presentation(shown: presented, session: viewModel.controlsSession)) { old, new in
-            if new.shown, !old.shown {
-                // Not claimFocus(): the bar is enabled in this same update,
-                // the engine drops the assignment but @FocusState still
-                // reports it, so nothing would correct the engine's own pick.
-                // The pick is checked in onChange(of: focus) instead.
-                let target = landingControl
-                landing = target
-                onRestoreFocus()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    // Never later than this: a move of the user's own is not
-                    // the engine's pick.
-                    guard landing == target else { return }
-                    landing = nil
-                    if focus == nil { focus = target }
-                }
-            }
+            if new.shown, !old.shown { land() }
             else if new.shown, new.session != old.session { focus = .play }
             if !new.shown { landing = nil }
             if new.shown != old.shown { settleClock(shown: new.shown) }
@@ -221,12 +209,25 @@ struct NTVPlayerControls: View {
         viewModel.overlay = overlay
     }
 
+    /// The bar coming up lands on `landingControl`. Not by assigning `focus`:
+    /// the bar becomes focusable in this same update, the engine drops the
+    /// assignment but @FocusState still reports it, so nothing would correct
+    /// the engine's own pick. The pick is checked in onChange(of: focus).
+    private func land() {
+        let target = landingControl
+        landing = target
+        onRestoreFocus()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            // Still armed: no focus change seen since, neither the engine's
+            // pick nor a move of the user's own. Never later than this.
+            guard landing == target else { return }
+            landing = nil
+            if focus != target { focus = target }
+        }
+    }
+
     /// Focus as the bar comes up: the timeline mid-scrub, else the control a
     /// picker was opened from, else Play.
-    private func claimFocus() {
-        focus = landingControl
-        onRestoreFocus()
-    }
 
     private var landingControl: Control {
         viewModel.isScrubbing ? .timeline : initialControlID.flatMap(Control.init(rawValue:)) ?? .play

@@ -169,7 +169,18 @@ struct NTVPlayerControls: View {
         // what a fresh mount used to be (the remembered control, or Play); a
         // new session while it is already up starts again on Play.
         .onChange(of: Presentation(shown: presented, session: viewModel.controlsSession)) { old, new in
-            if new.shown, !old.shown { claimFocus() }
+            if new.shown, !old.shown {
+                let target = landingControl
+                claimFocus()
+                // The bar is enabled in this same update and the remote
+                // catcher leaves it: the focus engine can drop the assignment
+                // above and pick the top control (the timeline) itself, CI
+                // run 48105910761. Assert it again once the bar is enabled;
+                // the fade-in still hides that first frame.
+                DispatchQueue.main.async {
+                    if presented, focus != target { focus = target }
+                }
+            }
             else if new.shown, new.session != old.session { focus = .play }
             if new.shown != old.shown { settleClock(shown: new.shown) }
         }
@@ -197,8 +208,12 @@ struct NTVPlayerControls: View {
     /// Focus as the bar comes up: the timeline mid-scrub, else the control a
     /// picker was opened from, else Play.
     private func claimFocus() {
-        focus = viewModel.isScrubbing ? .timeline : initialControlID.flatMap(Control.init(rawValue:)) ?? .play
+        focus = landingControl
         onRestoreFocus()
+    }
+
+    private var landingControl: Control {
+        viewModel.isScrubbing ? .timeline : initialControlID.flatMap(Control.init(rawValue:)) ?? .play
     }
 
     /// The time views follow the live clock while the bar is up and through

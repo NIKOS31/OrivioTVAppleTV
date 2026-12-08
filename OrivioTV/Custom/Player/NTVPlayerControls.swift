@@ -18,6 +18,9 @@ struct NTVPlayerControls: View {
     /// re-evaluate an invisible bar.
     @State private var clockLive = true
     @State private var clockGeneration = 0
+    /// The control the bar should land on while it is coming up, until the
+    /// focus engine's first choice has been checked against it.
+    @State private var landing: Control?
 
     private struct Presentation: Equatable { let shown: Bool; let session: Int }
     private var shownClock: PlaybackClock { presented || clockLive ? viewModel.clock : viewModel.restingClock }
@@ -170,21 +173,34 @@ struct NTVPlayerControls: View {
         // new session while it is already up starts again on Play.
         .onChange(of: Presentation(shown: presented, session: viewModel.controlsSession)) { old, new in
             if new.shown, !old.shown {
+                // Not claimFocus(): the bar is enabled in this same update,
+                // the engine drops the assignment but @FocusState still
+                // reports it, so nothing would correct the engine's own pick.
+                // The pick is checked in onChange(of: focus) instead.
                 let target = landingControl
-                claimFocus()
-                // The bar is enabled in this same update and the remote
-                // catcher leaves it: the focus engine can drop the assignment
-                // above and pick the top control (the timeline) itself, CI
-                // run 48105910761. Assert it again once the bar is enabled;
-                // the fade-in still hides that first frame.
-                DispatchQueue.main.async {
-                    if presented, focus != target { focus = target }
+                landing = target
+                onRestoreFocus()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    // Never later than this: a move of the user's own is not
+                    // the engine's pick.
+                    guard landing == target else { return }
+                    landing = nil
+                    if focus == nil { focus = target }
                 }
             }
             else if new.shown, new.session != old.session { focus = .play }
+            if !new.shown { landing = nil }
             if new.shown != old.shown { settleClock(shown: new.shown) }
         }
         .onChange(of: focus) { _, selected in
+            // Coming up, the focus engine lands on the top control (the
+            // timeline) by itself, CI runs 48105910761 and 48111373636. Its
+            // first landing is corrected once, now that the bar is focusable;
+            // the fade-in hides that frame.
+            if let target = landing, let selected {
+                landing = nil
+                if selected != target { focus = target; return }
+            }
             // @Published announces every write, equal or not, and each
             // announcement re-evaluates the whole player screen. Focus moves
             // as the bar appears and as it leaves, mid-fade.

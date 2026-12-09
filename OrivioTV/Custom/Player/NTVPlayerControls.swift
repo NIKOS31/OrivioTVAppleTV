@@ -235,6 +235,12 @@ struct NTVPlayerControls: View {
     /// unless the user has moved, the engine itself re-evaluates the bar's
     /// default focus (`prefersDefaultFocus`, the target), which no
     /// @FocusState echo can hide.
+    ///
+    /// CI run 48364902021 showed why the correction never came: the settle
+    /// ran before the engine had placed focus at all (main thread busy as
+    /// playback starts; focus nil, no change), closed the landing, and the
+    /// engine's pick arrived 90 ms later with nothing left to correct it.
+    /// So the settle waits for the engine's first pick, up to ~2 s.
     private func land() {
         let target = landingControl
         landing = target
@@ -245,9 +251,19 @@ struct NTVPlayerControls: View {
         let serial = landingSerial
         trace("land target=\(target.rawValue) focus=\(focus?.rawValue ?? "nil")")
         onRestoreFocus()
+        settle(serial: serial, target: target, tries: 1)
+    }
+
+    private func settle(serial: Int, target: Control, tries: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             // Hidden or landed again since: not this landing's to settle.
             guard serial == landingSerial else { return }
+            // No focus yet: keep the landing open for the engine's first pick.
+            if landingChanges == 0, tries < 7 {
+                trace("settle wait target=\(target.rawValue) tries=\(tries)")
+                settle(serial: serial, target: target, tries: tries + 1)
+                return
+            }
             landing = nil
             let moved = landingChanges > (landingCorrected ? 2 : 1)
             trace("settle target=\(target.rawValue) focus=\(focus?.rawValue ?? "nil") changes=\(landingChanges) moved=\(moved)")

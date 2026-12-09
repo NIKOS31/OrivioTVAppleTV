@@ -21,6 +21,15 @@ struct NTVPlayerControls: View {
     /// The control the bar should land on while it is coming up, until the
     /// focus engine's first choice has been checked against it.
     @State private var landing: Control?
+    /// The last landing's target, for the engine-level reset in `land()`.
+    @State private var landingTarget: Control = .play
+    /// Focus changes seen since the landing was armed: the engine's pick,
+    /// then the correction's own echo. Anything more is a move of the user's.
+    @State private var landingChanges = 0
+    @State private var landingCorrected = false
+    @State private var landingSerial = 0
+    @Namespace private var barScope
+    @Environment(\.resetFocus) private var resetFocus
 
     private struct Presentation: Equatable { let shown: Bool; let session: Int }
     private var shownClock: PlaybackClock { presented || clockLive ? viewModel.clock : viewModel.restingClock }
@@ -64,6 +73,7 @@ struct NTVPlayerControls: View {
                     } label: { Color.clear.frame(height: 28) }
                     .buttonStyle(PlainCardButtonStyle())
                     .focused($focus, equals: .timeline)
+                    .prefersDefaultFocus(landingTarget == .timeline, in: barScope)
                     .accessibilityLabel("Parcourir la vidéo")
                     .accessibilityHint("Glissez ou utilisez gauche et droite pour prévisualiser. OK pour confirmer, Retour pour annuler.")
                     .accessibilityIdentifier("ntv.player.timeline")
@@ -162,7 +172,9 @@ struct NTVPlayerControls: View {
         .allowsHitTesting(presented)
         .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
+        .focusScope(barScope)
         .onAppear {
+            trace("appear presented=\(presented)")
             // Mounted already up (before playback starts, PlayerScreen keeps
             // the bar only while presented): the same landing as coming up,
             // a direct assignment is dropped here too (CI run 48123271267).
@@ -175,19 +187,22 @@ struct NTVPlayerControls: View {
         // what a fresh mount used to be (the remembered control, or Play); a
         // new session while it is already up starts again on Play.
         .onChange(of: Presentation(shown: presented, session: viewModel.controlsSession)) { old, new in
+            trace("presentation shown \(old.shown)->\(new.shown) session \(old.session)->\(new.session)")
             if new.shown, !old.shown { land() }
             else if new.shown, new.session != old.session { focus = .play }
-            if !new.shown { landing = nil }
+            if !new.shown { landing = nil; landingSerial &+= 1 }
             if new.shown != old.shown { settleClock(shown: new.shown) }
         }
-        .onChange(of: focus) { _, selected in
+        .onChange(of: focus) { old, selected in
+            trace("focus \(old?.rawValue ?? "nil")->\(selected?.rawValue ?? "nil") landing=\(landing?.rawValue ?? "nil")")
+            landingChanges += 1
             // Coming up, the focus engine lands on the top control (the
             // timeline) by itself, CI runs 48105910761 and 48111373636. Its
             // first landing is corrected once, now that the bar is focusable;
             // the fade-in hides that frame.
             if let target = landing, let selected {
                 landing = nil
-                if selected != target { focus = target; return }
+                if selected != target { landingCorrected = true; focus = target; return }
             }
             // @Published announces every write, equal or not, and each
             // announcement re-evaluates the whole player screen. Focus moves
@@ -213,17 +228,41 @@ struct NTVPlayerControls: View {
     /// the bar becomes focusable in this same update, the engine drops the
     /// assignment but @FocusState still reports it, so nothing would correct
     /// the engine's own pick. The pick is checked in onChange(of: focus).
+    ///
+    /// The correction itself can be dropped too: in CI run 48146560272 the
+    /// engine's pick (the timeline) was the last focus update of the quick
+    /// skip test, and @FocusState cannot tell. So once the landing settles,
+    /// unless the user has moved, the engine itself re-evaluates the bar's
+    /// default focus (`prefersDefaultFocus`, the target), which no
+    /// @FocusState echo can hide.
     private func land() {
         let target = landingControl
         landing = target
+        landingTarget = target
+        landingChanges = 0
+        landingCorrected = false
+        landingSerial &+= 1
+        let serial = landingSerial
+        trace("land target=\(target.rawValue) focus=\(focus?.rawValue ?? "nil")")
         onRestoreFocus()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            // Still armed: no focus change seen since, neither the engine's
-            // pick nor a move of the user's own. Never later than this.
-            guard landing == target else { return }
+            // Hidden or landed again since: not this landing's to settle.
+            guard serial == landingSerial else { return }
             landing = nil
-            if focus != target { focus = target }
+            let moved = landingChanges > (landingCorrected ? 2 : 1)
+            trace("settle target=\(target.rawValue) focus=\(focus?.rawValue ?? "nil") changes=\(landingChanges) moved=\(moved)")
+            // Never later than this, and never over a move of the user's own.
+            if !moved { resetFocus(in: barScope) }
         }
+    }
+
+    /// Diagnostics for the bar's landing, beside the engine's own updates
+    /// (FocusTrace, debug builds with focus logging on).
+    private func trace(_ line: @autoclosure () -> String) {
+        #if DEBUG
+        guard FocusTrace.enabled else { return }
+        NSLog("[FocusTrace] bar %@", line())
+        #endif
     }
 
     /// Focus as the bar comes up: the timeline mid-scrub, else the control a
@@ -266,6 +305,7 @@ struct NTVPlayerControls: View {
         }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focus, equals: .play)
+        .prefersDefaultFocus(landingTarget == .play, in: barScope)
         .accessibilityLabel(viewModel.isPlaying ? "Pause" : "Lecture")
         .accessibilityHint("Haut pour parcourir la vidéo. Gauche ou droite pour un saut rapide.")
         .accessibilityIdentifier("ntv.player.play")
@@ -299,6 +339,7 @@ struct NTVPlayerControls: View {
         } label: { NTVPlayerCircleLabel(symbol: symbol) }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focus, equals: control)
+        .prefersDefaultFocus(landingTarget == control, in: barScope)
         .accessibilityLabel(label)
         .accessibilityIdentifier("ntv.player.\(control.rawValue)")
         .onMoveCommand { direction in
@@ -326,6 +367,7 @@ struct NTVPlayerControls: View {
         } label: { NTVPlayerPillLabel(title: title) }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focus, equals: control)
+        .prefersDefaultFocus(landingTarget == control, in: barScope)
         .accessibilityLabel(label)
         .accessibilityIdentifier("ntv.player.\(control.rawValue)")
         .onMoveCommand { direction in

@@ -170,6 +170,10 @@ struct NTVPlayerControls: View {
         .opacity(presented ? 1 : 0)
         .disabled(!presented)
         .allowsHitTesting(presented)
+        // Hidden alone left Play queryable 0.6 s after Menu, the 0.26 s fade
+        // long over (CI run 48402032346): hidden, the bar also exposes none
+        // of its children.
+        .accessibilityElement(children: presented ? .contain : .ignore)
         .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
         .focusScope(barScope)

@@ -882,14 +882,15 @@ final class NTVDesignSmoke: XCTestCase {
         capture("ntv-player-quick-skip-visible-controls")
         remote.press(.menu)
         Thread.sleep(forTimeInterval: 0.4)
-        XCTAssertFalse(play.exists)
+        // The tree is read only on failure, to show what still exposes Play.
+        XCTAssertFalse(play.exists, "Menu must hide the bar. Tree:\n\(app.debugDescription)")
         remote.press(.playPause)
         remote.press(.right)
         Thread.sleep(forTimeInterval: 0.15)
         XCTAssertFalse(app.staticTexts["ntv.player.position"].firstMatch.exists,
                        "A skip over bare video must not flash a timeline that disappears at commit.")
         Thread.sleep(forTimeInterval: 0.7)
-        XCTAssertFalse(play.exists)
+        XCTAssertFalse(play.exists, "A skip over bare video must not raise the bar. Tree:\n\(app.debugDescription)")
         capture("ntv-player-discreet-quick-skip")
         remote.press(.up)
         XCTAssertTrue(play.waitForExistence(timeout: 8), "Explicit Up must still open all transport controls after the skip.")

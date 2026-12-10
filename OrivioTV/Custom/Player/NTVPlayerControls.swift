@@ -170,10 +170,8 @@ struct NTVPlayerControls: View {
         .opacity(presented ? 1 : 0)
         .disabled(!presented)
         .allowsHitTesting(presented)
-        // Hidden alone left Play queryable 0.6 s after Menu, the 0.26 s fade
-        // long over (CI run 48402032346): hidden, the bar also exposes none
-        // of its children.
-        .accessibilityElement(children: presented ? .contain : .ignore)
+        // XCUITest still lists the hidden bar's controls, as disabled, with
+        // this or with its children folded (CI runs 48402032346, 48650538319).
         .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
         .focusScope(barScope)

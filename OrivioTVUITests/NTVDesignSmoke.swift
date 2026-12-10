@@ -880,20 +880,27 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.playPause)
         XCTAssertEqual(play.label, "Lecture")
         capture("ntv-player-quick-skip-visible-controls")
+        // Once playback has started the bar stays built and hidden means
+        // disabled, not gone: XCUITest still lists it (CI run 48650538319).
+        // The whole bar, as its play row is also disabled mid-scrub.
+        let transport = app.descendants(matching: .any)["ntv.player.transport"].firstMatch
+        let barShown = { transport.exists && transport.isEnabled }
         remote.press(.menu)
         Thread.sleep(forTimeInterval: 0.4)
-        // The tree is read only on failure, to show what still exposes Play.
-        XCTAssertFalse(play.exists, "Menu must hide the bar. Tree:\n\(app.debugDescription)")
+        // The tree is read only on failure.
+        XCTAssertFalse(barShown(), "Menu must hide the bar. Tree:\n\(app.debugDescription)")
         remote.press(.playPause)
         remote.press(.right)
         Thread.sleep(forTimeInterval: 0.15)
-        XCTAssertFalse(app.staticTexts["ntv.player.position"].firstMatch.exists,
-                       "A skip over bare video must not flash a timeline that disappears at commit.")
+        XCTAssertFalse(barShown(), "A skip over bare video must not flash a timeline that disappears at commit.")
         Thread.sleep(forTimeInterval: 0.7)
-        XCTAssertFalse(play.exists, "A skip over bare video must not raise the bar. Tree:\n\(app.debugDescription)")
+        XCTAssertFalse(barShown(), "A skip over bare video must not raise the bar. Tree:\n\(app.debugDescription)")
         capture("ntv-player-discreet-quick-skip")
         remote.press(.up)
-        XCTAssertTrue(play.waitForExistence(timeout: 8), "Explicit Up must still open all transport controls after the skip.")
+        let raised = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isEnabled == true"),
+                                               object: transport)
+        XCTAssertEqual(XCTWaiter.wait(for: [raised], timeout: 8), .completed,
+                       "Explicit Up must still open all transport controls after the skip.")
         remote.press(.playPause)
         XCTAssertEqual(play.label, "Lecture", "The bare-video skip must also preserve playback.")
     }

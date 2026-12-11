@@ -2269,7 +2269,7 @@ final class NTVDesignSmoke: XCTestCase {
             XCTAssertTrue(trackPicker.waitForExistence(timeout: 5))
             XCTAssertTrue(transport.exists)
             XCTAssertFalse(trackPicker.frame.intersects(transport.frame),
-                           "Audio and subtitle menus must leave the title, timeline, times and tools uncovered.")
+                           "Audio and subtitle menus must leave the title, timeline, times and tools uncovered. Menu \(trackPicker.frame), transport \(transport.frame).")
             XCTAssertGreaterThanOrEqual(transport.frame.minY - trackPicker.frame.maxY, 16,
                                         "The menu must have a visible gap above the entire transport.")
             XCTAssertLessThanOrEqual(transport.frame.minY - trackPicker.frame.maxY, 48,
@@ -2281,7 +2281,10 @@ final class NTVDesignSmoke: XCTestCase {
             let delay = app.buttons["ntv.player.tracks.delay." + identifier]
             XCTAssertTrue(delay.exists, "Quick subtitle timing must be available even without embedded tracks.")
             XCTAssertTrue(trackPicker.frame.contains(delay.frame))
-            XCTAssertFalse(delay.frame.intersects(transport.frame))
+            // The recording of CI run 48657595598 shows the menu clear of the
+            // bar while this failed: report the frames XCUITest resolved.
+            XCTAssertFalse(delay.frame.intersects(transport.frame),
+                           "Delay \(identifier) \(delay.frame) meets transport \(transport.frame), menu \(trackPicker.frame). Tree:\n\(app.debugDescription)")
         }
         capture("ntv-player-subtitle-menu-near-actions")
         assertTrackMenuClearsTransport()

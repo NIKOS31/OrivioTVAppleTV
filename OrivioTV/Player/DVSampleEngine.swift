@@ -20,6 +20,46 @@ func dvDiag(_ format: String, _ args: CVarArg...) {
     #endif
 }
 
+/// Film frames shown and skipped, counted from the display link for the HUD.
+///
+/// The link runs on the MAIN thread while the layer presents in the render
+/// server, so a tick handled late says nothing about the picture. The film
+/// clock is therefore brought back to the refresh the tick is FOR: read as it
+/// stands when the main thread gets round to it, one callback held up for
+/// 125 ms by the controls saw the clock three frames further on against a
+/// single elapsed refresh, and reported three lost frames. The owner's TV read
+/// 12 lost moving about the bar and 3 on resume (12 Dec 2026); what is left
+/// of those with this count is real.
+struct DVFrameTally {
+    private(set) var distinct = 0
+    private(set) var skipped = 0
+    private var lastIndex: Int64 = -1
+    private var lastRefresh = -1.0
+
+    /// The film clock at `refresh`, from a reading taken at `now`.
+    static func media(_ reading: Double, at refresh: Double, now: Double, rate: Double) -> Double {
+        reading - max(0, now - refresh) * rate
+    }
+
+    /// - Parameter media: the film clock at `refresh`, in seconds.
+    mutating func tick(media: Double, refresh: Double, interval: Double, frameDuration: Double) {
+        let index = Int64((media / frameDuration).rounded(.down))
+        defer { lastIndex = index; lastRefresh = refresh }
+        guard lastIndex >= 0 else { return }
+        let advance = index - lastIndex
+        let elapsed = interval > 0 && lastRefresh > 0
+            ? max(1, Int64(((refresh - lastRefresh) / interval).rounded())) : 1
+        // Frames beyond the refreshes that went by are the skipped ones.
+        if advance >= 1 { distinct += Int(min(advance, elapsed)) }
+        // A jump of more than a few frames is a seek, not a skip.
+        if advance > elapsed, advance - elapsed <= 5 { skipped += Int(advance - elapsed) }
+    }
+
+    /// The clock stopped: the next tick starts a new run.
+    mutating func interrupt() { lastIndex = -1 }
+    mutating func startWindow() { distinct = 0 }
+}
+
 /// Direct Dolby Vision sample feed — the Infuse/SenPlayer architecture.
 ///
 /// The remux→loopback-HLS→AVPlayer pipeline produces true DV output, but it
@@ -635,11 +675,7 @@ final class DVSampleEngine {
     }
     private var hudWallStart = -1.0
     private var hudMediaStart = 0.0
-    private var hudDistinct = 0
-    private var hudSkippedTotal = 0
-    /// Timestamp of the previous display-link tick, to tell a missed tick
-    /// (main thread busy) from a skipped frame.
-    private var hudLastTick: CFTimeInterval = -1
+    private var hudTally = DVFrameTally()
 
     // Phase steering: slo-mo footage of the panel proved real repeat+catch-up
     // pairs (~3/s) with a mathematically perfect clock — the signature of
@@ -658,9 +694,12 @@ final class DVSampleEngine {
             dlLastIndex = -1
             dlWindowStartWall = -1
             hudWallStart = -1
+            hudTally.interrupt()
             return
         }
         let media = CMTimeGetSeconds(synchronizer.currentTime())
+        let shownMedia = DVFrameTally.media(media, at: link.timestamp, now: CACurrentMediaTime(),
+                                            rate: Double(synchronizer.rate))
         let frameDur = gridFrameDuration
         guard frameDur > 0 else { return }
         let phase = media.truncatingRemainder(dividingBy: frameDur)
@@ -711,36 +750,23 @@ final class DVSampleEngine {
             dlTicks += 1
             if advance == 0 { dlRepeats += 1 }
             else if advance >= 2 { dlSkips += Int(advance - 1) }
-            // HUD: this link runs on the MAIN thread, the layer presents in
-            // the render server. When the main thread is busy (the controls
-            // being built on a press) a tick is missed and the next one sees
-            // two frames go by: the layer showed both, nothing was lost. The
-            // owner read "4 lost frames" on every press (6 Dec 2026) that were
-            // the UI's, already shown by the separate UI counter. Only frames
-            // beyond the refreshes that actually elapsed count as skipped.
-            let refresh = link.targetTimestamp - link.timestamp
-            let elapsed = refresh > 0 && hudLastTick > 0
-                ? max(1, Int64(((link.timestamp - hudLastTick) / refresh).rounded())) : 1
-            if advance >= 1 { hudDistinct += Int(min(advance, elapsed)) }
-            // A jump of more than a few frames is a seek, not a skip.
-            if advance > elapsed, advance <= 6 { hudSkippedTotal += Int(advance - elapsed) }
         }
         dlLastIndex = index
-        hudLastTick = link.timestamp
+        let refresh = link.targetTimestamp - link.timestamp
+        hudTally.tick(media: shownMedia, refresh: link.timestamp, interval: refresh, frameDuration: frameDur)
         if hudWallStart < 0 {
             hudWallStart = link.timestamp
-            hudMediaStart = media
-            hudDistinct = 0
+            hudMediaStart = shownMedia
+            hudTally.startWindow()
         } else if link.timestamp - hudWallStart >= 1 {
             let wall = link.timestamp - hudWallStart
-            let refresh = link.targetTimestamp - link.timestamp
-            hudStats = HUDStats(framesPerSecond: Double(hudDistinct) / wall,
-                                skippedFrames: hudSkippedTotal,
-                                speed: (media - hudMediaStart) / wall,
+            hudStats = HUDStats(framesPerSecond: Double(hudTally.distinct) / wall,
+                                skippedFrames: hudTally.skipped,
+                                speed: (shownMedia - hudMediaStart) / wall,
                                 displayHz: refresh > 0 ? 1 / refresh : 0)
             hudWallStart = link.timestamp
-            hudMediaStart = media
-            hudDistinct = 0
+            hudMediaStart = shownMedia
+            hudTally.startWindow()
         }
         if dlWindowStartWall < 0 {
             dlWindowStartWall = link.timestamp

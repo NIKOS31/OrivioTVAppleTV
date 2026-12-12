@@ -159,20 +159,23 @@ struct NTVPlayerControls: View {
             .disabled(pickingTracks)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ntv.player.transport")
+            // Hidden, the bar stays built but is invisible, unfocusable and out
+            // of the accessibility tree (see `presented`). On the transport
+            // alone: around the track menu as well, the transport's
+            // accessibility frame grew over that menu (CI run 48853672706).
+            // The menu needs none of it, it only exists while the bar is up.
+            .opacity(presented ? 1 : 0)
+            .disabled(!presented)
+            .allowsHitTesting(presented)
+            // XCUITest still lists the hidden bar's controls, as disabled, with
+            // this or with its children folded (CI runs 48402032346, 48650538319).
+            .accessibilityHidden(!presented)
         }
         // PlayerScreen supplies the single bottom gradient for all overlays.
         .padding(.horizontal, 72)
         .padding(.bottom, 48)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea()
-        // Hidden, the bar stays built but is invisible, unfocusable and out of
-        // the accessibility tree (see `presented`).
-        .opacity(presented ? 1 : 0)
-        .disabled(!presented)
-        .allowsHitTesting(presented)
-        // XCUITest still lists the hidden bar's controls, as disabled, with
-        // this or with its children folded (CI runs 48402032346, 48650538319).
-        .accessibilityHidden(!presented)
         .defaultFocus($focus, viewModel.isScrubbing ? .timeline : .play)
         .focusScope(barScope)
         .onAppear {

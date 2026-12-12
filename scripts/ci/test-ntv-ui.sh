@@ -147,6 +147,10 @@ if ((test_pipeline[0] == 0 && test_pipeline[1] == 0)); then
     -only-testing:OrivioTVTests/NTVPlayerTouchTests \
     -skip-testing:OrivioTVTests/NTVMediaFormatTests \
     -only-testing:OrivioTVTests/NTVPlayerDiagnosticsTests \
+    -only-testing:OrivioTVTests/NTVEpisodeCreditsTests \
+    -only-testing:OrivioTVTests/NTVSourceNameTests \
+    -only-testing:OrivioTVTests/NTVLogoShapeTests \
+    -only-testing:OrivioTVTests/NTVIPTVRoutingTests \
     -only-testing:OrivioTVTests/NTVAnimeTests \
     -only-testing:OrivioTVTests/NTVTwitchTests \
     -only-testing:OrivioTVTests/NTVSecurityTests \

@@ -168,6 +168,7 @@ enum NTVRenderScope: String, CaseIterable, Hashable, Sendable {
     case posterEligibility = "work.posterEligibility", searchPartition = "work.searchPartition"
     case settings = "body.settings", settingsPane = "body.settingsPane", settingsGroup = "body.settingsGroup"
     case settingsSelection = "action.settingsSelection", catalogVerticalMove = "action.catalogVerticalMove"
+    case rail = "body.rail"
     case playerScreen = "body.playerScreen", playerControls = "body.playerControls", playerTime = "body.playerTime"
 }
 

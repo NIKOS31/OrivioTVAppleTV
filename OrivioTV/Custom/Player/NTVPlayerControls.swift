@@ -757,11 +757,28 @@ enum NTVPlayerProbeFixture {
     }
 }
 
+/// What one Up/Down in the side rail costs: root and rail bodies run again,
+/// and main-thread time (owner's TV, 12 Dec 2026: 50 fps while moving in it).
+enum NTVRailProbeFixture {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("-ntvRailCostFixture")
+    @MainActor static func counts() -> String {
+        let samples = NTVRenderProbe.snapshot() ?? [:]
+        return "root=\(samples[.root]?.evaluations ?? -1);rail=\(samples[.rail]?.evaluations ?? -1)"
+            + ";posters=\(posters)" + NTVPlayerTransportCost.shared.summary()
+    }
+    /// Posters that took focus since the last step inside the rail: 2 after a
+    /// Right out of it is the double hop of the owner's video (6 Dec 2026).
+    @MainActor private(set) static var posters = 0
+    @MainActor static func posterFocused() { if enabled { posters += 1 } }
+    @MainActor static func railStepped() { posters = 0 }
+}
+
 /// Main-thread time spent in the 300 ms after the transport is raised or
 /// dropped: the main run loop's awake time (after-waiting to before-waiting,
 /// observed last, so after the Core Animation commit), summed over the
 /// window. The cost of the press itself, independent of the display rate.
-/// Only with -ntvPlayerEvaluationFixture.
+/// Also used per step of the side rail (NTVRailProbeFixture).
+/// Only with -ntvPlayerEvaluationFixture or -ntvRailCostFixture.
 final class NTVPlayerTransportCost: @unchecked Sendable {
     static let shared = NTVPlayerTransportCost()
     private let lock = NSLock()
@@ -773,7 +790,7 @@ final class NTVPlayerTransportCost: @unchecked Sendable {
     private var samples: [String: [Double]] = [:]
 
     func begin(_ kind: String) {
-        guard NTVPlayerProbeFixture.enabled else { return }
+        guard NTVPlayerProbeFixture.enabled || NTVRailProbeFixture.enabled else { return }
         lock.lock(); defer { lock.unlock() }
         if observer == nil {
             let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
@@ -806,7 +823,7 @@ final class NTVPlayerTransportCost: @unchecked Sendable {
     /// ";showms=a/b/…;hidems=a/b/…", in milliseconds, or "" before any edge.
     func summary() -> String {
         lock.lock(); defer { lock.unlock() }
-        return ["show", "hide"].compactMap { key -> String? in
+        return ["show", "hide", "step"].compactMap { key -> String? in
             guard let values = samples[key], !values.isEmpty else { return nil }
             return ";\(key)ms=" + values.map { String(format: "%.1f", $0) }.joined(separator: "/")
         }.joined()

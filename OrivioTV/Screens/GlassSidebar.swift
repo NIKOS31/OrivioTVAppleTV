@@ -126,6 +126,7 @@ struct GlassSidebar: View {
     }
 
     var body: some View {
+        let _ = NTVRenderProbe.evaluated(.rail)
         // Two orientations of ONE layout. The horizontal bar keeps the profile
         // chip ahead of the items on the same line, exactly as the vertical
         // panel keeps it above them.

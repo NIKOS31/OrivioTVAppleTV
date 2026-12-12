@@ -3015,6 +3015,9 @@ private struct HomePosterRowContent: View {
                     }
                     #endif
                     guard let new else { return }
+                    #if DEBUG
+                    NTVRailProbeFixture.posterFocused()
+                    #endif
                     let enteredRow = startsRowEntry(previousItem: old)
                     ContentFocusRouter.shared.noteFocused(row: row.id)
                     guard enteredRow, let first = displayedItems.first?.id, first != new else { return }

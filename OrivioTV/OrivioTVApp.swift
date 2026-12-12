@@ -978,6 +978,12 @@ struct RootView: View {
     private func sidebarFocusChanged(_ old: Int?, _ new: Int?) {
         traceSidebar(old, new)
         NTVRailActivity.note(open: new != nil)
+        #if DEBUG
+        if old != nil, new != nil {
+            NTVRailProbeFixture.railStepped()
+            NTVPlayerTransportCost.shared.begin("step")
+        }
+        #endif
         if new == nil { sidebarExplicitlyEngaged = false }
         if new != nil { ContentFocusRouter.shared.noteUserMovement() }
         if old == nil, new != nil { sidebarEngagedAt = Date() }
@@ -3017,7 +3023,15 @@ private struct NTVRailFocusObserver: View {
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
+            #if DEBUG
+            .accessibilityElement()
+            .accessibilityIdentifier(NTVRailProbeFixture.enabled ? "ntv.rail.probe" : "")
+            .accessibilityValue(NTVRailProbeFixture.enabled && focus.wrappedValue != nil
+                                ? NTVRailProbeFixture.counts() : "")
+            .accessibilityHidden(!NTVRailProbeFixture.enabled)
+            #else
             .accessibilityHidden(true)
+            #endif
             .onChange(of: focus.wrappedValue) { old, new in onChange(old, new) }
     }
 }

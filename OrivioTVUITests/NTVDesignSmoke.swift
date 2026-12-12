@@ -305,6 +305,103 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(after - before, 0, "A step in the rail must not rebuild Home behind it.")
     }
 
+    /// What one step in the open rail costs, page aside: how often the app's
+    /// root and the rail itself run again, and main-thread time in the 300 ms
+    /// after the press. Owner's TV, 12 Dec 2026: 56 fps opening the rail, 50
+    /// while moving in it.
+    func testMeasureRailStepCost() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture",
+                               "-ntvRailCostFixture", "-orivio.diag.capture.v1", "YES"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let home = app.buttons["ntv.navigation.0"]
+        for _ in 0..<3 {
+            if home.hasFocus { break }
+            remote.press(.menu)
+            if focused(home, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(home, timeout: 5))
+        let probe = app.descendants(matching: .any)["ntv.rail.probe"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 5))
+        func fields() throws -> [String: String] {
+            let text = try XCTUnwrap(probe.value as? String)
+            return Dictionary(text.split(separator: ";").compactMap { part in
+                let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
+                return pair.count == 2 ? (pair[0], pair[1]) : nil
+            }, uniquingKeysWith: { $1 })
+        }
+        // One step first: it settles what the opening itself still redraws.
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        let before = try fields()
+        for direction in [XCUIRemote.Button.down, .down, .up, .down, .up, .up] {
+            remote.press(direction)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        let after = try fields()
+        func delta(_ key: String) throws -> Int {
+            try XCTUnwrap(Int(after[key] ?? "")) - XCTUnwrap(Int(before[key] ?? ""))
+        }
+        let root = try delta("root"), rail = try delta("rail")
+        let report = "root +\(root), rail +\(rail) for 6 steps; main thread per step (ms): \(after["stepms"] ?? "none")"
+        print("NTV-RAIL-MEASURE stepCost " + report)
+        let attachment = XCTAttachment(string: report)
+        attachment.name = "ntv-rail-step-cost"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Right out of the open rail, from an entry level with the posters, where
+    /// tvOS finds a card of its own past the panel's edge (the second one) before
+    /// the app hands focus to the first: the double hop of the owner's video.
+    /// Then Up must still reach the recommendation and Categories.
+    func testRightOutOfTheRailLandsOnceAndUpStillLeaves() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvCatalogCategoriesDemo",
+            "-ntvRowLayoutFixture", "-ntvCatalogThreeRowsFixture", "-ntvRailCostFixture",
+            "-orivio.diag.capture.v1", "YES"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let first = app.buttons["ntv.poster.movie.fixture.catalog.fixture-row-0.0"]
+        let second = app.buttons["ntv.poster.movie.fixture.catalog.fixture-row-1.0"]
+        let movies = app.buttons["ntv.navigation.5"], search = app.buttons["ntv.navigation.1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        func openRail() {
+            for _ in 0..<3 {
+                if movies.hasFocus { break }
+                remote.press(.menu)
+                if focused(movies, timeout: 2) { break }
+            }
+            XCTAssertTrue(focused(movies, timeout: 5))
+        }
+        openRail()
+        remote.press(.right)
+        XCTAssertTrue(focused(first, timeout: 8))
+        remote.press(.down)
+        XCTAssertTrue(focused(second, timeout: 8))
+        openRail()
+        for _ in 0..<3 { remote.press(.down) }
+        XCTAssertTrue(focused(search, timeout: 5), "Films, Séries, Animés, then Recherche.")
+        remote.press(.right)
+        XCTAssertTrue(focused(first, timeout: 8), "Right out of the rail enters the first shelf at its first poster.")
+        XCTAssertTrue(reachCategories(app, type: "movie"), "Up must still leave the first shelf after the rail.")
+        openRail()
+        let value = app.descendants(matching: .any)["ntv.rail.probe"].firstMatch.value as? String ?? ""
+        let hops = value.split(separator: ";").first { $0.hasPrefix("posters=") }.flatMap { Int($0.dropFirst(8)) }
+        print("NTV-RAIL-MEASURE postersFocusedPerExit \(hops.map(String.init) ?? "none")")
+        XCTAssertNotNil(hops)
+    }
+
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()

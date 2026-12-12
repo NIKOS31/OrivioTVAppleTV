@@ -152,13 +152,18 @@ final class NTVPlayerBarTests: XCTestCase {
             return (try XCTUnwrap(playCounts["screen"]), try XCTUnwrap(playCounts["controls"]),
                     try XCTUnwrap(try counts(find("ntv.player.position", in: snapshot))["time"]))
         }
+        // The hidden bar stays built: its controls are absent or disabled
+        // (owner's decision, 10 and 12 Dec 2026), and back means enabled again.
+        let barHidden = NSPredicate(format: "exists == false OR isEnabled == false")
+        let barShown = NSPredicate(format: "exists == true AND isEnabled == true")
         let cycleStart = try cycleCounts()
-        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: play)
+        let hidden = XCTNSPredicateExpectation(predicate: barHidden, object: play)
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 10), .completed,
                        "The transport must hide after five idle seconds.")
         Thread.sleep(forTimeInterval: 1)
         remote.press(.up)
-        XCTAssertTrue(play.waitForExistence(timeout: 5), "Up must bring the transport back.")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: barShown, object: play)], timeout: 5), .completed,
+                       "Up must bring the transport back.")
         Thread.sleep(forTimeInterval: 1)
         let cycleEnd = try cycleCounts()
 
@@ -169,11 +174,12 @@ final class NTVPlayerBarTests: XCTestCase {
         for _ in 0..<4 {
             remote.press(.menu)
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "exists == false"), object: play)], timeout: 5), .completed,
+                predicate: barHidden, object: play)], timeout: 5), .completed,
                 "Back must hide the transport.")
             Thread.sleep(forTimeInterval: 1)
             remote.press(.up)
-            XCTAssertTrue(play.waitForExistence(timeout: 5), "Up must bring the transport back.")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: barShown, object: play)], timeout: 5), .completed,
+                           "Up must bring the transport back.")
             Thread.sleep(forTimeInterval: 1)
             remote.press(.down)
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(

@@ -515,6 +515,9 @@ final class MediaCacheServer {
     private var snapshotSinceRamp: TimeInterval = 0
     private var snapshotThrottleHold: TimeInterval = 0
     private var snapshotThrottleCeiling: Int?
+    /// Times the origin refused a connection (429/503) this session.
+    private var throttleCount = 0
+    private var snapshotThrottleCount = 0
     /// How far the download is AHEAD of the furthest reader. Negative or tiny
     /// means the download is barely keeping up (or losing) and nothing else
     /// should be competing with it for the connection, the disk or the CPU.
@@ -602,6 +605,7 @@ final class MediaCacheServer {
         snapshotSinceRamp = now.timeIntervalSince(lastRampAt)
         snapshotThrottleHold = max(throttledUntil.timeIntervalSinceNow, 0)
         snapshotThrottleCeiling = throttleCeiling
+        snapshotThrottleCount = throttleCount
         snapshotWindowed = windowed
         snapshotPaused = pausedForSpace
         snapshotBudget = budget
@@ -671,6 +675,7 @@ final class MediaCacheServer {
         var busyWorkers = 0
         var workerLimit = 0
         var originCap: Int?
+        var refusals = 0
         /// Sliding-window mode (file bigger than the disk budget).
         var windowed = false
         var evictedBytes: Int64 = 0
@@ -679,6 +684,15 @@ final class MediaCacheServer {
         /// Real free space on the cache volume, last sampled (-1 = unknown).
         var freeBytes: Int64 = -1
         var failure: String?
+
+        /// The HUD's one line: rate, connections in use, refusals.
+        var hudLine: String? {
+            if failure != nil { return "cache arrêté, direct" }
+            guard hasSession else { return nil }
+            if pausedForSpace { return "en pause, stockage plein" }
+            return String(format: "%.0f Mo/s · %d/%d", downloadRate / 1_048_576, busyWorkers, workerLimit)
+                + (refusals > 0 ? " · \(refusals) refus" : "")
+        }
     }
 
     var health: HealthSnapshot {
@@ -694,6 +708,7 @@ final class MediaCacheServer {
         h.busyWorkers = snapshotBusy
         h.workerLimit = snapshotLimit
         h.originCap = snapshotThrottleCeiling
+        h.refusals = snapshotThrottleCount
         h.windowed = snapshotWindowed
         h.evictedBytes = snapshotEvicted
         h.pausedForSpace = snapshotPaused
@@ -1096,6 +1111,7 @@ final class MediaCacheServer {
         sideFetchSpans = [:]
         parallelLimit = Self.initialParallel
         throttledUntil = .distantPast
+        throttleCount = 0
         publishThumbnailURL()   // token is cleared above: republishes as nil
         publishSnapshot()
     }
@@ -1900,6 +1916,7 @@ final class MediaCacheServer {
             // exists to stop.
             parallelLimit = max(1, min(parallelLimit - 1, (throttleCeiling ?? Int.max) - 1))
             throttledUntil = Date().addingTimeInterval(8)
+            throttleCount += 1
             rampInterval = min(rampInterval * 2, Self.rampIntervalMax)
             lastRampAt = Date()
             // LOG THE TRANSITION, NOT EVERY 429. A provider that is simply

@@ -494,6 +494,23 @@ private struct NTVPlayerTimeValue: View {
     }
 }
 
+/// The part of the film already downloaded that the bar shows: one stretch,
+/// from the playhead on.
+///
+/// Every seek leaves a separate piece on disk, and each was painted over the
+/// track, under the part already watched too: the bar looked full of holes
+/// (owner's TV, 12 Dec 2026). Only what plays next without waiting says
+/// something to the viewer.
+enum NTVBufferedBand {
+    /// The cache maps bytes to time, so the playhead can sit just outside the
+    /// piece it is being read from.
+    private static let tolerance = 0.003
+
+    static func end(of spans: [ClosedRange<Double>], from playhead: Double) -> Double? {
+        spans.first { $0.lowerBound - tolerance <= playhead && playhead < $0.upperBound }?.upperBound
+    }
+}
+
 private struct NTVPlayerTimeline: View {
     @ObservedObject var viewModel: PlayerViewModel
     @ObservedObject var clock: PlaybackClock
@@ -512,13 +529,16 @@ private struct NTVPlayerTimeline: View {
             let thickness: CGFloat = 8
             let knob: CGFloat = scrubbing ? 22 : 14
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.3)).frame(height: thickness)
-                ForEach(clock.cachedSpans, id: \.lowerBound) { span in
-                    let start = width * CGFloat(span.lowerBound)
-                    Capsule().fill(.white.opacity(0.32))
-                        .frame(width: max(width * CGFloat(span.upperBound) - start, 0), height: thickness)
-                        .offset(x: start)
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(.white.opacity(0.3))
+                    if let end = NTVBufferedBand.end(of: clock.cachedSpans, from: clock.position / duration) {
+                        Rectangle().fill(.white.opacity(0.32))
+                            .frame(width: max(width * CGFloat(min(end, 1)) - x, 0))
+                            .offset(x: x)
+                    }
                 }
+                .frame(height: thickness)
+                .clipShape(Capsule())
                 Capsule().fill(.white.opacity(highlighted ? 1 : 0.85)).frame(width: max(x, thickness), height: thickness)
                 if highlighted {
                     Circle().fill(.white).frame(width: knob, height: knob)

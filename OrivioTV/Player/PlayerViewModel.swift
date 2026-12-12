@@ -11025,6 +11025,10 @@ final class PlayerViewModel: ObservableObject {
         var videoFormat: String?
         /// What the file delivers per second of its own timestamps.
         var feed: String?
+        /// How long the last seek took (Dolby Vision direct).
+        var seek: String?
+        /// The disk cache's download: rate, connections, refusals.
+        var network: String?
 
         init(engine: String = "—", bufferedUpTo: Double? = nil, position: Double = 0) {
             self.engine = engine
@@ -11048,6 +11052,8 @@ final class PlayerViewModel: ObservableObject {
             snap.audioFormat = dvDirectEngine?.hudAudioLine
             snap.videoFormat = dvDirectEngine?.hudVideoLine
             snap.feed = dvDirectEngine?.hudFeedLine
+            snap.seek = dvDirectEngine?.hudSeekLine
+            snap.network = MediaCacheServer.shared.health.hudLine
             return snap
         }
         if usingVLC { return DiagnosticsSnapshot(engine: "VLC") }
@@ -11065,6 +11071,7 @@ final class PlayerViewModel: ObservableObject {
             let bytesRead = info.bytesRead
             snap.downloadedMB = bytesRead >= 0 ? Double(bytesRead) / 1_048_576 : nil
         }
+        snap.network = MediaCacheServer.shared.health.hudLine
         return snap
     }
 

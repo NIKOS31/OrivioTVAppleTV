@@ -60,6 +60,25 @@ struct DVFrameTally {
     mutating func startWindow() { distinct = 0 }
 }
 
+/// How long the last seek took, for the HUD: until the first packet of the new
+/// position (link and disk cache), then until the film runs again (refill).
+struct DVSeekTiming {
+    private var issuedAt: Double?
+    private var dataAt: Double?
+    private var resumedAt: Double?
+
+    mutating func issue(at now: Double) { issuedAt = now; dataAt = nil; resumedAt = nil }
+    mutating func dataArrived(at now: Double) { if issuedAt != nil, dataAt == nil { dataAt = now } }
+    mutating func resumed(at now: Double) { if issuedAt != nil, resumedAt == nil { resumedAt = now } }
+
+    func line(now: Double) -> String? {
+        guard let issuedAt else { return nil }
+        let data = dataAt.map { String(format: "données %.1f s", $0 - issuedAt) } ?? "sans données"
+        guard let resumedAt else { return String(format: "en cours %.0f s", now - issuedAt) + " (\(data))" }
+        return String(format: "%.1f s", resumedAt - issuedAt) + " (\(data))"
+    }
+}
+
 /// Direct Dolby Vision sample feed — the Infuse/SenPlayer architecture.
 ///
 /// The remux→loopback-HLS→AVPlayer pipeline produces true DV output, but it
@@ -470,6 +489,21 @@ final class DVSampleEngine {
     /// second leaves a full tick of margin before the renderer could run dry.
     static let audioHoldLead: Double = 1.0
 
+    /// Seconds of audio the RENDERER must hold for the clock to start on an
+    /// emptier queue: the hold's own margin plus two ticks of it.
+    static let audioStartLead: Double = 2.0
+
+    /// Whether the sound is ready for the clock to start.
+    ///
+    /// The queue alone does not say: the renderer empties it as fast as it
+    /// fills, until it holds about four seconds. Asking for a queued cushion
+    /// therefore made every seek read some four seconds of film before the
+    /// picture moved, tens of megabytes on a 4K file, when the hold itself is
+    /// satisfied with `audioHoldLead` in the renderer.
+    static func audioReady(queued: Int, rendererLead: Double, videoQueued: Int, videoCap: Int) -> Bool {
+        queued >= audioResumeCushion || rendererLead >= audioStartLead || videoQueued >= videoCap
+    }
+
     /// MKV timestamps are in MILLISECONDS; a 23.976fps frame lasts 41.708ms.
     /// Stamped raw, every frame's PTS lands up to 0.5ms off the panel's frame
     /// grid, so the display periodically repeats one frame and skips the next
@@ -657,6 +691,9 @@ final class DVSampleEngine {
         }
     }
     @Atomic private var feedCensus = FeedCensus()
+
+    @Atomic private var seekTiming = DVSeekTiming()
+    var hudSeekLine: String? { seekTiming.line(now: CACurrentMediaTime()) }
 
     var hudFeedLine: String? {
         let census = feedCensus
@@ -862,12 +899,17 @@ final class DVSampleEngine {
     /// for "no audio" — see `audioHoldLead`.
     @Atomic private var lastAudioHandedEnd: Double = 0
 
-    private func noteAudioHandoff(pts: CMTime, duration: CMTime) {
+    /// Bumped, under `queueLock`, each time a seek empties the queues. A sample
+    /// taken out before that belongs to the position being left: counted after
+    /// the reset, it made a rewind look as if the sound were already there.
+    @Atomic private var queueEpoch = 0
+
+    private func noteAudioHandoff(pts: CMTime, duration: CMTime, epoch: Int) {
         let start = CMTimeGetSeconds(pts)
         guard start.isFinite else { return }
         let dur = CMTimeGetSeconds(duration)
         let end = start + (dur.isFinite && dur > 0 ? dur : 0)
-        $lastAudioHandedEnd.mutate { $0 = max($0, end) }
+        $lastAudioHandedEnd.mutate { if epoch == queueEpoch { $0 = max($0, end) } }
     }
 
     /// Per-census-window picture health, written on `feedQueue`, taken and
@@ -1351,6 +1393,7 @@ final class DVSampleEngine {
     func seek(to seconds: Double) {
         let target = max(0, min(seconds, duration > 1 ? duration - 2 : seconds))
         pendingSeekTo = target
+        $seekTiming.mutate { $0.issue(at: CACurrentMediaTime()) }
         seekGeneration += 1
         // A seek's refill is a fresh start, NOT a stalled feed. Without this,
         // every scan-seek emptied the queues, registered as an "underrun",
@@ -1371,11 +1414,14 @@ final class DVSampleEngine {
         // they exist to stand down for.
         lastRenderedEnd = 0
         lastVideoHandedEnd = 0
-        lastAudioHandedEnd = 0
         lastQueuedVideoPTS = target
         queueLock.lock()
         videoQueue.removeAll()
         audioQueue.removeAll()
+        $queueEpoch.mutate { $0 += 1 }
+        // After the epoch: a sample on its way to the renderer is either
+        // counted before this reset or refused by `noteAudioHandoff`.
+        lastAudioHandedEnd = 0
         // Clear the end flag HERE, in the same lock hold that empties the
         // queues. Both feed paths test `demuxEOF && queues empty` to mean "the
         // movie is over", and leaving the flag set until the parked demux thread
@@ -2084,8 +2130,8 @@ final class DVSampleEngine {
                     // rather than a slow link, because the synchronizer slaves
                     // the whole presentation to the AUDIO renderer.
                     //
-                    // The cushion asked for here is exactly the one the hold's
-                    // own exit demands (`audioResumeCushion`), so the engine can
+                    // What is asked for here (`audioReady`) is never less than
+                    // what the hold above tolerates, so the engine can
                     // no longer start from a position it would immediately
                     // refuse to resume from. A file with no playable audio
                     // track never reaches this engine at all — `openInput`
@@ -2102,11 +2148,15 @@ final class DVSampleEngine {
                     // device: v=60 a=0, first-frame watchdog after 25s). With the
                     // queue at its cap, start as this gate always used to; the
                     // queue drains, the demuxer moves on, and audio follows.
-                    let audioReady = aqDepth >= Self.audioResumeCushion
-                        || videoQueued >= self.videoQueueCap
+                    let audioReady = Self.audioReady(
+                        queued: aqDepth,
+                        rendererLead: self.lastAudioHandedEnd
+                            - CMTimeGetSeconds(self.synchronizer.currentTime()),
+                        videoQueued: videoQueued, videoCap: self.videoQueueCap)
                     if (prerollReady >= preroll && audioReady) || eof {
                         self.playbackClockStarted = true
                         self.autoPaused = false
+                        self.$seekTiming.mutate { $0.resumed(at: CACurrentMediaTime()) }
                         if self.userRate > 0 {
                             self.synchronizer.setRate(self.userRate, time: self.synchronizer.currentTime())
                         }
@@ -2371,6 +2421,7 @@ final class DVSampleEngine {
             //
             // Dropping it costs one packet and the loop top repositions.
             guard seekGeneration == myGeneration else { continue }
+            $seekTiming.mutate { $0.dataArrived(at: CACurrentMediaTime()) }
             let index = packet.pointee.stream_index
             let activeAudio = desiredAudioIndex
             let activeSub = activeSubtitleIndex
@@ -3456,6 +3507,7 @@ final class DVSampleEngine {
                 sample = audioQueue.isEmpty ? nil : audioQueue.removeFirst()
             }
             let ended = demuxEOF && videoQueue.isEmpty && audioQueue.isEmpty && heapDepth == 0
+            let epoch = queueEpoch
             queueLock.broadcast()
             queueLock.unlock()
             guard let sample else {
@@ -3473,7 +3525,7 @@ final class DVSampleEngine {
                                  duration: CMSampleBufferGetDuration(handed))
             } else {
                 noteAudioHandoff(pts: CMSampleBufferGetPresentationTimeStamp(handed),
-                                 duration: CMSampleBufferGetDuration(handed))
+                                 duration: CMSampleBufferGetDuration(handed), epoch: epoch)
             }
         }
     }

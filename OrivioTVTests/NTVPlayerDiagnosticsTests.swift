@@ -55,4 +55,54 @@ final class NTVPlayerDiagnosticsTests: XCTestCase {
         XCTAssertEqual(tally(lostAfter: [5, 25]).skipped, 2)
         XCTAssertEqual(tally(late: [10: 0.125], lostAfter: [5, 25]).skipped, 2)
     }
+
+    /// The renderer empties the queue as it fills: what it holds counts.
+    func testSoundAlreadyInTheRendererStartsTheFilmAfterASeek() {
+        func ready(_ queued: Int, _ lead: Double, _ video: Int = 10) -> Bool {
+            DVSampleEngine.audioReady(queued: queued, rendererLead: lead, videoQueued: video, videoCap: 60)
+        }
+        XCTAssertTrue(ready(0, 2.1), "Two seconds in the renderer are enough.")
+        XCTAssertTrue(ready(4, 0))
+        XCTAssertTrue(ready(0, 0, 60), "A full video queue parks the demuxer: waiting cannot succeed.")
+        XCTAssertFalse(ready(0, 1.2), "Starting there would stop again at the hold's one second.")
+        XCTAssertFalse(ready(3, -300), "Nothing handed over since the seek.")
+        XCTAssertGreaterThan(DVSampleEngine.audioStartLead, DVSampleEngine.audioHoldLead)
+    }
+
+    func testASeekReportsItsWaitForDataAndItsWholeLength() {
+        var timing = DVSeekTiming()
+        timing.dataArrived(at: 5)
+        timing.resumed(at: 5)
+        XCTAssertNil(timing.line(now: 6), "Opening a film is not a seek.")
+        timing.issue(at: 10)
+        XCTAssertEqual(timing.line(now: 13), "en cours 3 s (sans données)")
+        timing.dataArrived(at: 14)
+        timing.dataArrived(at: 15)
+        timing.resumed(at: 16.5)
+        timing.resumed(at: 20)
+        XCTAssertEqual(timing.line(now: 30), "6.5 s (données 4.0 s)")
+        timing.issue(at: 40)
+        XCTAssertEqual(timing.line(now: 41), "en cours 1 s (sans données)", "Each seek starts its own count.")
+    }
+
+    func testNetworkLineNamesRefusalsOnlyWhenThereAreSome() {
+        var health = MediaCacheServer.HealthSnapshot()
+        XCTAssertNil(health.hudLine)
+        health.hasSession = true
+        health.downloadRate = 50 * 1_048_576
+        health.busyWorkers = 3
+        health.workerLimit = 6
+        XCTAssertEqual(health.hudLine, "50 Mo/s · 3/6")
+        health.refusals = 4
+        XCTAssertEqual(health.hudLine, "50 Mo/s · 3/6 · 4 refus")
+    }
+
+    /// Owner's TV, 12 Dec 2026: the bar was full of holes after a few seeks.
+    func testTheBarShowsOneBufferedStretchFromThePlayhead() {
+        let pieces = [0.05...0.10, 0.20...0.30, 0.50...0.60]
+        XCTAssertEqual(NTVBufferedBand.end(of: pieces, from: 0.25), 0.30)
+        XCTAssertEqual(NTVBufferedBand.end(of: pieces, from: 0.199), 0.30, "Bytes and time do not line up exactly.")
+        XCTAssertNil(NTVBufferedBand.end(of: pieces, from: 0.40), "Pieces further on are not shown.")
+        XCTAssertNil(NTVBufferedBand.end(of: [], from: 0.40))
+    }
 }

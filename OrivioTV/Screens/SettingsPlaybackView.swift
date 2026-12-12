@@ -107,6 +107,13 @@ struct PlaybackSettingsDetail: View {
                     subtitle: "Utiliser AniSkip pour repérer les introductions et génériques des animés sans chapitres. Aucun compte nécessaire.",
                     isOn: s.animeSkipEnabled
                 )
+
+                PlaybackToggleRow(
+                    icon: "text.line.last.and.arrowtriangle.forward",
+                    title: "IntroDB pour les génériques de fin",
+                    subtitle: "Proposer l’épisode suivant dès le générique. IntroDB reçoit la série, la saison et l’épisode. Aucun compte nécessaire.",
+                    isOn: s.creditsLookupEnabled
+                )
             }
 
             SettingsGroupCard(title: "Sources", subtitle: "Choisir les sources affichées") {

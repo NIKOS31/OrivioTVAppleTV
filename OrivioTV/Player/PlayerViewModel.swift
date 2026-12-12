@@ -4961,6 +4961,8 @@ final class PlayerViewModel: ObservableObject {
         chapters = []
         animeSkipIntervals = []
         animeSkipFetched = false
+        lookedUpCreditsStart = nil
+        creditsLookedUp = false
         // Belongs to the seek that armed it, on the stream being replaced.
         seekPlayWatchdog?.cancel()
         seekPlayWatchdog = nil
@@ -8145,6 +8147,10 @@ final class PlayerViewModel: ObservableObject {
     // Not @Published: only the private skip-segment logic reads it.
     private(set) var animeSkipIntervals: [AnimeSkipInterval] = []
     private var animeSkipFetched = false
+    /// The end credits' start from IntroDB, for an episode whose file does not
+    /// say it (NTVEpisodeCredits).
+    private var lookedUpCreditsStart: Double?
+    private var creditsLookedUp = false
 
     /// A resolved intro/credits segment — from a file chapter or AnimeSkip.
     /// (KSPlayer's Chapter init is internal, so we can't build one directly.)
@@ -8207,6 +8213,7 @@ final class PlayerViewModel: ObservableObject {
     private struct SkipSegmentsKey: Equatable {
         let chapters: Int
         let animeSkip: Int
+        let lookedUpCredits: Double?
         let duration: Int
     }
     private var skipSegmentsKey: SkipSegmentsKey?
@@ -8219,6 +8226,7 @@ final class PlayerViewModel: ObservableObject {
         // a sentinel rather than crashing the player to cache a chapter list.
         let key = SkipSegmentsKey(chapters: chapters.count,
                                   animeSkip: animeSkipIntervals.count,
+                                  lookedUpCredits: lookedUpCreditsStart,
                                   duration: duration.isFinite ? Int(duration) : -1)
         guard key != skipSegmentsKey else { return }
         skipSegmentsKey = key
@@ -8298,6 +8306,9 @@ final class PlayerViewModel: ObservableObject {
         // Anime-skip fallback: the ed interval, when it sits in the back half.
         if let ed = animeSkipIntervals.first(where: { $0.kind == .outro }), ed.start > duration * 0.5 {
             return SkipSegment(start: ed.start, end: ed.end, title: "Credits")
+        }
+        if let start = lookedUpCreditsStart {
+            return SkipSegment(start: start, end: duration, title: "Credits")
         }
         return nil
     }
@@ -8534,8 +8545,36 @@ final class PlayerViewModel: ObservableObject {
         }
     }
 
+    /// Ask IntroDB once per load when the end credits start, from mid-episode
+    /// on (an episode given up early sends nothing), and only when neither the
+    /// file nor AniSkip says it.
+    private func lookUpCreditsIfNeeded() {
+        guard !creditsLookedUp, settings.creditsLookupEnabled,
+              duration.isFinite, duration > 0, position > duration * 0.5,
+              pendingResume == nil, creditsChapter == nil,
+              let video = currentVideo, let season = video.season, let number = video.episode else { return }
+        creditsLookedUp = true
+        let showID = meta.id
+        let length = duration
+        let generation = loadGeneration
+        Task { @MainActor [weak self] in
+            var imdbID = showID
+            if showID.hasPrefix("tmdb:"), let tmdbID = Int(showID.dropFirst("tmdb:".count)) {
+                imdbID = await TMDBService.imdbID(tmdbID: tmdbID, isMovie: false) ?? showID
+            }
+            let start = await NTVEpisodeCredits.start(
+                of: .init(imdbID: imdbID, season: season, episode: number), duration: length)
+            // Per episode: an answer landing late must not arm the next one.
+            guard let self, self.isCurrentLoad(generation) else { return }
+            PlayerProbe.event("next", start.map { String(format: "credits looked up: %.0f of %.0f", $0, length) }
+                ?? "credits looked up: none, fixed lead applies")
+            self.lookedUpCreditsStart = start
+        }
+    }
+
     private func updateSkipIntro() {
         loadAnimeSkipIfNeeded()
+        lookUpCreditsIfNeeded()
         guard let intro = introChapter else {
             if skipIntroActive { setSkipIntroActive(false) }
             return

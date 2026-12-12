@@ -156,6 +156,9 @@ struct PlayerSettings: Codable, Equatable {
     /// skip times for files that carry no chapters. Off by default (adds a
     /// lookup per anime episode; only useful for anime).
     var animeSkipEnabled: Bool = false
+    /// Ask IntroDB when an episode's end credits start, for files that do not
+    /// say it themselves (NTVEpisodeCredits). Off: `upNextLeadSeconds` applies.
+    var creditsLookupEnabled: Bool = true
     /// Seconds a single left/right press seeks in the player. Rapid presses
     /// accumulate (2 presses = 2×), holding accelerates.
     var skipSeconds: Int = 10
@@ -536,6 +539,7 @@ struct PlayerSettings: Codable, Equatable {
         skipIntroEnabled = (try? c.decode(Bool.self, forKey: .skipIntroEnabled)) ?? d.skipIntroEnabled
         autoSkipSegments = (try? c.decode(Bool.self, forKey: .autoSkipSegments)) ?? d.autoSkipSegments
         animeSkipEnabled = (try? c.decode(Bool.self, forKey: .animeSkipEnabled)) ?? d.animeSkipEnabled
+        creditsLookupEnabled = (try? c.decode(Bool.self, forKey: .creditsLookupEnabled)) ?? d.creditsLookupEnabled
         skipSeconds = (try? c.decode(Int.self, forKey: .skipSeconds)) ?? d.skipSeconds
         scrubJumpSeconds = (try? c.decode(Int.self, forKey: .scrubJumpSeconds)) ?? d.scrubJumpSeconds
         showInputDebug = (try? c.decode(Bool.self, forKey: .showInputDebug)) ?? d.showInputDebug

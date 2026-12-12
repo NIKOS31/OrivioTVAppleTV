@@ -298,6 +298,7 @@ instance on the network.
 | Skip Intro button | Switch | Shows a Skip Intro pill inside an intro/recap chapter (⏯ skips it) | Wired |
 | Auto-skip intros | Switch | Jumps past intro/recap chapters automatically. Needs chapter markers | Wired |
 | AniSkip for anime | Switch | Fetches intro/outro times from the public AniSkip database for anime with no chapter markers | Wired |
+| IntroDB end credits | Switch | Asks introdb.app when an episode's end credits start, for files with no credits chapter, so Up Next comes with them. Sends the IMDb id, season and episode. On by default | Wired |
 
 ### Sources
 

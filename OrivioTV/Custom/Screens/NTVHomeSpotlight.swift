@@ -151,7 +151,8 @@ struct NTVHomeSpotlight: View {
                             ContentFocusRouter.shared.noteFocused(row: routerID)
                         }
                         onFocus(focused)
-                    })
+                    },
+                    onActualFocus: { hero.heroButtonHoldsFocus = $0 })
             }
             .foregroundStyle(NTVDesign.textPrimary)
             .frame(maxWidth: 920, minHeight: 350, alignment: .leading)
@@ -159,6 +160,21 @@ struct NTVHomeSpotlight: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(featureIdentifier)
         }
+    }
+}
+
+/// The focus a button really has, from inside its label. A FocusState cannot
+/// tell: it also reads back a request tvOS has not honoured.
+struct NTVFocusReport: View {
+    @Environment(\.isFocused) private var focused
+    let action: (Bool) -> Void
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: focused) { _, now in action(now) }
+            .onDisappear { action(false) }
     }
 }
 
@@ -173,6 +189,7 @@ struct NTVSpotlightAction: View {
     let onStep: (Int) -> Void
     let onBack: () -> Void
     var onFocus: (Bool) -> Void = { _ in }
+    var onActualFocus: (Bool) -> Void = { _ in }
     @FocusState private var step: Int?
     @State private var leftFocusAt: Date?
 
@@ -182,7 +199,9 @@ struct NTVSpotlightAction: View {
                 stepTarget(-1)
                 // Build 59: a small, quiet grey pill (owner's choice after the
                 // outlined pill and the round "i", 28 Nov 2026).
-                Button(action: onSelect) { Text("Voir la fiche") }
+                Button(action: onSelect) {
+                    Text("Voir la fiche").background(NTVFocusReport(action: onActualFocus))
+                }
                     .buttonStyle(NTVQuietPillButtonStyle())
                     .focused(focus)
                     .accessibilityLabel("Voir la fiche de " + title)

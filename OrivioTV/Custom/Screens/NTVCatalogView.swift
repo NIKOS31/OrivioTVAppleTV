@@ -320,8 +320,7 @@ struct NTVCatalogView: View {
                     if returnToSpotlight {
                         returnToSpotlight = false
                         proxy.scrollTo("catalogTop", anchor: .top)
-                        ContentFocusRouter.shared.land(in: spotlightID,
-                            assign: { spotlightFocused = true }, landed: { spotlightFocused })
+                        landOnSpotlight()
                         return
                     }
                     guard let selection = viewModel.lastSelection else { return }
@@ -423,6 +422,7 @@ struct NTVCatalogView: View {
                 }
             } label: {
                 Label("Catégories", systemImage: "line.3.horizontal.decrease")
+                    .background(NTVFocusReport { band.categoriesHoldFocus = $0 })
             }
             .buttonStyle(NTVActionButtonStyle(capsule: true))
             .focused($categoryTriggerFocused)
@@ -582,6 +582,11 @@ struct NTVCatalogView: View {
         ContentFocusRouter.shared.cancelEntry(viewModel.requestedCategory?.entry)
         ContentFocusRouter.shared.cancelEntry(restoreFocusRequest)
     }
+    private func landOnSpotlight() {
+        ContentFocusRouter.shared.landRequest(in: spotlightID,
+            get: { spotlightFocused }, set: { spotlightFocused = $0 },
+            landed: { hero.heroButtonHoldsFocus })
+    }
     private func moveFromRow(_ sourceID: String, direction: MoveCommandDirection, proxy: ScrollViewProxy) {
         guard direction == .up || direction == .down else { return }
         NTVRenderProbe.evaluated(.catalogVerticalMove)
@@ -599,11 +604,11 @@ struct NTVCatalogView: View {
                 // going through Categories, then Left, was the only path and the TV
                 // feedback showed it was not found. Categories stays one Up above it.
                 if !hero.spotlight.isEmpty, !menuVisible {
-                    ContentFocusRouter.shared.land(in: spotlightID,
-                        assign: { spotlightFocused = true }, landed: { spotlightFocused })
+                    landOnSpotlight()
                 } else {
-                    ContentFocusRouter.shared.land(in: routerID,
-                        assign: { categoryTriggerFocused = true }, landed: { categoryTriggerFocused })
+                    ContentFocusRouter.shared.landRequest(in: routerID,
+                        get: { categoryTriggerFocused }, set: { categoryTriggerFocused = $0 },
+                        landed: { band.categoriesHoldFocus })
                 }
             }
         }
@@ -719,6 +724,8 @@ private struct NTVCatalogShelf: View {
 /// Whether the catalog recommendation has scrolled out of view (build 59).
 final class NTVCatalogBandState: ObservableObject {
     @Published var collapsed = false
+    /// The focus Categories really has (NTVFocusReport); read, never observed.
+    var categoriesHoldFocus = false
 }
 
 /// What the band names is not also shown, half faded, right under it.

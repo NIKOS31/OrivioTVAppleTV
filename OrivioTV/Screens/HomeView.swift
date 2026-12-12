@@ -1091,6 +1091,9 @@ final class HeroFocus: ObservableObject {
     /// landing on the button marks an interaction, so nothing moves for 6s
     /// after you arrive, and every manual step re-arms that window.
     var heroButtonFocused = false
+    /// The focus the spotlight button really has (NTVFocusReport), where
+    /// `heroButtonFocused` follows the request.
+    var heroButtonHoldsFocus = false
     /// True while the billboard trailer preview is playing (HeroTrailerLayer).
     /// Rotation holds — the trailer earned the spotlight by the viewer
     /// resting on this title, and swapping it mid-play is the same yank the

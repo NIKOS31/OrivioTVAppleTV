@@ -51,17 +51,115 @@ enum AppTab: Int, CaseIterable, Identifiable {
     }
 }
 
+/// The rail's focus as the app's root sees it. The state itself belongs to
+/// `NTVRailHost`: owned by the root, every Up/Down in the rail ran the root
+/// body again (all its navigation stacks and modifiers), then the whole rail.
+/// Owner's TV, 12 Dec 2026: 56 fps opening the rail, 50 while moving in it.
+/// Deliberately not observable.
+@MainActor
+final class NTVRailFocus {
+    private var binding: FocusState<Int?>.Binding?
+    private var owner: UUID?
+    private var pending: (value: Int, since: Date)?
+    /// The last value the host reported, for a rail removed while it held focus.
+    private(set) var reported: Int?
+
+    var value: Int? {
+        get { binding?.wrappedValue }
+        set {
+            // Asked for just before a hidden rail is on screen: kept for its arrival.
+            guard let binding else { pending = newValue.map { ($0, Date()) }; return }
+            binding.wrappedValue = newValue
+        }
+    }
+
+    func attach(_ binding: FocusState<Int?>.Binding, owner: UUID) {
+        self.binding = binding
+        self.owner = owner
+    }
+
+    func claimPending() -> Int? {
+        defer { pending = nil }
+        // An old request must not pull the viewer into a rail that returns later.
+        guard let pending, Date().timeIntervalSince(pending.since) < 1 else { return nil }
+        return pending.value
+    }
+
+    func report(_ value: Int?) { reported = value }
+
+    /// True when `owner` was still the current rail and left with focus in it.
+    func detach(owner: UUID) -> Bool {
+        guard self.owner == owner else { return false }
+        binding = nil
+        self.owner = nil
+        defer { reported = nil }
+        return reported != nil
+    }
+}
+
+/// Owns the rail's focus, so a step in it runs this small body again and
+/// nothing above it. The rail below is equatable: it runs again when it opens,
+/// closes or changes tab; on a step only the two labels concerned redraw.
+struct NTVRailHost: View {
+    let rail: NTVRailFocus
+    @Binding var selected: Int
+    let position: NavigationPosition
+    let onProfileTap: () -> Void
+    let onTabSelected: (Int) -> Void
+    /// Whether a Right out of the open rail has a row to hand focus to.
+    let canExitToRow: () -> Bool
+    let onFocusChange: (Int?, Int?) -> Void
+    @FocusState private var focus: Int?
+    @State private var owner = UUID()
+
+    var body: some View {
+        // Refreshed on every change: a binding kept from an older pass can read stale.
+        let _ = rail.attach($focus, owner: owner)
+        let expanded = focus != nil
+        GlassSidebar(selected: $selected, selectedTab: selected, focusBinding: $focus,
+                     expanded: expanded, exitStrip: expanded && canExitToRow(),
+                     onProfileTap: onProfileTap, onTabSelected: onTabSelected, position: position)
+            .equatable()
+            .background {
+                NTVRailFocusObserver(focus: $focus) { old, new in
+                    rail.report(new)
+                    onFocusChange(old, new)
+                }
+            }
+            .onAppear {
+                guard let target = rail.claimPending() else { return }
+                DispatchQueue.main.async { rail.value = target }
+            }
+            .onDisappear {
+                let last = rail.reported
+                if rail.detach(owner: owner) { onFocusChange(last, nil) }
+            }
+    }
+}
+
 /// The always-visible left navigation rail, drawn as Liquid Glass (tvOS 26;
 /// translucent material before that). Collapsed it is a floating glass pill of
 /// icons, vertically centered at the left edge. When focus enters it expands
 /// rightward into a wider glass panel with the profile chip on top and
 /// labeled rows; the parent dims the content behind it.
-struct GlassSidebar: View {
+struct GlassSidebar: View, Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.selectedTab == rhs.selectedTab && lhs.expanded == rhs.expanded
+            && lhs.exitStrip == rhs.exitStrip && lhs.position == rhs.position
+    }
+
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var profiles: ProfileStore
     @ObservedObject private var liveTV = LiveTVSettingsStore.shared
     @Binding var selected: Int
+    /// `selected` as a plain value, for the comparison above.
+    let selectedTab: Int
     var focusBinding: FocusState<Int?>.Binding
+    /// Focus is in the rail. Given by the host: read here, it would run this
+    /// body on every step.
+    let expanded: Bool
+    /// The open nTV panel's invisible exit strip is wanted (see ntvVerticalBody).
+    let exitStrip: Bool
     var onProfileTap: () -> Void = {}
     /// Fires when a tab is tapped, BEFORE `selected` is mutated, so the root
     /// can tell whether this is actually a change of tab (vs. re-tapping the
@@ -72,7 +170,6 @@ struct GlassSidebar: View {
     /// same glass — laid out along the other axis.
     var position: NavigationPosition = .left
 
-    var expanded: Bool { focusBinding.wrappedValue != nil }
     private var horizontal: Bool { position.isHorizontal }
 
     /// Space (inside the safe area) the content reserves so it clears the
@@ -80,6 +177,9 @@ struct GlassSidebar: View {
     /// 28..112pt — the safe inset (~90) covers most of it.
     static let collapsedWidth: CGFloat = 60
     static let expandedWidth: CGFloat = 240
+    /// Focus values: tabs are their raw values.
+    static let profileID = -1
+    static let exitStripID = -2
 
     /// Transparent leading extension added to every rail item's focus frame.
     ///
@@ -322,6 +422,25 @@ struct GlassSidebar: View {
             // the labels arrive beside them (build 59).
             .padding(.leading, 12 - Self.ntvFocusGuard)
             .padding(.trailing, expanded ? OrivioSpacing.sm : 12)
+            // Right from the open panel: without this, tvOS moved focus to the
+            // card nearest the panel's edge (the second of the row) and the
+            // root's hand-off then moved it to the first, a visible double hop
+            // with the backdrop changing twice (owner's video, 6 Dec 2026).
+            // This strip in the panel's trailing margin is the nearest
+            // candidate; the root hands focus on from it (railExitCaught).
+            // Same height as the items, so Up/Down never reach it.
+            .overlay(alignment: .trailing) {
+                if exitStrip {
+                    // Not Color.clear: a view with nothing drawn may not be
+                    // offered to the focus engine at all.
+                    Color.white.opacity(0.001)
+                        .frame(width: OrivioSpacing.sm)
+                        .frame(maxHeight: .infinity)
+                        .focusable()
+                        .focused(focusBinding, equals: Self.exitStripID)
+                        .accessibilityHidden(true)
+                }
+            }
             .defaultFocus(focusBinding, selected)
 
             Spacer(minLength: 20)

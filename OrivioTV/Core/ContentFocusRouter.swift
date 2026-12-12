@@ -174,6 +174,28 @@ final class ContentFocusRouter {
         return took
     }
 
+    /// Whether `focusRowStart(_:)` has a mounted row to hand focus to.
+    func canFocusRowStart(_ rowID: String?) -> Bool {
+        rowID.map { handlers[$0] != nil } ?? false
+    }
+
+    /// `land` for one button held by a Boolean focus state. Such a state reads
+    /// back the REQUEST, so it says true even when tvOS dropped it, and writing
+    /// true again then changes nothing: Up from the first shelf glided the page
+    /// to the top and left focus behind (run 47690413789). So `landed` must
+    /// report the focus the button really has, and a request that is still
+    /// unanswered is withdrawn on one check and made again on the next.
+    func landRequest(in rowID: String, get: @escaping () -> Bool, set: @escaping (Bool) -> Void,
+                     landed: @escaping () -> Bool) {
+        var tries = 0
+        land(in: rowID, assign: {
+            // Tries 0, 3, 6 ask; 1 and 4 give the pending one time; 2 and 5 withdraw.
+            let withdraw = tries % 3 == 2 && get() && !landed()
+            tries += 1
+            set(!withdraw)
+        }, landed: landed)
+    }
+
     /// Keep assigning `assign()` until `landed()` reads true — the first
     /// card of a lazily-stacked row may take several ticks to exist after
     /// `scrollTo`, and a single deferred retry lost the race on the slower

@@ -618,6 +618,41 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertFalse(router.isLanding(in: "home-row"))
         XCTAssertEqual(assignments, 3)
     }
+    /// tvOS can drop a focus request. A Boolean focus state then still reads
+    /// true and writing true again asks nothing, so the landing must withdraw it
+    /// and ask again (Up after leaving the side rail, run 47690413789).
+    @MainActor
+    func testADroppedButtonFocusRequestIsAskedAgain() async throws {
+        let router = ContentFocusRouter()
+        var requested = false, requests = 0, hasFocus = false
+        let landed = expectation(description: "The second request reaches the button")
+        router.landRequest(in: "spotlight", get: { requested }, set: { value in
+            if value, !requested {
+                requests += 1
+                if requests == 2 { hasFocus = true; landed.fulfill() }
+            }
+            requested = value
+        }, landed: { hasFocus })
+        XCTAssertTrue(requested)
+        XCTAssertEqual(requests, 1, "The first request is the one tvOS drops here.")
+        await fulfillment(of: [landed], timeout: 2)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(requested, "A landed request must not be withdrawn.")
+        XCTAssertEqual(requests, 2)
+        XCTAssertFalse(router.isLanding(in: "spotlight"))
+    }
+
+    @MainActor
+    func testOnlyAMountedRowOffersTheRailAnExit() {
+        let router = ContentFocusRouter()
+        XCTAssertFalse(router.canFocusRowStart(nil))
+        XCTAssertFalse(router.canFocusRowStart("row"))
+        router.register("row") { true }
+        XCTAssertTrue(router.canFocusRowStart("row"))
+        router.unregister("row")
+        XCTAssertFalse(router.canFocusRowStart("row"))
+    }
+
     @MainActor
     func testTheDepartingRowsMoveNotificationCannotCancelTheNewRowsLanding() async throws {
         let router = ContentFocusRouter()

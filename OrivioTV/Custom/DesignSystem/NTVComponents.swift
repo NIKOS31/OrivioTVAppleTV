@@ -190,7 +190,9 @@ struct NTVSidebarLabel: View {
             // A zero-width hidden label still enlarges the native button's focus frame.
             if expanded {
                 Text(NTVBrand.navigationTitle(for: tab))
-                    .font(.system(size: labelSize, weight: focused || selected ? .bold : .semibold))
+                    // The pill alone marks focus: a heavier weight there laid
+                    // two labels out again on every Up/Down.
+                    .font(.system(size: labelSize, weight: selected ? .bold : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .transition(.opacity.combined(with: .offset(x: -10)))

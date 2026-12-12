@@ -338,7 +338,16 @@ struct RootView: View {
     /// When Home last popped back from a pushed screen — used to swallow the
     /// stray Menu that otherwise opens the sidebar right after backing out.
     @State private var lastHomePopAt: Date?
-    @FocusState private var sidebarFocus: Int?
+    /// The rail's focus lives in NTVRailHost, so a step there leaves this body alone.
+    @State private var railFocus = NTVRailFocus()
+    private var sidebarFocus: Int? {
+        get { railFocus.value }
+        nonmutating set { railFocus.value = newValue }
+    }
+    /// Open or closed only, and only for the themes that animate the page with it.
+    @State private var railOpenForAnimation = false
+    /// When the open nTV panel's exit strip last took a Right (railExitCaught).
+    @State private var railExitStripAt = Date.distantPast
     /// The rail is briefly non-focusable at launch so initial focus lands in
     /// the CONTENT (the app boots with the rail collapsed and a card focused).
     @State private var sidebarEnabled = false
@@ -987,9 +996,57 @@ struct RootView: View {
         if new == nil { sidebarExplicitlyEngaged = false }
         if new != nil { ContentFocusRouter.shared.noteUserMovement() }
         if old == nil, new != nil { sidebarEngagedAt = Date() }
+        if theme.palette.id != NTVDesign.palette.id, railOpenForAnimation != (new != nil) {
+            railOpenForAnimation = new != nil
+        }
+        if new == GlassSidebar.exitStripID { railExitCaught() }
+        // The strip let go: the first poster has focus. Only now is the rail
+        // closed for the content's settling window (see railExitCaught).
+        if old == GlassSidebar.exitStripID, new == nil {
+            if sidebarAutoHides { sidebarRevealed = false }
+            setSidebarEnabled(false, reenableAfter: 0.4)
+        }
         // Focus left a revealed auto-hiding rail by some route other than
         // Back / Right (which hide it themselves): it goes away again.
         if new == nil { hideRevealedRailIfUnfocused() } else { railUnfocusedHideTask?.cancel() }
+    }
+
+    /// Focus reached the open nTV panel's invisible exit strip: a Right out of
+    /// the rail. The hand-off's tile takes focus from the strip directly, so
+    /// the rail is neither cleared nor disabled while it still holds focus:
+    /// that would let tvOS pick a card of its own in between.
+    private func railExitCaught() {
+        railExitStripAt = Date()
+        DispatchQueue.main.async {
+            guard sidebarFocus == GlassSidebar.exitStripID else { return }
+            // The tail of the swipe that opened the rail: stay in it.
+            guard Date().timeIntervalSince(sidebarEngagedAt) > Self.sidebarExitEchoWindow else {
+                sidebarFocus = selectedTab
+                return
+            }
+            guard ContentFocusRouter.shared.focusRowStart(railExitRowID) else {
+                // The row refused: leave the way Back does, tvOS picks the card.
+                sidebarFocus = nil
+                setSidebarEnabled(false, reenableAfter: 0.4)
+                return
+            }
+            // Never leave focus on something that cannot be seen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                if sidebarFocus == GlassSidebar.exitStripID { sidebarFocus = selectedTab }
+            }
+        }
+    }
+
+    /// The row a Right or Back out of the rail hands focus to.
+    private var railExitRowID: String? {
+        ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
+    }
+
+    /// The exit strip exists in the nTV side panel only, and only with a row to
+    /// hand focus to: elsewhere (Réglages, Recherche…) tvOS picks, as before.
+    private var railExitStripAvailable: Bool {
+        !navIsTop && theme.palette.id == NTVDesign.palette.id
+            && ContentFocusRouter.shared.canFocusRowStart(railExitRowID)
     }
 
     private func traceSidebar(_ old: Int?, _ new: Int?) {
@@ -1466,10 +1523,11 @@ struct RootView: View {
                 .environment(\.navigationIsTop, navIsTop)
 
             if showSidebar {
-                GlassSidebar(selected: $selectedTab, focusBinding: $sidebarFocus,
-                             onProfileTap: { profileGateCancellable = true; showProfileGate = true },
-                             onTabSelected: { newTab in selectTab(newTab) },
-                             position: navPosition)
+                NTVRailHost(rail: railFocus, selected: $selectedTab, position: navPosition,
+                            onProfileTap: { profileGateCancellable = true; showProfileGate = true },
+                            onTabSelected: { newTab in selectTab(newTab) },
+                            canExitToRow: { railExitStripAvailable },
+                            onFocusChange: sidebarFocusChanged)
                     .focusSection()
                     // A collapsed side rail must not win an Up/Down search
                     // while the next lazy row is mounting. Left at the edge
@@ -1526,8 +1584,17 @@ struct RootView: View {
                         // rows without a hand-off (and other tabs) keep the
                         // engine's pick as before. The row is read NOW, before
                         // the engine's landing can re-note a different one.
-                        let rowAtExit = ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
-                        DispatchQueue.main.async {
+                        let rowAtExit = railExitRowID
+                        // The exit strip takes this press when there is one,
+                        // and railExitCaught owns that hand-off; what follows
+                        // then runs only if the strip never got focus. The
+                        // strip stands beside the tabs, not the profile chip.
+                        let from = sidebarFocus
+                        let stripExit = railExitStripAvailable && from != nil && from != GlassSidebar.profileID
+                        let pressedAt = Date()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (stripExit ? 0.25 : 0)) {
+                            // 0.1: tvOS may move focus just before this handler runs.
+                            if stripExit, railExitStripAt >= pressedAt.addingTimeInterval(-0.1) { return }
                             if sidebarFocus != nil {
                                 collapseSidebarFromExit()
                             } else {
@@ -1567,14 +1634,9 @@ struct RootView: View {
         // Every nTV rail owns its width animation (build 59: the default left
         // rail too, not only Seanime and the top bar). Do not propagate a
         // second focus spring through every poster and hero in the page.
-        // nTV never reads the rail's focus here (short-circuit): see NTVRailFocusObserver.
+        // The rail's focus itself is never read here: see NTVRailHost.
         .animation(perf.sidebarAnimationEffective && theme.palette.id != NTVDesign.palette.id
-                   ? .spring(response: 0.34, dampingFraction: 0.86) : nil,
-                   value: theme.palette.id != NTVDesign.palette.id && sidebarFocus != nil)
-        // Watched from a leaf, not from this body: a read here made every
-        // Up/Down in the rail rebuild the whole page behind it (6 catalog
-        // bodies for 6 steps, run 47194722579; 48 fps on the owner's TV).
-        .background { NTVRailFocusObserver(focus: $sidebarFocus, onChange: sidebarFocusChanged) }
+                   ? .spring(response: 0.34, dampingFraction: 0.86) : nil, value: railOpenForAnimation)
         .background(ATVBackground())
     }
 
@@ -1811,7 +1873,7 @@ struct RootView: View {
         // rail's centre — the fourth along, with the first two under the
         // panel. The rail stays enabled for the turn the hand-off needs; a
         // request into a `.disabled` view is silently dropped.
-        let destination = ntvCatalogMenuRouterID ?? ContentFocusRouter.shared.lastRowID
+        let destination = railExitRowID
         if ContentFocusRouter.shared.focusRowStart(destination) {
             DispatchQueue.main.async {
                 sidebarFocus = nil   // a no-op once the tile holds focus
@@ -3016,7 +3078,7 @@ enum FocusTrace {
 
 /// Reads the rail's focus in its own body, so only this empty leaf runs again
 /// when focus steps between rail items; the root and the page behind it do not.
-private struct NTVRailFocusObserver: View {
+struct NTVRailFocusObserver: View {
     var focus: FocusState<Int?>.Binding
     let onChange: (Int?, Int?) -> Void
 

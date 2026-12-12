@@ -355,6 +355,8 @@ final class NTVDesignSmoke: XCTestCase {
         attachment.name = "ntv-rail-step-cost"
         attachment.lifetime = .keepAlways
         add(attachment)
+        XCTAssertEqual(root, 0, "A step in the rail must not run the app's root again.")
+        XCTAssertEqual(rail, 0, "A step in the rail redraws the two labels concerned, not the whole rail.")
     }
 
     /// Right out of the open rail, from an entry level with the posters, where
@@ -399,7 +401,7 @@ final class NTVDesignSmoke: XCTestCase {
         let value = app.descendants(matching: .any)["ntv.rail.probe"].firstMatch.value as? String ?? ""
         let hops = value.split(separator: ";").first { $0.hasPrefix("posters=") }.flatMap { Int($0.dropFirst(8)) }
         print("NTV-RAIL-MEASURE postersFocusedPerExit \(hops.map(String.init) ?? "none")")
-        XCTAssertNotNil(hops)
+        XCTAssertEqual(hops, 1, "Right out of the rail must not stop on another poster on its way to the first.")
     }
 
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {

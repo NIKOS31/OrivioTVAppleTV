@@ -2322,6 +2322,16 @@ struct HomeView: View {
 
     private func mergedContinueItems() -> [WatchProgress] {
         #if DEBUG
+        // Wider than the screen, so the row really scrolls.
+        if ProcessInfo.processInfo.arguments.contains("-ntvContinueRowFixture") {
+            return (0..<8).map { index in
+                WatchProgress(id: "fixture.continue.\(index)", metaID: "fixture.continue.\(index)", type: "movie",
+                    name: "Reprise \(index + 1)", poster: nil, background: nil, logo: nil,
+                    season: nil, episode: nil, episodeTitle: nil,
+                    positionSeconds: 600, durationSeconds: 6_000, streamURL: nil,
+                    updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-ntvNewEpisodeFixture") {
             return [WatchProgress(id: "fixture.new:1:2", metaID: "fixture.new", type: "series",
                 name: "Série de validation", poster: nil, background: nil, logo: nil,
@@ -3526,6 +3536,7 @@ private struct ContinueWatchingCell: View {
             // ⏯ resumes instantly from a focused CW card too.
             .onPlayPauseCommand { onResume(progress) }
             .focused(focusBinding, equals: progress.id)
+            .accessibilityIdentifier("ntv.home.continue.\(progress.id)")
             .modifier(CatalogRowMovementObserver(enabled: tracksMovement,
                 rowID: "row.continueWatching", onVerticalMove: nil))
 

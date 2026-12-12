@@ -404,6 +404,44 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(hops, 1, "Right out of the rail must not stop on another poster on its way to the first.")
     }
 
+    /// Owner's TV, 12 Dec 2026: leaving the rail, the first card sat partly
+    /// under it. The hand-off scrolls the row back to its first card, and that
+    /// must bring it to the page's margin, not to the screen's edge.
+    func testLeavingTheRailKeepsTheFirstContinueCardClearOfIt() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture", "-ntvContinueRowFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let first = app.buttons["ntv.home.continue.fixture.continue.0"]
+        let home = app.buttons["ntv.navigation.0"]
+        for _ in 0..<4 {
+            if first.hasFocus { break }
+            remote.press(.down)
+            if focused(first, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(first, timeout: 5))
+        Thread.sleep(forTimeInterval: 0.8)
+        let before = first.frame.minX
+        for _ in 0..<3 {
+            if home.hasFocus { break }
+            remote.press(.left)
+            if focused(home, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(home, timeout: 5))
+        remote.press(.right)
+        XCTAssertTrue(focused(first, timeout: 8))
+        Thread.sleep(forTimeInterval: 0.8)
+        let after = first.frame.minX
+        capture("ntv-continue-row-after-rail")
+        print("NTV-RAIL-MEASURE continueCardX \(before) -> \(after), rail ends at \(home.frame.maxX)")
+        XCTAssertEqual(after, before, accuracy: 2, "The first card must come back where it was, clear of the rail.")
+    }
+
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()

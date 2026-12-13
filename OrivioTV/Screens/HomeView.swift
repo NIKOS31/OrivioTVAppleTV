@@ -3132,7 +3132,7 @@ private struct HomePosterRowContent: View {
             // first card is unloaded, and it takes the scroll a few ticks to
             // materialize it on the slower boxes.
             ContentFocusRouter.shared.land(in: row.id, prepare: {
-                proxy.scrollTo(first, anchor: .leading)
+                ContentFocusRouter.scrollRow { proxy.scrollTo(first, anchor: .leading) }
             }, assign: { focusedID = first }, landed: { actualFocusedID == first },
                focusToken: resetsRowEntry ? nil : { actualFocusedID })
             return true
@@ -3377,7 +3377,7 @@ private struct ContinueWatchingRow: View {
         ContentFocusRouter.shared.register(Self.routerID) {
             guard let first = firstID else { return false }
             ContentFocusRouter.shared.land(in: Self.routerID, prepare: {
-                proxy.scrollTo(first, anchor: .leading)
+                ContentFocusRouter.scrollRow { proxy.scrollTo(first, anchor: .leading) }
             }, assign: { focusedCWCard = first }, landed: { actualFocusedCWCard == first },
                focusToken: resetsRowEntry ? nil : { actualFocusedCWCard })
             return true

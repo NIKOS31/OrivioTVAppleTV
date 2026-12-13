@@ -174,6 +174,22 @@ final class ContentFocusRouter {
         return took
     }
 
+    /// The scroll of a hand-off. SwiftUI applies it on its own schedule, so on
+    /// a slow box it can come after the focus move it was meant to precede. The
+    /// fixture forces that order, which the simulator never shows by itself.
+    static func scrollRow(_ action: @escaping @MainActor () -> Void) {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvLateRowScrollFixture") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                action()
+            }
+            return
+        }
+        #endif
+        action()
+    }
+
     /// Whether `focusRowStart(_:)` has a mounted row to hand focus to.
     func canFocusRowStart(_ rowID: String?) -> Bool {
         rowID.map { handlers[$0] != nil } ?? false

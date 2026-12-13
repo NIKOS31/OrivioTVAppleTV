@@ -404,6 +404,82 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(hops, 1, "Right out of the rail must not stop on another poster on its way to the first.")
     }
 
+    func testFirstCardStaysClearOfTheRailHoweverItWasReached() throws {
+        try exerciseRailExits(late: false)
+    }
+
+    /// The row's scroll arriving after the focus move, as on a slow box.
+    func testFirstCardStaysClearOfTheRailWhenTheRowScrollsLate() throws {
+        try exerciseRailExits(late: true)
+    }
+
+    /// Leaves the rail to each kind of row, after several ways into the rail,
+    /// and reports where the first card ends up. Every case is measured before
+    /// anything is asserted: one run must tell which rows are wrong.
+    private func exerciseRailExits(late: Bool) throws {
+        continueAfterFailure = false
+        executionTimeAllowance = 420
+        let remote = XCUIRemote.shared
+        var wrong: [String] = []
+        // Left on a catalog's first poster has its own meaning: Back opens the rail there.
+        func run(_ page: String, _ arguments: [String], tab: String, opening: XCUIRemote.Button,
+                 rows: [(String, String)]) {
+            let app = XCUIApplication()
+            app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture"] + arguments
+                + (late ? ["-ntvLateRowScrollFixture"] : [])
+            app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+            app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+            app.launch()
+            defer { app.terminate() }
+            let rail = app.buttons[tab]
+            XCTAssertTrue(rail.waitForExistence(timeout: 20))
+            func openRail() {
+                for _ in 0..<3 {
+                    if rail.hasFocus { break }
+                    remote.press(opening)
+                    if focused(rail, timeout: 2) { break }
+                }
+                XCTAssertTrue(focused(rail, timeout: 5))
+            }
+            for (name, id) in rows {
+                let first = app.buttons[id]
+                for _ in 0..<5 {
+                    if first.hasFocus { break }
+                    remote.press(.down)
+                    if focused(first, timeout: 2) { break }
+                }
+                XCTAssertTrue(focused(first, timeout: 5), "\(page) \(name)")
+                Thread.sleep(forTimeInterval: 0.8)
+                let before = first.frame.minX
+                for way in ["rest", "back", "lefts"] {
+                    if way != "rest" { for _ in 0..<5 { remote.press(.right) } }
+                    if way == "back" {
+                        remote.press(.menu)
+                        XCTAssertTrue(focused(first, timeout: 5), "\(page) \(name) \(way)")
+                    }
+                    if way == "lefts" { for _ in 0..<5 { remote.press(.left) } }
+                    openRail()
+                    remote.press(.right)
+                    XCTAssertTrue(focused(first, timeout: 8), "\(page) \(name) \(way)")
+                    Thread.sleep(forTimeInterval: 1.2)
+                    let after = first.frame.minX
+                    let line = "\(page) \(name) \(way) late=\(late): \(before) -> \(after)"
+                    print("NTV-RAIL-MEASURE exitX \(line)")
+                    if abs(after - before) > 2 {
+                        wrong.append(line)
+                        capture("ntv-rail-exit-\(page)-\(name)-\(way)")
+                    }
+                }
+            }
+        }
+        run("home", ["-ntvContinueRowFixture"], tab: "ntv.navigation.0", opening: .left,
+            rows: [("continue", "ntv.home.continue.fixture.continue.0"),
+                   ("posters", "ntv.home.poster.movie.fixture.row.0.item.0")])
+        run("movies", ["-ntvCatalogCategoriesDemo", "-ntvCatalogThreeRowsFixture"], tab: "ntv.navigation.5", opening: .menu,
+            rows: [("posters", "ntv.poster.movie.fixture.catalog.fixture-row-0.0")])
+        XCTAssertTrue(wrong.isEmpty, "First cards left out of place: \(wrong.joined(separator: " | "))")
+    }
+
     /// Owner's TV, 12 Dec 2026: leaving the rail, the first card sat partly
     /// under it. The hand-off scrolls the row back to its first card, and that
     /// must bring it to the page's margin, not to the screen's edge.

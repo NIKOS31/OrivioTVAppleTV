@@ -3420,14 +3420,9 @@ private struct ContinueWatchingRow: View {
                     }
                 }
                 .padding(.horizontal, theme.palette.id == NTVDesign.palette.id
-                         ? 0 : OrivioSpacing.huge)
+                         ? NTVViewport.horizontalInset : OrivioSpacing.huge)
                 .padding(.vertical, OrivioSpacing.lg)
             }
-            // A margin, not padding, as in HomePosterRow: scrollTo aligns the
-            // first card inside a margin, and scrolled the padding away, which
-            // left that card partly under the side rail.
-            .contentMargins(.horizontal, theme.palette.id == NTVDesign.palette.id
-                            ? NTVViewport.horizontalInset : nil, for: .scrollContent)
             .scrollClipDisabled()
             // Back: scroll to + focus the first card if scrolled in; on the first
             // card, bubble up (tab bar).

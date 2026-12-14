@@ -32,7 +32,7 @@ enum TopShelfExporter {
             var subtitle: String?
             if let s = p.season, let e = p.episode {
                 subtitle = "S\(s):E\(e)"
-                if let t = p.episodeTitle, !t.isEmpty { subtitle! += " · \(t)" }
+                if let t = EpisodeName.proper(p.episodeTitle, episode: e) { subtitle! += " · \(t)" }
             }
             return Entry(
                 id: p.metaID,

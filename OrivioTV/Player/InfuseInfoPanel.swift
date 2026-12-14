@@ -1112,7 +1112,7 @@ struct InfusePickerScreen: View {
             return viewModel.displayMeta.episodes(season: season).map { episode in
                 InfusePickerItem(
                     id: episode.id,
-                    title: "\(episode.episode.map { "\($0). " } ?? "")\(episode.title ?? "Épisode")",
+                    title: EpisodeName.listed(episode.title, episode: episode.episode),
                     subtitle: episode.overview.flatMap { $0.isEmpty ? nil : $0 },
                     selected: episode.id == viewModel.currentVideo?.id
                 ) {

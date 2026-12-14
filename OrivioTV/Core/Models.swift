@@ -753,6 +753,29 @@ enum ReleaseDateParser {
     }
 }
 
+/// How an episode's name is SHOWN. Stored, synced and sent titles keep what the
+/// catalogue wrote; only the text on screen goes through here.
+enum EpisodeName {
+    /// Catalogues name an untitled episode "Episode 4". Beside its own number
+    /// that says nothing, so it is nil; with another number (an anime's
+    /// absolute one) it is kept, in French.
+    static func proper(_ title: String?, episode: Int?) -> String? {
+        guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        let words = title.split(separator: " ")
+        guard words.count == 2, ["episode", "épisode"].contains(words[0].lowercased()),
+              let number = Int(words[1]) else { return title }
+        return number == episode ? nil : "Épisode \(number)"
+    }
+
+    /// One line of an episode list: "4. Le dernier train", or "Épisode 4".
+    static func listed(_ title: String?, episode: Int?) -> String {
+        guard let name = proper(title, episode: episode) else {
+            return episode.map { "Épisode \($0)" } ?? "Épisode"
+        }
+        return episode.map { "\($0). \(name)" } ?? name
+    }
+}
+
 struct MetaVideo: Codable, Identifiable, Hashable {
     let id: String
     let title: String?
@@ -835,6 +858,9 @@ struct MetaVideo: Codable, Identifiable, Hashable {
         guard let season, let episode else { return "" }
         return "S\(season):E\(episode)"
     }
+
+    /// The episode's own name, nil when the catalogue only repeats its number.
+    var properTitle: String? { EpisodeName.proper(title, episode: episode) }
 
     var airedDate: Date? {
         guard let released, !released.isEmpty else { return nil }

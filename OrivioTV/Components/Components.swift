@@ -2003,6 +2003,8 @@ struct OrivioEmptyState: View {
 // MARK: - Formatting helpers
 
 enum DateFormat {
+    /// The app speaks French whatever the Apple TV's own language is.
+    private static let french = Locale(identifier: "fr_FR")
     private static let isoWithFraction: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
@@ -2013,18 +2015,18 @@ enum DateFormat {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); f.locale = Locale(identifier: "en_US_POSIX"); return f
     }()
     private static let output: DateFormatter = {
-        let f = DateFormatter(); f.dateStyle = .long; f.timeStyle = .none; return f
+        let f = DateFormatter(); f.dateStyle = .long; f.timeStyle = .none; f.locale = french; return f
     }()
 
     private static let mediumOutput: DateFormatter = {
-        let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .none; return f
+        let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .none; f.locale = french; return f
     }()
     private static let mediumOutputUTC: DateFormatter = {
         let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .none
-        f.timeZone = TimeZone(identifier: "UTC"); return f
+        f.timeZone = TimeZone(identifier: "UTC"); f.locale = french; return f
     }()
 
-    /// An episode's original air date, medium style ("Jan 6, 2025").
+    /// An episode's original air date, medium style ("6 janv. 2025").
     ///
     /// A DATE-ONLY value — TMDB's plain `yyyy-MM-dd`, or an ISO stamp at
     /// exactly midnight UTC, which is how add-ons write a bare date — is shown
@@ -2055,7 +2057,7 @@ enum DateFormat {
         return (utcMidnight ? mediumOutputUTC : mediumOutput).string(from: date)
     }
 
-    /// Localized long date ("5 July 2026") from an ISO date or a plain
+    /// French long date ("5 juillet 2026") from an ISO date or a plain
     /// `yyyy-MM-dd`. Returns nil if unparseable/empty.
     static func releaseDate(_ isoDate: String?) -> String? {
         guard let isoDate, !isoDate.isEmpty else { return nil }

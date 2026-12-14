@@ -10568,7 +10568,7 @@ final class PlayerViewModel: ObservableObject {
     var upNextLine: String? {
         guard let ep = upNextEpisode else { return nil }
         var line = ep.seasonEpisodeCode
-        if let title = ep.title, !title.isEmpty { line += " · \(title)" }
+        if let title = ep.properTitle { line += " · \(title)" }
         return line
     }
 
@@ -10581,14 +10581,14 @@ final class PlayerViewModel: ObservableObject {
     var infoCardTitle: String {
         guard let video = currentVideo, video.season != nil else { return meta.name }
         var parts = [meta.name, video.seasonEpisodeCode.replacingOccurrences(of: ":", with: "")]
-        if let title = video.title, !title.isEmpty { parts.append(title) }
+        if let title = video.properTitle { parts.append(title) }
         return parts.joined(separator: " - ")
     }
 
     var episodeLine: String? {
         guard let video = currentVideo, video.season != nil else { return nil }
         var line = video.displayEpisodeCode
-        if let title = video.title { line += " • \(title)" }
+        if let title = video.properTitle { line += " • \(title)" }
         return line
     }
 

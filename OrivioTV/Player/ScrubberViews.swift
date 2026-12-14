@@ -12,7 +12,7 @@ enum WatchClock {
         Self.format(Date().addingTimeInterval(max(duration - position, 0)))
     }
     private static let df: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "h:mm a"; return f
+        let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.dateFormat = "HH:mm"; return f
     }()
     private static func format(_ date: Date) -> String { df.string(from: date) }
 }

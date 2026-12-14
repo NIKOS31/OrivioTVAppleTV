@@ -1482,7 +1482,7 @@ struct DetailView: View {
                             EpisodeCell(
                                 imageURL: episode.thumbnail ?? extra?.still
                                     ?? viewModel.meta.background ?? viewModel.meta.poster,
-                                title: episodeTitle(episode),
+                                title: EpisodeName.listed(episode.title, episode: episode.episode),
                                 airDateText: DateFormat.airDate(extra?.airDate ?? episode.released),
                                 subtitle: episodeSubtitle(episode, extra: extra),
                                 progress: progressStore.progress(for: episode.id)?.fraction,
@@ -1575,12 +1575,6 @@ struct DetailView: View {
                                               season: $0.season ?? season,
                                               episode: $0.episode)
         }.count
-    }
-
-    private func episodeTitle(_ episode: MetaVideo) -> String {
-        var label = ""
-        if let number = episode.episode { label = "\(number). " }
-        return label + (episode.title ?? "Épisode")
     }
 
     private func episodeCastLine(_ cast: [TMDBService.CastMember]?) -> String? {

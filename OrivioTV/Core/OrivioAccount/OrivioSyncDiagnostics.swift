@@ -30,6 +30,7 @@ struct OrivioSyncLogEntry: Codable, Identifiable, Hashable {
         let f = DateFormatter()
         f.dateStyle = .none
         f.timeStyle = .medium
+        f.locale = Locale(identifier: "fr_FR")
         return f
     }()
 }

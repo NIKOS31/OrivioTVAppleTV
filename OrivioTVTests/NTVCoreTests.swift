@@ -1245,6 +1245,25 @@ final class NTVCoreTests: XCTestCase {
         }
     }
 
+    /// Detail capture, 13 Dec 2026: "1. Episode 1" and "Dec 3, 2026".
+    func testEpisodeNamesAndDatesAreShownInFrench() {
+        XCTAssertNil(EpisodeName.proper("Episode 4", episode: 4))
+        XCTAssertNil(EpisodeName.proper(" épisode 4 ", episode: 4))
+        XCTAssertNil(EpisodeName.proper("", episode: 4))
+        XCTAssertNil(EpisodeName.proper(nil, episode: 4))
+        XCTAssertEqual(EpisodeName.proper("Episode 1071", episode: 3), "Épisode 1071", "An absolute number says more than the code.")
+        for real in ["Le dernier train", "Episode One", "Episode 4: The Return", "Pilot"] {
+            XCTAssertEqual(EpisodeName.proper(real, episode: 4), real)
+        }
+        XCTAssertEqual(EpisodeName.listed("Episode 4", episode: 4), "Épisode 4")
+        XCTAssertEqual(EpisodeName.listed("Le dernier train", episode: 4), "4. Le dernier train")
+        XCTAssertEqual(EpisodeName.listed(nil, episode: nil), "Épisode")
+        XCTAssertEqual(MetaVideo(id: "show:1:4", title: "Episode 4", season: 1, episode: 4).title, "Episode 4",
+                       "Only the shown text changes, never the stored title.")
+        XCTAssertEqual(DateFormat.airDate("2026-12-03"), "3 déc. 2026")
+        XCTAssertEqual(DateFormat.releaseDate("2026-12-03T12:00:00Z"), "3 décembre 2026")
+    }
+
     func testABareFutureDateIsNotAired() {
         func aired(_ released: String?) -> Bool {
             MetaVideo(id: "show:1:1", title: nil, season: 1, episode: 1, released: released).hasAired

@@ -2738,7 +2738,7 @@ struct HomeView: View {
     private func continueSubtitle(_ progress: WatchProgress) -> String? {
         if let season = progress.season, let episode = progress.episode {
             var line = "S\(season):E\(episode)"
-            if let title = progress.episodeTitle { line += " · \(title)" }
+            if let title = EpisodeName.proper(progress.episodeTitle, episode: episode) { line += " · \(title)" }
             return line
         }
         return nil

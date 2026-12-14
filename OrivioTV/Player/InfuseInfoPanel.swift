@@ -460,6 +460,25 @@ struct InfuseInfoPanel: View {
 
     private var videoOptions: some View {
         optionsColumn(header: "Options") {
+            // First: it is looked for in the dark.
+            optionRow("video.sleep", label: "Arrêt automatique", value: viewModel.sleepTimer.label()) {
+                var items = [InfusePickerItem(id: "off", title: "Désactivé", selected: viewModel.sleepTimer == .off) {
+                    viewModel.setSleepTimer(.off)
+                }]
+                // Nothing follows a film or a last episode: both stop anyway.
+                if viewModel.nextEpisodeAvailable {
+                    items.append(InfusePickerItem(id: "episode", title: "À la fin de l’épisode",
+                                                  selected: viewModel.sleepTimer == .endOfEpisode) {
+                        viewModel.setSleepTimer(.endOfEpisode)
+                    })
+                }
+                for (minutes, title) in [(30, "Dans 30 min"), (60, "Dans 1 h")] {
+                    items.append(InfusePickerItem(id: "\(minutes)", title: title, selected: false) {
+                        viewModel.setSleepTimer(.at(Date().addingTimeInterval(Double(minutes) * 60)))
+                    })
+                }
+                return InfusePickerSpec(title: "Arrêt automatique", content: .items(items))
+            }
             optionRow("video.zoom", label: "Mode de zoom", value: zoomLabel(viewModel.aspectMode)) {
                 InfusePickerSpec(title: "Mode de zoom", content: .items(
                     AspectMode.allCases.map { mode in

@@ -70,6 +70,24 @@ struct PlaybackRequest: Identifiable {
     var shuffle: Bool = false
 }
 
+/// "Arrêt automatique": where playback stops on its own, for falling asleep.
+enum NTVSleepTimer: Equatable {
+    case off
+    /// The next episode is offered but does not start.
+    case endOfEpisode
+    case at(Date)
+
+    func label(now: Date = Date()) -> String {
+        switch self {
+        case .off: return "Désactivé"
+        case .endOfEpisode: return "Fin de l’épisode"
+        case .at(let date):
+            let minutes = max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
+            return minutes == 60 ? "Dans 1 h" : "Dans \(minutes) min"
+        }
+    }
+}
+
 enum PlayerOverlay: Equatable {
     case none
     case controls
@@ -2877,6 +2895,8 @@ final class PlayerViewModel: ObservableObject {
         set { if upNextTimer.total != newValue { upNextTimer.total = newValue } }
     }
     private var countdownTask: Task<Void, Never>?
+    @Published private(set) var sleepTimer = NTVSleepTimer.off
+    private var sleepTimerTask: Task<Void, Never>?
     /// True once an Up Next / auto-advance has been triggered for the current
     /// episode, so the threshold fires at most once per episode.
     private var autoAdvanceArmed = false
@@ -9634,11 +9654,54 @@ final class PlayerViewModel: ObservableObject {
         if shuffleMode, !settings.autoPlayNextEpisode || timeout == PlayerSettings.timeoutUnlimited {
             timeout = PlayerSettings.default.autoPlayTimeoutSeconds
         }
-        guard settings.autoPlayNextEpisode || shuffleMode, timeout != PlayerSettings.timeoutUnlimited else {
+        guard settings.autoPlayNextEpisode || shuffleMode, timeout != PlayerSettings.timeoutUnlimited,
+              sleepTimer != .endOfEpisode else {
             upNextCountdown = nil   // wait for the user to confirm
             return
         }
         startUpNextCountdown(from: timeout)
+    }
+
+    func setSleepTimer(_ choice: NTVSleepTimer) {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        sleepTimer = choice
+        switch choice {
+        case .off: showToast("Arrêt automatique désactivé")
+        case .endOfEpisode: showToast("Arrêt à la fin de l’épisode")
+        case .at(let date):
+            showToast("Arrêt \(choice.label().lowercased())")
+            sleepTimerTask = Task { [weak self] in
+                while date.timeIntervalSinceNow > 0 {
+                    try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow))
+                    guard !Task.isCancelled else { return }
+                }
+                // An episode still opening would start playing after the pause.
+                while self?.acceptsTransportInput == false {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                }
+                self?.stopForSleepTimer()
+            }
+        }
+    }
+
+    /// A plain pause, so the Apple TV's own screen saver and sleep can follow.
+    private func stopForSleepTimer() {
+        sleepTimer = .off
+        // The next episode's card stays, without its countdown.
+        countdownTask?.cancel()
+        upNextCountdown = nil
+        guard !playedToEndHandled else { return }
+        enginePause("sleep timer")
+        saveProgress()
+        if overlay == .none { overlay = .controls }
+        showToast("Arrêt automatique")
+    }
+
+    /// The viewer went on past the episode the timer was set for.
+    private func spendEpisodeSleepTimer() {
+        if sleepTimer == .endOfEpisode { sleepTimer = .off }
     }
 
     private func startUpNextCountdown(from seconds: Int) {
@@ -9801,6 +9864,7 @@ final class PlayerViewModel: ObservableObject {
 
     /// User pressed "Play Next Episode" on the Up Next card.
     func playUpNextNow() {
+        spendEpisodeSleepTimer()
         advanceToNext(userInitiated: true)
     }
 
@@ -9831,12 +9895,14 @@ final class PlayerViewModel: ObservableObject {
         PlayerProbe.event("next", "TRANSPORT BUTTON → \(episode.seasonEpisodeCode)"
             + " finishingCurrent=\(finishing.probe)")
         upNextEpisode = episode
+        if finishing { spendEpisodeSleepTimer() }
         advanceToNext(userInitiated: true, finishingCurrent: finishing)
     }
 
     /// Long-press "Select Source" on the Up Next card — advance to the next
     /// episode but open its Sources panel to pick a link.
     func playUpNextChoosingSource() {
+        spendEpisodeSleepTimer()
         countdownTask?.cancel()
         upNextCountdown = nil
         guard let episode = upNextEpisode else { return }
@@ -10369,6 +10435,7 @@ final class PlayerViewModel: ObservableObject {
         // 30s-budget FFmpeg decode running after the player was gone.
         clearFineThumbnails()
         countdownTask?.cancel()
+        sleepTimerTask?.cancel()
         dvPauseHeartbeat?.cancel()
         dvFirstTask?.cancel()
         dvDirectEngine?.stop()
@@ -10472,6 +10539,7 @@ final class PlayerViewModel: ObservableObject {
         // 30s-budget FFmpeg decode running after the player was gone.
         clearFineThumbnails()
         countdownTask?.cancel()
+        sleepTimerTask?.cancel()
         dvPauseHeartbeat?.cancel()
         dvFirstTask?.cancel()
         memTracerTask?.cancel()

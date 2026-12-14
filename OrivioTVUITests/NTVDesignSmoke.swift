@@ -1295,6 +1295,22 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertGreaterThan(first.frame.minY, screen.minY + screen.height * 0.35,
                              "The options must open in the transport area, not at the upper edge of the film.")
         capture("ntv-player-bottom-options")
+        let sleep = app.buttons["ntv.player.settings.row.video.sleep"]
+        remote.press(.down)
+        if !focused(sleep, timeout: 3) { remote.press(.right) }
+        XCTAssertTrue(focused(sleep, timeout: 5), "Arrêt automatique must be the first option reached.")
+        remote.press(.select)
+        XCTAssertTrue(app.descendants(matching: .any)["ntv.player.picker"].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        capture("ntv-player-sleep-timer")
+        remote.press(.menu)
+        XCTAssertTrue(focused(sleep, timeout: 8))
+        for _ in 0..<3 {
+            if first.hasFocus { break }
+            remote.press(.up)
+            if focused(first, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(first, timeout: 5))
         for _ in 0..<3 { remote.press(.right) }
         let subtitles = app.buttons["ntv.player.settings.tab.3"]
         XCTAssertTrue(focused(subtitles, timeout: 8))

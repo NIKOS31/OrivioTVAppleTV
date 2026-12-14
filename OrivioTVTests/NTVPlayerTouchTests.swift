@@ -4,12 +4,12 @@ import Combine
 
 @MainActor
 final class NTVPlayerTouchTests: XCTestCase {
-    private func playingFixture() async throws -> PlayerViewModel {
+    private func playingFixture(episode: MetaVideo? = nil, of episodes: [MetaVideo]? = nil) async throws -> PlayerViewModel {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "ntv-player-fixture", withExtension: "mp4"))
         let stream = Stream(name: "Local fixture", title: nil, description: nil,
                             url: url.absoluteString, infoHash: nil, behaviorHints: nil)
-        let request = PlaybackRequest(meta: MetaItem(id: "ntv-touch-test", type: "collection", name: "Local fixture"),
-                                      video: nil, entry: StreamEntry(addonName: "Fixture", stream: stream),
+        let request = PlaybackRequest(meta: MetaItem(id: "ntv-touch-test", type: "collection", name: "Local fixture", videos: episodes),
+                                      video: episode, entry: StreamEntry(addonName: "Fixture", stream: stream),
                                       allEntries: [], resumePosition: nil)
         var settings = PlayerSettings.default
         settings.playerEngine = .native
@@ -26,6 +26,55 @@ final class NTVPlayerTouchTests: XCTestCase {
             return try XCTUnwrap(nil as PlayerViewModel?, "The real player fixture must start before testing touch input.")
         }
         return model
+    }
+
+    private func wait(_ seconds: Double = 10, until condition: () -> Bool) async throws {
+        let limit = Date().addingTimeInterval(seconds)
+        while !condition(), Date() < limit { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    func testSleepTimerLabels() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(NTVSleepTimer.off.label(now: now), "Désactivé")
+        XCTAssertEqual(NTVSleepTimer.endOfEpisode.label(now: now), "Fin de l’épisode")
+        XCTAssertEqual(NTVSleepTimer.at(now.addingTimeInterval(3_600)).label(now: now), "Dans 1 h")
+        XCTAssertEqual(NTVSleepTimer.at(now.addingTimeInterval(1_799)).label(now: now), "Dans 30 min")
+        XCTAssertEqual(NTVSleepTimer.at(now.addingTimeInterval(20)).label(now: now), "Dans 1 min")
+    }
+
+    func testSleepTimerPausesOnceAndCanBeCancelled() async throws {
+        let model = try await playingFixture()
+        defer { model.teardown() }
+        model.setSleepTimer(.at(Date().addingTimeInterval(1)))
+        model.setSleepTimer(.off)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(model.isPlaying, "A cancelled timer must not stop the film.")
+
+        model.setSleepTimer(.at(Date().addingTimeInterval(1)))
+        try await wait { !model.isPlaying }
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertEqual(model.sleepTimer, .off)
+        XCTAssertEqual(model.overlay, .controls, "Like any pause, the bar says where the film stopped.")
+
+        model.togglePlayPause()
+        try await wait { model.isPlaying }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(model.isPlaying, "Once spent, the timer leaves playback alone.")
+    }
+
+    func testSleepTimerAtTheEndOfTheEpisodeOffersTheNextWithoutStartingIt() async throws {
+        let episodes = (1...2).map { MetaVideo(id: "ntv-touch-test:1:\($0)", title: nil, season: 1, episode: $0) }
+        for stops in [false, true] {
+            let model = try await playingFixture(episode: episodes[0], of: episodes)
+            defer { model.teardown() }
+            if stops { model.setSleepTimer(.endOfEpisode) }
+            model.seek(to: model.clock.duration - 20)
+            try await wait { model.overlay == .upNext }
+            XCTAssertEqual(model.overlay, .upNext)
+            XCTAssertEqual(model.upNextCountdown == nil, stops, "Only the timer holds the countdown back.")
+            XCTAssertEqual(model.sleepTimer, stops ? .endOfEpisode : .off)
+            model.dismissUpNext()
+        }
     }
 
     private func drag(_ model: PlayerViewModel, points: CGFloat, cancelled: Bool = false) {

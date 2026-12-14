@@ -30,6 +30,7 @@ struct LibraryView: View {
     @EnvironmentObject private var posterLayout: HomeCatalogSettingsStore
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var progressStore: ProgressStore
+    @EnvironmentObject private var watched: WatchedStore
     @EnvironmentObject private var mediaServers: MediaServerStore
 
     let onSelect: (MetaItem) -> Void
@@ -45,6 +46,9 @@ struct LibraryView: View {
     @State private var filter: LibraryFilter = .all
     @State private var sort = "Added"              // Added / Name / Recently Watched
     @FocusState private var focusedID: String?
+    /// What "Choisis pour moi" has already proposed, so it does not repeat itself.
+    @State private var proposed: Set<String> = []
+    @State private var nothingToPropose = false
 
     private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
     /// The posters fill the page, like the rows of Films and the search.
@@ -69,9 +73,44 @@ struct LibraryView: View {
     }
     @State private var memo = NTVMemo<Inputs, Lists>()
 
+    private var savedItems: [String: SavedLibraryItem] {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvLibraryFixture") {
+            let names = ["Les Marées", "Le Dernier Phare", "Nuit blanche", "Hors saison", "La Traversée", "Grand Nord"]
+            return Dictionary(uniqueKeysWithValues: names.enumerated().map { index, name in
+                let item = SavedLibraryItem(id: "fixture.library.\(index)", type: index.isMultiple(of: 2) ? "series" : "movie",
+                                            name: name, addedAt: Date(timeIntervalSince1970: 1_700_000_000 - Double(index)))
+                return (item.key, item)
+            })
+        }
+        #endif
+        return library.items
+    }
+
+    /// A title at random that the viewer has not started and that is out.
+    static func proposal<G: RandomNumberGenerator>(from items: [SavedLibraryItem], started: Set<String>,
+                                                   proposed: Set<String>, using generator: inout G) -> SavedLibraryItem? {
+        let unseen = items.filter { !started.contains($0.id) && !$0.metaItem.isUnreleased }
+        // Once all have been proposed, start over.
+        return unseen.filter { !proposed.contains($0.key) }.randomElement(using: &generator)
+            ?? unseen.randomElement(using: &generator)
+    }
+
+    private func propose(from items: [SavedLibraryItem]) {
+        let started = watched.watchedTitleIDs.union(progressStore.items.values.map(\.metaID))
+        var generator = SystemRandomNumberGenerator()
+        guard let pick = Self.proposal(from: items, started: started, proposed: proposed, using: &generator) else {
+            nothingToPropose = true
+            return
+        }
+        if proposed.contains(pick.key) { proposed = [] }
+        proposed.insert(pick.key)
+        onSelect(pick.metaItem)
+    }
+
     private var lists: Lists {
         let inputs = Inputs(sort: sort, profile: ProfileScopedDefaults.activeProfileID,
-                            animeRevision: NTVAnimeLibrary.shared.revision, items: library.items,
+                            animeRevision: NTVAnimeLibrary.shared.revision, items: savedItems,
                             progress: sort == "Recently Watched" ? progressStore.items : nil)
         return memo(inputs) { Self.lists(inputs) { NTVAnimeLibrary.shared.contains($0) } }
     }
@@ -137,7 +176,7 @@ struct LibraryView: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                     header(countLine: countLine(movies: movies.count, shows: shows.count))
-                    chipRow
+                    chipRow(visibleItems)
                     if filter == .cloud {
                         cloudPane
                     } else if let kind = filter.mediaServer {
@@ -176,6 +215,11 @@ struct LibraryView: View {
             .onExitCommand { backToTop(proxy, firstID: visibleItems.first?.id) }
             }
         }
+        }
+        .alert("Rien de nouveau à proposer", isPresented: $nothingToPropose) {
+            Button("Revenir à la bibliothèque", role: .cancel) {}
+        } message: {
+            Text("Tous les titres de cette liste sont déjà commencés, vus ou pas encore sortis.")
         }
         // A server tab whose server was disconnected falls back to All.
         .onChange(of: mediaServers.connected) { _, connected in
@@ -233,16 +277,23 @@ struct LibraryView: View {
 
     /// One row drives everything: All / Movies / Shows / Cloud chips on the
     /// left, the Sort pill on the right.
-    private var chipRow: some View {
+    private func chipRow(_ items: [SavedLibraryItem]) -> some View {
         HStack(spacing: OrivioSpacing.md) {
             ForEach(filters, id: \.self) { f in
                 Button { filter = f } label: {
                     LibraryChip(title: f.title, selected: filter == f)
                 }
                 .buttonStyle(PlainCardButtonStyle())
+                .accessibilityIdentifier("ntv.library.filter.\(f.rawValue)")
             }
             Spacer()
             if filter != .cloud, filter.mediaServer == nil {
+                // From the list on screen: all, films or series.
+                if items.count > 1 {
+                    Button { propose(from: items) } label: { Label("Choisis pour moi", systemImage: "dice") }
+                        .buttonStyle(NTVActionButtonStyle(capsule: true))
+                        .accessibilityIdentifier("ntv.library.pick")
+                }
                 OrivioDropdown(
                     title: "Trier par",
                     selection: sort,

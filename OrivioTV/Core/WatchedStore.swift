@@ -142,6 +142,15 @@ final class WatchedStore: ObservableObject {
         }
     }
 
+    /// Every title with something watched, under all the ids it is known by.
+    var watchedTitleIDs: Set<String> {
+        let ids = Set(items.values.map(\.contentID))
+        return ids.reduce(into: ids) { all, id in
+            all.formUnion(seriesAliases[id] ?? [])
+            all.formUnion(movieAliases[id] ?? [])
+        }
+    }
+
     // MARK: - Id aliases
 
     /// id → the other ids of the same title (imdb ↔ `tmdb:` ↔ `trakt:`), per

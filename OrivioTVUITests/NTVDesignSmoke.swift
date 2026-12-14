@@ -2723,6 +2723,42 @@ final class NTVDesignSmoke: XCTestCase {
         app.terminate()
     }
 
+    func testLibraryPicksATitleForTheViewer() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-libraryDemo", "-ntvSeanimeDemo", "-ntvLibraryFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.staticTexts["ntv.library.heading"].waitForExistence(timeout: 20))
+        let pick = app.buttons["ntv.library.pick"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        let chip = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.library.filter.")).firstMatch
+        for _ in 0..<4 {
+            if chip.exists || pick.hasFocus { break }
+            // Out of the rail, or up from the posters.
+            remote.press(app.buttons["ntv.navigation.2"].hasFocus ? .right : .up)
+            if chip.waitForExistence(timeout: 2) { break }
+        }
+        for _ in 0..<6 {
+            if pick.hasFocus { break }
+            remote.press(.right)
+            if focused(pick, timeout: 1) { break }
+        }
+        XCTAssertTrue(focused(pick, timeout: 5))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(pick.frame))
+        capture("ntv-library-pick")
+        let detail = app.descendants(matching: .any)["ntv.detail.screen"].firstMatch
+        remote.press(.select)
+        XCTAssertTrue(detail.waitForExistence(timeout: 15), "The proposal opens the title's page.")
+        remote.press(.menu)
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(focused(pick, timeout: 8), "Back returns to the button, ready for another proposal.")
+    }
+
     func testHomeMoviesAndSeriesJourney() {
         continueAfterFailure = false
         executionTimeAllowance = 420

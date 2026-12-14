@@ -1313,6 +1313,27 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertTrue(NTVUpcomingEpisode.key(987).hasSuffix(".p987"), "Deleting a profile sweeps what ends with its suffix.")
     }
 
+    func testLibraryProposesOnlyUnseenTitlesAndDoesNotRepeatItself() {
+        func saved(_ id: String, _ type: String = "movie", year: String? = nil) -> SavedLibraryItem {
+            SavedLibraryItem(id: id, type: type, name: id, releaseInfo: year)
+        }
+        let items = [saved("seen"), saved("started", "series"), saved("future", year: "2999"),
+                     saved("a"), saved("b", "series"), saved("c", year: "2001")]
+        let started: Set<String> = ["seen", "started"]
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<20 {
+            var proposed: Set<String> = [], order: [String] = []
+            for _ in 0..<3 {
+                guard let pick = LibraryView.proposal(from: items, started: started, proposed: proposed, using: &generator) else { break }
+                proposed.insert(pick.key)
+                order.append(pick.id)
+            }
+            XCTAssertEqual(order.sorted(), ["a", "b", "c"], "Each unseen title once before any comes back.")
+            XCTAssertNotNil(LibraryView.proposal(from: items, started: started, proposed: proposed, using: &generator))
+        }
+        XCTAssertNil(LibraryView.proposal(from: Array(items.prefix(3)), started: started, proposed: [], using: &generator))
+    }
+
     func testABareFutureDateIsNotAired() {
         func aired(_ released: String?) -> Bool {
             MetaVideo(id: "show:1:1", title: nil, season: 1, episode: 1, released: released).hasAired

@@ -1386,12 +1386,17 @@ struct ATVCardCaption: View {
     /// How far to drop while lowered — the platter's bottom-edge growth plus
     /// breathing room, so the gap reads clearly at couch distance.
     var dropDistance: CGFloat = 18
+    /// Keep the caption, quieter, on the cards that are not selected. For
+    /// artwork that does not name its title: an episode still, not a poster.
+    var showsAtRest = false
+
+    private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(FusionType.cardTitle(theme.font))
-                .foregroundStyle(theme.palette.textPrimary)
+                .foregroundStyle(isNTV && !lowered ? theme.palette.textSecondary : theme.palette.textPrimary)
                 .lineLimit(1)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
@@ -1412,7 +1417,7 @@ struct ATVCardCaption: View {
         // nTV redesign (build 59): like the Apple TV app, only the selected
         // poster is captioned; the rows read as artwork. The space stays
         // reserved, so nothing moves when the caption appears.
-        .opacity(theme.palette.id == NTVDesign.palette.id && !lowered ? 0 : 1)
+        .opacity(isNTV && !lowered && !showsAtRest ? 0 : 1)
         .animation(perf.motion(FusionMotion.focusEntry), value: lowered)
     }
 }

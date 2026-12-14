@@ -2324,10 +2324,18 @@ struct HomeView: View {
         #if DEBUG
         // Wider than the screen, so the row really scrolls.
         if ProcessInfo.processInfo.arguments.contains("-ntvContinueRowFixture") {
-            return (0..<8).map { index in
-                WatchProgress(id: "fixture.continue.\(index)", metaID: "fixture.continue.\(index)", type: "movie",
-                    name: "Reprise \(index + 1)", poster: nil, background: nil, logo: nil,
-                    season: nil, episode: nil, episodeTitle: nil,
+            let names = ["Les Marées", "Le Dernier Phare", "Un titre de série volontairement très long", "Nuit blanche",
+                         "Hors saison", "La Traversée", "Onze heures", "Grand Nord"]
+            return names.indices.map { index in
+                // Series and films in turn: two caption lines, then one.
+                let series = index.isMultiple(of: 2)
+                let season: Int? = series ? 1 : nil
+                let episode: Int? = series ? index + 1 : nil
+                let episodeTitle: String? = index == 0 ? "Le départ" : episode.map { "Episode \($0)" }
+                return WatchProgress(id: "fixture.continue.\(index)", metaID: "fixture.continue.\(index)",
+                    type: series ? "series" : "movie",
+                    name: names[index], poster: nil, background: nil, logo: nil,
+                    season: season, episode: episode, episodeTitle: episodeTitle,
                     positionSeconds: 600, durationSeconds: 6_000, streamURL: nil,
                     updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
             }
@@ -3550,7 +3558,8 @@ private struct ContinueWatchingCell: View {
                 subtitle: subtitle,
                 width: 380,
                 lowered: focused,
-                dropDistance: 13
+                dropDistance: 13,
+                showsAtRest: true
             )
         }
     }

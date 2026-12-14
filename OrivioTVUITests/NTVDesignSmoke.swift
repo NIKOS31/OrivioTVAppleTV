@@ -502,6 +502,14 @@ final class NTVDesignSmoke: XCTestCase {
         }
         XCTAssertTrue(focused(first, timeout: 5))
         Thread.sleep(forTimeInterval: 0.8)
+        // An episode still does not name its show: every card is captioned.
+        let second = app.buttons["ntv.home.continue.fixture.continue.1"]
+        for (name, card) in [("Les Marées", first), ("Le Dernier Phare", second)] {
+            let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            XCTAssertTrue(captions.contains { $0.frame.minY >= card.frame.maxY - 2 && $0.frame.minX < card.frame.maxX
+                              && $0.frame.maxX > card.frame.minX },
+                          "\(name) must be named under its card, selected or not.")
+        }
         let before = first.frame.minX
         for _ in 0..<3 {
             if home.hasFocus { break }

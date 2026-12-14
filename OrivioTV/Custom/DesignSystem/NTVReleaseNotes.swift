@@ -19,6 +19,7 @@ struct NTVReleaseNotes: Sendable {
         "Lecteur : Passer l’intro toujours accessible, temps restant non sélectionnable, barre plus calme.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
+        "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
         "Menu latéral : pilule flottante fermée, libellés en fondu à l’ouverture, page immobile derrière.",
         "Décor de Noël du 20 novembre au 6 janvier, avec le traîneau du Père Noël ; neige en option dans Réglages › Apparence.",
         "Reprend la 58 : inclinaison des cartes désactivée par défaut, Haut depuis la première rangée vers Voir la fiche."

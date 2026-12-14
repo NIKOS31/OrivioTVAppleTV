@@ -1517,6 +1517,11 @@ struct HomeView: View {
     /// reload or a teardown can cancel it instead of firing into a gone view.
     @State private var contentReadyTask: Task<Void, Never>?
     @State private var nextUpContinueItems: [WatchProgress] = []
+    /// Episodes to come of followed shows, by date, and the profile they are for.
+    @State private var upcomingEpisodes: [NTVUpcomingEpisode] = []
+    @State private var upcomingProfile: Int?
+    /// Bumped when one of them airs, so it moves to Continue Watching.
+    @State private var upcomingAired = 0
     /// Coarse wall-clock tick. Air dates are day-granular, so a newly aired
     /// episode only becomes eligible when the DAY changes — nothing else in the
     /// stores moves at midnight. Bumping this on the hour is enough to notice
@@ -1839,6 +1844,7 @@ struct HomeView: View {
                     if viewModel.entries.isEmpty && !viewModel.isLoading {
                         let continued = mergedContinueItems()
                         if !continued.isEmpty { continueRow(continued) }
+                        upcomingRow
                         NTVEmptyCatalog(
                             message: activeXperienceIsMissing ? "Ajoutez XPERIENCE pour afficher vos recommandations."
                                 : viewModel.loadError ?? "Vos recommandations apparaîtront ici dès qu’elles seront disponibles.",
@@ -2000,6 +2006,7 @@ struct HomeView: View {
             try? await Task.sleep(nanoseconds: 3_600_000_000_000)
             guard !Task.isCancelled else { return }
             clockTick = Date()
+            if upcomingEpisodes.contains(where: { $0.airDate <= clockTick }) { upcomingAired &+= 1 }
         }
     }
 
@@ -2092,6 +2099,7 @@ struct HomeView: View {
         if !continueItems.isEmpty {
             continueRow(continueItems)
         }
+        upcomingRow
 
         // §21: an inline hero bar between Continue Watching and the catalog
         // rows, sourced from a different row than the top spotlight. Two
@@ -2296,6 +2304,54 @@ struct HomeView: View {
         )
     }
 
+    /// Small on purpose: none of these can be watched yet.
+    @ViewBuilder
+    private var upcomingRow: some View {
+        let items = announcedEpisodes()
+        if !items.isEmpty {
+            UpcomingEpisodesRow(
+                items: items,
+                hero: hero,
+                // The show's art, never the episode's own still.
+                imageFor: { show in
+                    show.background ?? catalogMeta(for: show.metaID)?.background
+                        ?? show.poster ?? catalogMeta(for: show.metaID)?.poster
+                },
+                heroItemFor: heroItem(from:),
+                onDetails: { onSelect(heroItem(from: $0)) },
+                onHide: { progressStore.dismissNextUp(metaID: $0.metaID) },
+                onBackAtStart: onHomeBack
+            )
+        }
+    }
+
+    private func announcedEpisodes() -> [NTVUpcomingEpisode] {
+        guard usesNTVLayout else { return [] }
+        let now = Date()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvUpcomingFixture") {
+            let names = ["Les Marées", "Hors saison", "Un titre de série volontairement très long",
+                         "Grand Nord", "Onze heures", "Nuit blanche"]
+            return names.indices.map { index in
+                NTVUpcomingEpisode(show: WatchProgress(
+                    id: "fixture.upcoming.\(index):2:\(index + 1)", metaID: "fixture.upcoming.\(index)", type: "series",
+                    name: names[index], poster: nil, background: nil, logo: nil,
+                    season: 2, episode: index + 1, episodeTitle: nil,
+                    positionSeconds: 0, durationSeconds: 1, streamURL: nil,
+                    updatedAt: Date(timeIntervalSince1970: 1_700_000_000)),
+                    airDate: Calendar.current.startOfDay(for: now).addingTimeInterval(Double(index * 2 + 1) * 86_400 + 43_200))
+            }
+        }
+        #endif
+        guard homeCatalogSettings.showUnairedNextUp, upcomingProfile == progressStore.scopedProfileID else { return [] }
+        return Array(upcomingEpisodes.filter {
+            $0.airDate > now
+                && !progressStore.dismissedNextUpShows.contains($0.id)
+                && !trakt.droppedShowIDs.contains($0.id)
+                && !NTVAnimeLibrary.shared.contains(viewModel.metaFor($0.show))
+        }.prefix(10))
+    }
+
     private var nextUpRefreshKey: String {
         // CHEAP. This is a `.task(id:)` key recomputed on every Home body
         // pass; it used to sort-and-join the full watch history (a ~100KB
@@ -2318,6 +2374,7 @@ struct HomeView: View {
         let dayBucket = Int(clockTick.timeIntervalSince1970 / 86_400)
         return "\(watchedHash)#\(progressHash)#\(homeCatalogSettings.showUnairedNextUp)"
             + "#\(dismissedHash)#\(dayBucket)#\(progressStore.scopedProfileID)#\(homeCatalogSettings.nextUpFromFurthestEpisode)"
+            + "#\(upcomingAired)#\(usesNTVLayout)"
     }
 
     private func mergedContinueItems() -> [WatchProgress] {
@@ -2486,6 +2543,13 @@ struct HomeView: View {
                                 lastWatchedAt: $0.watchedAt, wantsCard: true) }
 
         let targets = activeSeries + watchedSeries
+        // The last known announcements of these shows, until the fetch answers.
+        let profile = progressStore.scopedProfileID
+        let followed = Set(targets.map(\.contentID))
+        let announced = (upcomingProfile == profile ? upcomingEpisodes : NTVUpcomingEpisode.saved(profile: profile))
+            .filter { followed.contains($0.id) }
+        if upcomingProfile != profile { upcomingProfile = profile }
+        if upcomingEpisodes != announced { upcomingEpisodes = announced }
         // When the viewer first STARTED each show, and how far they have got.
         // Built once, off the per-show loop, from data that already syncs
         // everywhere (see `startedWatchingByShow`).
@@ -2515,12 +2579,16 @@ struct HomeView: View {
         // hundreds of milliseconds ON the main actor at every launch and
         // after every watched/progress mutation.
         let watchedKeys = Set(watched.items.keys)
-        let showUnaired = homeCatalogSettings.showUnairedNextUp
+        // nTV announces an unaired episode in its own row: Continue Watching
+        // keeps only what can be played.
+        let announces = usesNTVLayout
+        let showUnaired = homeCatalogSettings.showUnairedNextUp && !announces
         let fromFurthest = homeCatalogSettings.nextUpFromFurthestEpisode
         let entries = fetched.compactMap { $0 }
         let work = Task.detached(priority: .userInitiated) {
             var rows: [WatchProgress] = []
             var statuses: [String: NTVEpisodeReleaseStatus] = [:]
+            var upcoming: [NTVUpcomingEpisode] = []
             for entry in entries {
                 if Task.isCancelled { break }
                 // Keyed by the CANONICAL id the watch/progress stores use, not
@@ -2533,6 +2601,14 @@ struct HomeView: View {
                 let status = NTVEpisodeReleaseStatus.resolve(episodes: episodes, startedAt: startedAt[contentID],
                     reached: reached[contentID] ?? [], now: Date())
                 statuses[contentID] = status
+                if announces, let next = NTVUpcomingEpisode.next(in: episodes, now: Date(), isWatched: {
+                    watchedKeys.contains(WatchedItem.key(contentID: contentID, season: $0.season ?? 0, episode: $0.episode))
+                }) {
+                    upcoming.append(NTVUpcomingEpisode(
+                        show: Self.nextUpProgress(meta: entry.meta, contentID: contentID, episode: next.episode,
+                                                  lastWatchedAt: entry.target.lastWatchedAt, status: .none),
+                        airDate: next.airDate))
+                }
                 guard entry.target.wantsCard,
                       let next = Self.nextUpEpisode(in: entry.meta, contentID: contentID,
                                                     watchedKeys: watchedKeys,
@@ -2542,14 +2618,22 @@ struct HomeView: View {
                                                 lastWatchedAt: entry.target.lastWatchedAt,
                                                 status: status))
             }
-            return (rows, statuses)
+            return (rows, statuses, upcoming)
         }
-        let (rows, statuses) = await withTaskCancellationHandler {
+        let (rows, statuses, upcoming) = await withTaskCancellationHandler {
             await work.value
         } onCancel: { work.cancel() }
         guard !Task.isCancelled, requestKey == nextUpRefreshKey else { return }
         if nextUpContinueItems != rows { nextUpContinueItems = rows }
         if episodeReleaseStatuses != statuses { episodeReleaseStatuses = statuses }
+        guard announces else { return }
+        // A show whose metadata did not answer keeps its last announcement.
+        let answered = Set(entries.map(\.target.contentID))
+        let merged = (upcoming + announced.filter { !answered.contains($0.id) })
+            .sorted { ($0.airDate, $0.id) < ($1.airDate, $1.id) }
+        guard merged != announced else { return }
+        upcomingEpisodes = merged
+        NTVUpcomingEpisode.save(merged, profile: profile)
     }
 
     /// metaID → when this viewer first watched anything of that title.
@@ -3482,6 +3566,162 @@ private struct ContinueWatchingRow: View {
         // focus transitions, and on Modern it blocked the hold-menu context menu
         // from presenting even though the long-press reached the card (confirmed
         // via a press probe). Poster rows never had it and their hold menu works.
+    }
+}
+
+/// Home's "Prochains épisodes": a small picture, then the day, the show and the
+/// episode. Same entry, Back and rail hand-off as Continue Watching above it.
+private struct UpcomingEpisodesRow: View {
+    let items: [NTVUpcomingEpisode]
+    /// Plain let, as in ContinueWatchingRow: called, never rendered from.
+    let hero: HeroFocus
+    let imageFor: (WatchProgress) -> String?
+    let heroItemFor: (WatchProgress) -> MetaItem
+    let onDetails: (WatchProgress) -> Void
+    let onHide: (WatchProgress) -> Void
+    let onBackAtStart: () -> Void
+
+    @FocusState private var focusedID: String?
+    @State private var actualFocusedID: String?
+    private static let routerID = "row.upcoming"
+
+    private func land(_ first: String, animated: Bool = false, _ proxy: ScrollViewProxy) {
+        ContentFocusRouter.shared.land(in: Self.routerID, prepare: {
+            ContentFocusRouter.scrollRow {
+                withAnimation(animated ? FusionMotion.focusMove : nil) { proxy.scrollTo(first, anchor: .leading) }
+            }
+        }, assign: { focusedID = first }, landed: { actualFocusedID == first })
+    }
+
+    private func registerRowHandler(_ proxy: ScrollViewProxy) {
+        let firstID = items.first?.id
+        ContentFocusRouter.shared.register(Self.routerID) {
+            guard let firstID else { return false }
+            land(firstID, proxy)
+            return true
+        }
+    }
+
+    var body: some View {
+        let now = Date()
+        VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
+            Text("Prochains épisodes")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(NTVDesign.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("ntv.home.upcoming.heading")
+                .padding(.leading, NTVViewport.horizontalInset)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: OrivioSpacing.xl) {
+                        ForEach(items) { item in
+                            Button { onDetails(item.show) } label: {
+                                UpcomingEpisodeCard(item: item, day: item.dayLabel(now: now),
+                                                    imageURL: imageFor(item.show))
+                                    .onFocusChange { isFocused in
+                                        if isFocused {
+                                            actualFocusedID = item.id
+                                            hero.focus(heroItemFor(item.show))
+                                        } else if actualFocusedID == item.id {
+                                            actualFocusedID = nil
+                                        }
+                                    }
+                            }
+                            .buttonStyle(PlainCardButtonStyle())
+                            .modifier(UpcomingHoldMenu(id: item.id, onDetails: { onDetails(item.show) },
+                                                       onHide: { onHide(item.show) }))
+                            .focused($focusedID, equals: item.id)
+                            .accessibilityIdentifier("ntv.home.upcoming.\(item.id)")
+                            .modifier(CatalogRowMovementObserver(enabled: true, rowID: Self.routerID, onVerticalMove: nil))
+                            .id(item.id)
+                        }
+                    }
+                }
+                // The picture, not the card's edge, lines up with the page.
+                .contentMargins(.horizontal, NTVViewport.horizontalInset - UpcomingEpisodeCard.inset, for: .scrollContent)
+                .scrollClipDisabled()
+                .onExitCommand {
+                    if let first = items.first?.id, actualFocusedID != first {
+                        land(first, animated: true, proxy)
+                    } else {
+                        onBackAtStart()
+                    }
+                }
+                // A card that leaves while selected hands over to its neighbour.
+                .onChange(of: items.map(\.id)) { oldIDs, newIDs in
+                    guard let focused = focusedID, !newIDs.contains(focused), !newIDs.isEmpty else { return }
+                    focusedID = newIDs[min(oldIDs.firstIndex(of: focused) ?? 0, newIDs.count - 1)]
+                }
+                .onAppear { registerRowHandler(proxy) }
+                .onChange(of: items.first?.id) { _, _ in registerRowHandler(proxy) }
+                .onDisappear { ContentFocusRouter.shared.unregister(Self.routerID) }
+                .onChange(of: actualFocusedID) { _, new in
+                    guard let new else { return }
+                    let router = ContentFocusRouter.shared
+                    let entered = router.lastRowID != nil && router.lastRowID != Self.routerID
+                        && !router.isLanding(in: Self.routerID) && !router.hasPendingRestoration
+                    router.noteFocused(row: Self.routerID)
+                    guard entered, let first = items.first?.id, new != first else { return }
+                    land(first, proxy)
+                }
+                .modifier(HomeRowDefaultFocus(enabled: true, binding: $focusedID, firstID: items.first?.id))
+            }
+        }
+    }
+}
+
+private struct UpcomingHoldMenu: ViewModifier {
+    let id: String
+    let onDetails: () -> Void
+    let onHide: () -> Void
+
+    func body(content: Content) -> some View {
+        StableContextMenu(content: content, key: id) {
+            Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
+            // No `role: .destructive`: tvOS would not present the menu at all.
+            Button { onHide() } label: { Label("Ne plus annoncer cette série", systemImage: "xmark") }
+        }
+        .equatable()
+    }
+}
+
+private struct UpcomingEpisodeCard: View {
+    static let inset: CGFloat = 10
+    @Environment(\.isFocused) private var isFocused
+    let item: NTVUpcomingEpisode
+    let day: String
+    let imageURL: String?
+
+    private var code: String { "S\(item.show.season ?? 1):E\(item.show.episode ?? 1)" }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            RemoteImage(url: imageURL, maxDimension: 152)
+                .frame(width: 152, height: 86)
+                .background {
+                    LinearGradient(colors: [NTVDesign.raised, NTVDesign.surface],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: OrivioRadius.sm, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(day)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(isFocused ? NTVDesign.background : NTVDesign.textPrimary)
+                Group {
+                    Text(item.show.name).font(.system(size: 22, weight: .medium))
+                    Text(code).font(.system(size: 20, weight: .medium))
+                }
+                .foregroundStyle(isFocused ? NTVDesign.background.opacity(0.75) : NTVDesign.textSecondary)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(Self.inset)
+        .frame(width: 410, height: 106)
+        .ntvFocusSurface(RoundedRectangle(cornerRadius: 18, style: .continuous), isFocused)
+        .focusLift(NTVDesign.controlFocusScale, isFocused)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(day), \(item.show.name), saison \(item.show.season ?? 1), épisode \(item.show.episode ?? 1)")
     }
 }
 

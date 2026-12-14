@@ -1264,6 +1264,55 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(DateFormat.releaseDate("2026-12-03T12:00:00Z"), "3 décembre 2026")
     }
 
+    func testUpcomingEpisodeIsTheNextDatedOneWithinThirtyDays() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-14T18:00:00Z"))
+        func episode(_ season: Int, _ number: Int, _ released: String?) -> MetaVideo {
+            MetaVideo(id: "show:\(season):\(number)", title: nil, season: season, episode: number, released: released)
+        }
+        func next(_ episodes: [MetaVideo], watched: Set<String> = []) -> String? {
+            NTVUpcomingEpisode.next(in: episodes, now: now) { watched.contains($0.id) }?.episode.id
+        }
+        let season = [episode(0, 1, "2026-12-15"), episode(2, 1, "2026-12-10"), episode(2, 3, "2026-12-24"),
+                      episode(2, 2, "2026-12-17"), episode(2, 4, nil), episode(2, 5, "bientôt")]
+        XCTAssertEqual(next(season), "show:2:2", "Neither an aired episode, nor a special, nor one without a date.")
+        XCTAssertEqual(next(season, watched: ["show:2:2"]), "show:2:3")
+        XCTAssertEqual(next([episode(3, 2, "2026-12-20"), episode(3, 1, "2026-12-20")]), "show:3:1", "A season out in one day starts at its first episode.")
+        XCTAssertNil(next([episode(2, 1, "2027-03-01")]), "Too far to announce.")
+        XCTAssertNil(next([episode(2, 1, "2026-12-10"), episode(2, 2, nil)]))
+    }
+
+    func testUpcomingDayLabels() throws {
+        let iso = ISO8601DateFormatter()
+        func label(_ aired: String, zone: String = "Europe/Paris", now: String = "2026-12-14T18:00:00Z") throws -> String {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            let show = WatchProgress(id: "show:1:1", metaID: "show", type: "series", name: "Série", poster: nil, background: nil,
+                logo: nil, season: 1, episode: 1, episodeTitle: nil, positionSeconds: 0, durationSeconds: 1, streamURL: nil, updatedAt: Date())
+            return NTVUpcomingEpisode(show: show, airDate: try XCTUnwrap(iso.date(from: aired)))
+                .dayLabel(now: try XCTUnwrap(iso.date(from: now)), calendar: calendar)
+        }
+        XCTAssertEqual(try label("2026-12-14T21:00:00Z"), "Aujourd’hui")
+        XCTAssertEqual(try label("2026-12-15T00:00:00Z"), "Demain")
+        XCTAssertEqual(try label("2026-12-14T23:30:00Z"), "Demain", "Past midnight here.")
+        XCTAssertEqual(try label("2026-12-17T00:00:00Z"), "Jeudi")
+        XCTAssertEqual(try label("2026-12-20T00:00:00Z"), "Dimanche")
+        XCTAssertEqual(try label("2026-12-21T00:00:00Z"), "21 déc.", "The same weekday as today would be read as today.")
+        XCTAssertEqual(try label("2027-01-01T00:00:00Z"), "1er janv.")
+        XCTAssertEqual(try label("2026-12-17T00:00:00Z", zone: "America/Los_Angeles"), "Jeudi", "A bare date keeps its written day.")
+    }
+
+    func testUpcomingEpisodesAreKeptPerProfile() {
+        let show = WatchProgress(id: "show:1:2", metaID: "show", type: "series", name: "Série", poster: nil, background: nil,
+            logo: nil, season: 1, episode: 2, episodeTitle: nil, positionSeconds: 0, durationSeconds: 1, streamURL: nil,
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let saved = [NTVUpcomingEpisode(show: show, airDate: Date(timeIntervalSince1970: 1_800_000_000))]
+        defer { UserDefaults.standard.removeObject(forKey: NTVUpcomingEpisode.key(987)) }
+        NTVUpcomingEpisode.save(saved, profile: 987)
+        XCTAssertEqual(NTVUpcomingEpisode.saved(profile: 987), saved)
+        XCTAssertEqual(NTVUpcomingEpisode.saved(profile: 988), [])
+        XCTAssertTrue(NTVUpcomingEpisode.key(987).hasSuffix(".p987"), "Deleting a profile sweeps what ends with its suffix.")
+    }
+
     func testABareFutureDateIsNotAired() {
         func aired(_ released: String?) -> Bool {
             MetaVideo(id: "show:1:1", title: nil, season: 1, episode: 1, released: released).hasAired

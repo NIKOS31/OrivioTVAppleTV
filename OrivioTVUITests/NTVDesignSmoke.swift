@@ -526,6 +526,77 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(after, before, accuracy: 2, "The first card must come back where it was, clear of the rail.")
     }
 
+    /// "Prochains épisodes" announces what cannot be watched yet: smaller than
+    /// the rows around it, and as easy to cross as any of them.
+    func testUpcomingEpisodesAreASmallRowUnderContinueWatching() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture", "-ntvContinueRowFixture", "-ntvUpcomingFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let resume = app.buttons["ntv.home.continue.fixture.continue.0"]
+        func upcoming(_ index: Int) -> XCUIElement { app.buttons["ntv.home.upcoming.fixture.upcoming.\(index)"] }
+        let first = upcoming(0)
+        let poster = app.buttons["ntv.home.poster.movie.fixture.row.0.item.0"]
+        for _ in 0..<4 {
+            if resume.hasFocus { break }
+            remote.press(.down)
+            if focused(resume, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(resume, timeout: 5))
+        let resumeHeight = resume.frame.height
+        // From a card further along, so the entry itself is what finds the first.
+        remote.press(.right)
+        remote.press(.right)
+        XCTAssertTrue(focused(app.buttons["ntv.home.continue.fixture.continue.2"], timeout: 5))
+        remote.press(.down)
+        XCTAssertTrue(focused(first, timeout: 8), "Down must enter the row at its first card.")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertTrue(app.staticTexts["ntv.home.upcoming.heading"].exists)
+        XCTAssertLessThan(first.frame.height, resumeHeight * 0.6)
+        XCTAssertEqual(first.label, "Demain, Les Marées, saison 2, épisode 1")
+        XCTAssertGreaterThanOrEqual(first.frame.minX, app.buttons["ntv.navigation.0"].frame.maxX, "Clear of the rail.")
+        capture("ntv-home-upcoming-row")
+        let restingX = first.frame.minX
+
+        for _ in 0..<4 { remote.press(.right) }
+        XCTAssertTrue(focused(upcoming(4), timeout: 5))
+        capture("ntv-home-upcoming-row-scrolled")
+        remote.press(.menu)
+        XCTAssertTrue(focused(first, timeout: 8), "Back returns to the first card before leaving the row.")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertEqual(first.frame.minX, restingX, accuracy: 2)
+
+        remote.press(.down)
+        XCTAssertTrue(focused(poster, timeout: 8))
+        remote.press(.up)
+        XCTAssertTrue(focused(first, timeout: 8))
+        remote.press(.up)
+        XCTAssertTrue(focused(resume, timeout: 8))
+        remote.press(.down)
+        XCTAssertTrue(focused(first, timeout: 8))
+
+        let home = app.buttons["ntv.navigation.0"]
+        for _ in 0..<3 {
+            if home.hasFocus { break }
+            remote.press(.left)
+            if focused(home, timeout: 2) { break }
+        }
+        XCTAssertTrue(focused(home, timeout: 5))
+        remote.press(.right)
+        XCTAssertTrue(focused(first, timeout: 8), "Leaving the rail returns to the row it was opened from.")
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertEqual(first.frame.minX, restingX, accuracy: 2)
+
+        remote.press(.select)
+        XCTAssertTrue(app.descendants(matching: .any)["ntv.detail.screen"].firstMatch.waitForExistence(timeout: 15),
+                      "An episode to come opens its show, never the player.")
+    }
+
     func testAnimeOpensSharedMovieAndEpisodeSourcesWithoutAddonSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()

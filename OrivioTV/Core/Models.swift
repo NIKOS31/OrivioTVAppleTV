@@ -1588,6 +1588,66 @@ struct SeasonEpisode: Comparable, Hashable {
 }
 
 
+/// The next dated episode of a show the viewer follows. It is announced, never
+/// played: its card opens the show.
+struct NTVUpcomingEpisode: Codable, Equatable, Identifiable {
+    /// The show and the episode, shaped like a Next Up card.
+    let show: WatchProgress
+    let airDate: Date
+    var id: String { show.metaID }
+
+    static let horizonDays = 30
+
+    /// The first regular episode still to come within the horizon.
+    static func next(in episodes: [MetaVideo], now: Date,
+                     isWatched: (MetaVideo) -> Bool) -> (episode: MetaVideo, airDate: Date)? {
+        let horizon = now.addingTimeInterval(Double(horizonDays) * 86_400)
+        return episodes.compactMap { episode -> (episode: MetaVideo, airDate: Date)? in
+            guard let season = episode.season, season > 0, episode.episode != nil,
+                  let date = episode.airedDate, date > now, date <= horizon, !isWatched(episode) else { return nil }
+            return (episode, date)
+        }
+        .min {
+            ($0.airDate, $0.episode.season ?? 0, $0.episode.episode ?? 0)
+                < ($1.airDate, $1.episode.season ?? 0, $1.episode.episode ?? 0)
+        }
+    }
+
+    /// "Demain", "Jeudi", then "4 janv." from a week on.
+    func dayLabel(now: Date, calendar: Calendar = .current) -> String {
+        // Midnight UTC is how catalogues write a bare date: that written day,
+        // not the day it falls on here (same rule as DateFormat.airDate).
+        var day = calendar.startOfDay(for: airDate)
+        if Int(airDate.timeIntervalSince1970) % 86_400 == 0 {
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(secondsFromGMT: 0) ?? utc.timeZone
+            day = calendar.date(from: utc.dateComponents([.year, .month, .day], from: airDate)) ?? day
+        }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: day).day ?? 0
+        switch days {
+        case ...0: return "Aujourd’hui"
+        case 1: return "Demain"
+        case 2...6:
+            return ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"][calendar.component(.weekday, from: day) - 1]
+        default:
+            let number = calendar.component(.day, from: day)
+            let month = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
+                         "sept.", "oct.", "nov.", "déc."][calendar.component(.month, from: day) - 1]
+            return "\(number == 1 ? "1er" : String(number)) \(month)"
+        }
+    }
+
+    // Kept on disk so the row is there from the first frame: inserted later, it
+    // would push down whatever the viewer had already moved to.
+    static func key(_ profile: Int) -> String { "ntv.upcoming.v1.p\(profile)" }
+    static func saved(profile: Int) -> [Self] {
+        UserDefaults.standard.data(forKey: key(profile)).flatMap { try? JSONDecoder().decode([Self].self, from: $0) } ?? []
+    }
+    static func save(_ episodes: [Self], profile: Int) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(Array(episodes.prefix(20))), forKey: key(profile))
+    }
+}
+
 /// Release metadata only: an aired episode need not yet have a playable source.
 struct NTVEpisodeReleaseStatus: Equatable {
     let count: Int

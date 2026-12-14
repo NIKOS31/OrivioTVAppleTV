@@ -248,7 +248,7 @@ struct LayoutSettingsDetail: View {
 
                 SettingsToggleCard(
                     title: "Afficher les prochains épisodes non diffusés",
-                    subtitle: "Garder une série dans la reprise avant la diffusion de son prochain épisode",
+                    subtitle: "Annoncer sur l’accueil la date des épisodes à venir de vos séries",
                     isOn: $settings.showUnairedNextUp
                 )
 

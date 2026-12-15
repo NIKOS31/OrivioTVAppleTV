@@ -17,7 +17,7 @@ struct NTVReleaseNotes: Sendable {
         "Depuis Catégories, Bas mène à Voir la fiche (petite pilule colorée), puis à la première rangée.",
         "Recherche : rangées Séries, Films et Animés en haut de l’écran ; les animés ne sont plus cachés.",
         "Lecteur : Passer l’intro toujours accessible, temps restant non sélectionnable, barre plus calme.",
-        "Lecteur : Arrêt automatique dans Infos, à la fin de l’épisode, dans 30 minutes ou dans 1 heure.",
+        "Lecteur : Arrêt automatique en tête du panneau Infos, à la fin de l’épisode, dans 30 minutes ou dans 1 heure.",
         "Bibliothèque : Choisis pour moi ouvre au hasard un titre que vous n’avez pas commencé.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",

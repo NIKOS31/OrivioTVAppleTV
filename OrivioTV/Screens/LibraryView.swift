@@ -32,6 +32,7 @@ struct LibraryView: View {
     @EnvironmentObject private var progressStore: ProgressStore
     @EnvironmentObject private var watched: WatchedStore
     @EnvironmentObject private var mediaServers: MediaServerStore
+    @EnvironmentObject private var addonManager: AddonManager
 
     let onSelect: (MetaItem) -> Void
     /// Opens the full Cloud Library screen (debrid cloud files).
@@ -49,6 +50,8 @@ struct LibraryView: View {
     /// What "Choisis pour moi" has already proposed, so it does not repeat itself.
     @State private var proposed: Set<String> = []
     @State private var nothingToPropose = false
+    /// The catalogs are being asked: further presses wait for the answer.
+    @State private var picking = false
 
     private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
     /// The posters fill the page, like the rows of Films and the search.
@@ -87,25 +90,70 @@ struct LibraryView: View {
         return library.items
     }
 
-    /// A title at random that the viewer has not started and that is out.
-    static func proposal<G: RandomNumberGenerator>(from items: [SavedLibraryItem], started: Set<String>,
-                                                   proposed: Set<String>, using generator: inout G) -> SavedLibraryItem? {
-        let unseen = items.filter { !started.contains($0.id) && !$0.metaItem.isUnreleased }
+    /// A title at random from the add-on catalogs: out, of the kind the chip
+    /// asks for (`wantsSeries` nil = both), and not in `excluded` (started,
+    /// seen or already saved — the library itself is no discovery).
+    static func proposal<G: RandomNumberGenerator>(from items: [MetaItem], wantsSeries: Bool?, excluded: Set<String>,
+                                                   proposed: Set<String>, using generator: inout G) -> MetaItem? {
+        let candidates = items.filter {
+            (wantsSeries == nil || $0.isSeries == wantsSeries) && !excluded.contains($0.id) && !$0.isUnreleased
+        }
         // Once all have been proposed, start over.
-        return unseen.filter { !proposed.contains($0.key) }.randomElement(using: &generator)
-            ?? unseen.randomElement(using: &generator)
+        return candidates.filter { !proposed.contains($0.id) }.randomElement(using: &generator)
+            ?? candidates.randomElement(using: &generator)
     }
 
-    private func propose(from items: [SavedLibraryItem]) {
-        let started = watched.watchedTitleIDs.union(progressStore.items.values.map(\.metaID))
-        var generator = SystemRandomNumberGenerator()
-        guard let pick = Self.proposal(from: items, started: started, proposed: proposed, using: &generator) else {
-            nothingToPropose = true
-            return
+    /// The film and series catalogs Home may show (rows hidden in Settings
+    /// stay out, anime has its own space), a few at random per press.
+    private func catalogPool() async -> [MetaItem] {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvLibraryFixture") {
+            let names = ["Le Grand Large", "Après la pluie", "Les Veilleurs", "Marée basse"]
+            return names.enumerated().map { index, name in
+                MetaItem(id: "fixture.catalog.\(index)", type: index.isMultiple(of: 2) ? "movie" : "series",
+                         name: name, releaseInfo: "2020")
+            }
         }
-        if proposed.contains(pick.key) { proposed = [] }
-        proposed.insert(pick.key)
-        onSelect(pick.metaItem)
+        #endif
+        var requests: [(addon: InstalledAddon, catalog: ManifestCatalog)] = []
+        for addon in addonManager.catalogAddons {
+            for catalog in addon.manifest.catalogs ?? [] where catalog.appearsOnHome && !NTVAnimeDomain.contains(catalog) {
+                let key = HomeCatalogSettingsStore.catalogKey(addonID: addon.manifest.id, type: catalog.type, catalogID: catalog.id)
+                if posterLayout.isEnabled(key: key) { requests.append((addon, catalog)) }
+            }
+        }
+        let chosen = Array(requests.shuffled().prefix(6))
+        let pool = await withTaskGroup(of: [MetaItem].self) { group in
+            for request in chosen {
+                group.addTask { (try? await StremioAPI.catalog(addon: request.addon, catalog: request.catalog)) ?? [] }
+            }
+            var all: [MetaItem] = []
+            for await items in group { all += items }
+            return all
+        }
+        return pool.deduplicatedByID().filter { !NTVAnimeLibrary.shared.contains($0) }
+    }
+
+    private func propose() {
+        guard !picking else { return }
+        picking = true
+        let wantsSeries: Bool? = filter == .movies ? false : (filter == .shows ? true : nil)
+        Task {
+            defer { picking = false }
+            let pool = await catalogPool()
+            let excluded = watched.watchedTitleIDs
+                .union(progressStore.items.values.map(\.metaID))
+                .union(savedItems.values.map(\.id))
+            var generator = SystemRandomNumberGenerator()
+            guard let pick = Self.proposal(from: pool, wantsSeries: wantsSeries, excluded: excluded,
+                                           proposed: proposed, using: &generator) else {
+                nothingToPropose = true
+                return
+            }
+            if proposed.contains(pick.id) { proposed = [] }
+            proposed.insert(pick.id)
+            onSelect(pick)
+        }
     }
 
     private var lists: Lists {
@@ -176,7 +224,7 @@ struct LibraryView: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
                     header(countLine: countLine(movies: movies.count, shows: shows.count))
-                    chipRow(visibleItems)
+                    chipRow()
                     if filter == .cloud {
                         cloudPane
                     } else if let kind = filter.mediaServer {
@@ -219,7 +267,7 @@ struct LibraryView: View {
         .alert("Rien de nouveau à proposer", isPresented: $nothingToPropose) {
             Button("Revenir à la bibliothèque", role: .cancel) {}
         } message: {
-            Text("Tous les titres de cette liste sont déjà commencés, vus ou pas encore sortis.")
+            Text("Vos catalogues n’ont renvoyé aucun titre sorti que vous n’ayez pas déjà commencé, vu ou enregistré. Réessayez plus tard.")
         }
         // A server tab whose server was disconnected falls back to All.
         .onChange(of: mediaServers.connected) { _, connected in
@@ -277,7 +325,7 @@ struct LibraryView: View {
 
     /// One row drives everything: All / Movies / Shows / Cloud chips on the
     /// left, the Sort pill on the right.
-    private func chipRow(_ items: [SavedLibraryItem]) -> some View {
+    private func chipRow() -> some View {
         HStack(spacing: OrivioSpacing.md) {
             ForEach(filters, id: \.self) { f in
                 Button { filter = f } label: {
@@ -288,12 +336,14 @@ struct LibraryView: View {
             }
             Spacer()
             if filter != .cloud, filter.mediaServer == nil {
-                // From the list on screen: all, films or series.
-                if items.count > 1 {
-                    Button { propose(from: items) } label: { Label("Choisis pour moi", systemImage: "dice") }
-                        .buttonStyle(NTVActionButtonStyle(capsule: true))
-                        .accessibilityIdentifier("ntv.library.pick")
+                // From the add-on catalogs, of the kind the chip shows.
+                Button { propose() } label: {
+                    Label(picking ? "Recherche…" : "Choisis pour moi", systemImage: "dice")
                 }
+                .buttonStyle(NTVActionButtonStyle(capsule: true))
+                .accessibilityIdentifier("ntv.library.pick")
+                // Its focus lift must not reach the Sort pill.
+                .padding(.trailing, OrivioSpacing.xl)
                 OrivioDropdown(
                     title: "Trier par",
                     selection: sort,

@@ -1313,25 +1313,33 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertTrue(NTVUpcomingEpisode.key(987).hasSuffix(".p987"), "Deleting a profile sweeps what ends with its suffix.")
     }
 
-    func testLibraryProposesOnlyUnseenTitlesAndDoesNotRepeatItself() {
-        func saved(_ id: String, _ type: String = "movie", year: String? = nil) -> SavedLibraryItem {
-            SavedLibraryItem(id: id, type: type, name: id, releaseInfo: year)
+    func testLibraryProposesOnlyNewCatalogTitlesAndDoesNotRepeatItself() {
+        func meta(_ id: String, _ type: String = "movie", year: String? = nil) -> MetaItem {
+            MetaItem(id: id, type: type, name: id, releaseInfo: year)
         }
-        let items = [saved("seen"), saved("started", "series"), saved("future", year: "2999"),
-                     saved("a"), saved("b", "series"), saved("c", year: "2001")]
-        let started: Set<String> = ["seen", "started"]
+        let items = [meta("seen"), meta("saved", "series"), meta("future", year: "2999"),
+                     meta("a"), meta("b", "series"), meta("c", year: "2001")]
+        // Started, seen or already in the library: no discovery.
+        let excluded: Set<String> = ["seen", "saved"]
         var generator = SystemRandomNumberGenerator()
         for _ in 0..<20 {
             var proposed: Set<String> = [], order: [String] = []
             for _ in 0..<3 {
-                guard let pick = LibraryView.proposal(from: items, started: started, proposed: proposed, using: &generator) else { break }
-                proposed.insert(pick.key)
+                guard let pick = LibraryView.proposal(from: items, wantsSeries: nil, excluded: excluded,
+                                                      proposed: proposed, using: &generator) else { break }
+                proposed.insert(pick.id)
                 order.append(pick.id)
             }
-            XCTAssertEqual(order.sorted(), ["a", "b", "c"], "Each unseen title once before any comes back.")
-            XCTAssertNotNil(LibraryView.proposal(from: items, started: started, proposed: proposed, using: &generator))
+            XCTAssertEqual(order.sorted(), ["a", "b", "c"], "Each new title once before any comes back.")
+            XCTAssertNotNil(LibraryView.proposal(from: items, wantsSeries: nil, excluded: excluded,
+                                                 proposed: proposed, using: &generator))
         }
-        XCTAssertNil(LibraryView.proposal(from: Array(items.prefix(3)), started: started, proposed: [], using: &generator))
+        XCTAssertEqual(LibraryView.proposal(from: items, wantsSeries: true, excluded: excluded,
+                                            proposed: [], using: &generator)?.id, "b", "The Séries chip proposes a series.")
+        XCTAssertNotEqual(LibraryView.proposal(from: items, wantsSeries: false, excluded: excluded,
+                                               proposed: [], using: &generator)?.id, "b", "The Films chip proposes a film.")
+        XCTAssertNil(LibraryView.proposal(from: Array(items.prefix(3)), wantsSeries: nil, excluded: excluded,
+                                          proposed: [], using: &generator))
     }
 
     func testABareFutureDateIsNotAired() {

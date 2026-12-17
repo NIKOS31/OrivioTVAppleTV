@@ -57,6 +57,12 @@ struct LibraryView: View {
     @State private var selection: [MetaItem] = []
     @FocusState private var pickFocused: Bool
     static let selectionSize = 12
+    /// The genre the selection is drawn in ("" = every genre).
+    @State private var pickGenre = ""
+    /// What the catalogs last returned, to replace a poster set aside.
+    @State private var lastPool: [MetaItem] = []
+    /// Titles the viewer set aside with "Pas pour moi" (this profile).
+    @State private var dismissed: Set<String> = []
 
     private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
     /// The posters fill the page, like the rows of Films and the search.
@@ -111,31 +117,77 @@ struct LibraryView: View {
         return Array((fresh + earlier).prefix(count))
     }
 
-    /// The film and series catalogs Home may show (rows hidden in Settings
-    /// stay out, anime has its own space), a few at random per press.
-    private func catalogPool() async -> [MetaItem] {
+    private static var isFixture: Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-ntvLibraryFixture") {
-            let names = ["Le Grand Large", "Après la pluie", "Les Veilleurs", "Marée basse", "Terre d’hiver",
-                         "Le Col", "Sous la glace", "L’Été suivant", "Les Phares", "Contre-jour", "La Dune",
-                         "Nuit d’orage", "Le Ferry", "Au large"]
-            return names.enumerated().map { index, name in
-                MetaItem(id: "fixture.catalog.\(index)", type: index.isMultiple(of: 2) ? "movie" : "series",
-                         name: name, releaseInfo: "2020")
-            }
-        }
+        ProcessInfo.processInfo.arguments.contains("-ntvLibraryFixture")
+        #else
+        false
         #endif
+    }
+    private static let fixtureGenres = ["Action", "Comedy", "Drama"]
+
+    /// "Pas pour moi" is kept per profile; the test fixture keeps it in memory.
+    private static var dismissedKey: String {
+        ProfileScopedDefaults.key("ntv.library.notForMe.v1", ProfileScopedDefaults.activeProfileID)
+    }
+    private static func loadDismissed() -> Set<String> {
+        guard !isFixture else { return [] }
+        return Set(NTVSecurePreferences.standard.object(forKey: dismissedKey) as? [String] ?? [])
+    }
+    private func saveDismissed() {
+        guard !Self.isFixture else { return }
+        NTVSecurePreferences.standard.set(dismissed.sorted(), forKey: Self.dismissedKey)
+    }
+
+    /// The kind the chip asks for: nil = films and series.
+    private var wantsSeries: Bool? { filter == .movies ? false : (filter == .shows ? true : nil) }
+
+    /// The film and series catalogs Home may show (rows hidden in Settings
+    /// stay out, anime has its own space), of the kind the chip asks for.
+    private var eligibleCatalogs: [(addon: InstalledAddon, catalog: ManifestCatalog)] {
         var requests: [(addon: InstalledAddon, catalog: ManifestCatalog)] = []
         for addon in addonManager.catalogAddons {
             for catalog in addon.manifest.catalogs ?? [] where catalog.appearsOnHome && !NTVAnimeDomain.contains(catalog) {
+                if let wantsSeries, (catalog.type == "series") != wantsSeries { continue }
                 let key = HomeCatalogSettingsStore.catalogKey(addonID: addon.manifest.id, type: catalog.type, catalogID: catalog.id)
                 if posterLayout.isEnabled(key: key) { requests.append((addon, catalog)) }
             }
         }
+        return requests
+    }
+
+    /// The genres those catalogs can filter by, in French order.
+    private var genreChoices: [String] {
+        let raw = Self.isFixture ? Self.fixtureGenres : eligibleCatalogs.flatMap(\.catalog.genreOptions)
+        var seen = Set<String>()
+        return raw.filter { seen.insert($0).inserted }
+            .sorted { NTVFrench.genre($0).localizedStandardCompare(NTVFrench.genre($1)) == .orderedAscending }
+    }
+
+    /// A few of those catalogs at random per press, in `genre` when one is set.
+    private func catalogPool(genre: String) async -> [MetaItem] {
+        #if DEBUG
+        if Self.isFixture {
+            let names = ["Le Grand Large", "Après la pluie", "Les Veilleurs", "Marée basse", "Terre d’hiver",
+                         "Le Col", "Sous la glace", "L’Été suivant", "Les Phares", "Contre-jour", "La Dune",
+                         "Nuit d’orage", "Le Ferry", "Au large"]
+            let items = names.enumerated().map { index, name in
+                let kind = Self.fixtureGenres[index % Self.fixtureGenres.count]
+                return MetaItem(id: "fixture.catalog.\(kind.lowercased()).\(index)",
+                                type: index.isMultiple(of: 2) ? "movie" : "series",
+                                name: name, releaseInfo: "2020", genres: [kind])
+            }
+            return genre.isEmpty ? items : items.filter { $0.genres?.contains(genre) == true }
+        }
+        #endif
+        let requests = eligibleCatalogs.filter { genre.isEmpty || $0.catalog.genreOptions.contains(genre) }
         let chosen = Array(requests.shuffled().prefix(6))
         let pool = await withTaskGroup(of: [MetaItem].self) { group in
             for request in chosen {
-                group.addTask { (try? await StremioAPI.catalog(addon: request.addon, catalog: request.catalog)) ?? [] }
+                group.addTask {
+                    (try? await StremioAPI.catalog(addon: request.addon, catalog: request.catalog,
+                                                   genre: genre.isEmpty ? nil : genre)) ?? []
+                }
             }
             var all: [MetaItem] = []
             for await items in group { all += items }
@@ -144,19 +196,28 @@ struct LibraryView: View {
         return pool.deduplicatedByID().filter { !NTVAnimeLibrary.shared.contains($0) }
     }
 
-    private func propose() {
+    /// Started, seen, saved or set aside: never proposed.
+    private var excludedTitles: Set<String> {
+        watched.watchedTitleIDs
+            .union(progressStore.items.values.map(\.metaID))
+            .union(savedItems.values.map(\.id))
+            .union(dismissed)
+    }
+
+    /// Draws a selection; `genre` (from the Genre menu) only sticks once
+    /// that genre has something to propose.
+    private func propose(genre: String? = nil) {
         guard !picking else { return }
         picking = true
         let opening = selection.isEmpty
-        let wantsSeries: Bool? = filter == .movies ? false : (filter == .shows ? true : nil)
+        if opening { dismissed = Self.loadDismissed() }
+        let genre = genre ?? pickGenre
+        let wantsSeries = self.wantsSeries
         Task {
             defer { picking = false }
-            let pool = await catalogPool()
-            let excluded = watched.watchedTitleIDs
-                .union(progressStore.items.values.map(\.metaID))
-                .union(savedItems.values.map(\.id))
+            let pool = await catalogPool(genre: genre)
             var generator = SystemRandomNumberGenerator()
-            let picks = Self.proposals(from: pool, wantsSeries: wantsSeries, excluded: excluded,
+            let picks = Self.proposals(from: pool, wantsSeries: wantsSeries, excluded: excludedTitles,
                                        proposed: proposed, count: Self.selectionSize, using: &generator)
             guard !picks.isEmpty else {
                 nothingToPropose = true
@@ -165,14 +226,43 @@ struct LibraryView: View {
             let ids = Set(picks.map(\.id))
             // A title coming back means the new ones ran out: start over.
             if ids.isDisjoint(with: proposed) { proposed.formUnion(ids) } else { proposed = ids }
+            pickGenre = genre
+            lastPool = pool
             selection = picks
             // Opening lands on the first poster; "Autres idées" keeps its focus.
             if opening { DispatchQueue.main.async { focusedID = picks.first?.id } }
         }
     }
 
+    /// "Pas pour moi": never proposed again on this profile; another title
+    /// from the same answer takes its place.
+    private func setAside(_ item: MetaItem) {
+        dismissed.insert(item.id)
+        saveDismissed()
+        guard let index = selection.firstIndex(where: { $0.id == item.id }) else { return }
+        var generator = SystemRandomNumberGenerator()
+        let replacement = Self.proposals(from: lastPool, wantsSeries: wantsSeries,
+                                         excluded: excludedTitles.union(selection.map(\.id)),
+                                         proposed: proposed, count: 1, using: &generator).first
+        if let replacement {
+            selection[index] = replacement
+            proposed.insert(replacement.id)
+        } else {
+            selection.remove(at: index)
+        }
+        guard !selection.isEmpty else { closeSelection(); return }
+        let next = selection[min(index, selection.count - 1)].id
+        DispatchQueue.main.async { focusedID = next }
+    }
+
+    private func restoreSetAside() {
+        dismissed = []
+        saveDismissed()
+    }
+
     private func closeSelection() {
         selection = []
+        pickGenre = ""
         DispatchQueue.main.async { pickFocused = true }
     }
 
@@ -257,7 +347,7 @@ struct LibraryView: View {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
                             ForEach(selection) { item in
                                 GridPosterCell(item: item, captionWidth: width, onSelect: onSelect,
-                                               gridFocus: $focusedID)
+                                               gridFocus: $focusedID, onNotForMe: { setAside(item) })
                             }
                         }
                         .pageInset()
@@ -348,15 +438,38 @@ struct LibraryView: View {
         DispatchQueue.main.async { focusedID = first }
     }
 
-    /// "Autres idées" draws a new selection; Back (the remote) closes it.
+    /// "Autres idées" draws a new selection, Genre narrows it, and titles set
+    /// aside can be brought back. Back (the remote) closes the selection.
     private func selectionActions() -> some View {
-        HStack {
+        let genres = genreChoices
+        return HStack(spacing: OrivioSpacing.md) {
             Button { propose() } label: {
                 Label(picking ? "Recherche…" : "Autres idées", systemImage: "dice")
             }
             .buttonStyle(NTVActionButtonStyle(capsule: true))
             .accessibilityIdentifier("ntv.library.pick.again")
+            // Its focus lift must not reach the Genre pill.
+            .padding(.trailing, OrivioSpacing.xl)
+            if !genres.isEmpty {
+                OrivioDropdown(
+                    title: "Genre",
+                    selection: pickGenre,
+                    options: [OrivioDropdownOption("", "Tous les genres")]
+                        + genres.map { OrivioDropdownOption($0, NTVFrench.genre($0)) },
+                    triggerWidth: 380
+                ) { if $0 != pickGenre { propose(genre: $0) } }
+                .accessibilityIdentifier("ntv.library.pick.genre")
+            }
             Spacer()
+            if !dismissed.isEmpty {
+                Button(action: restoreSetAside) {
+                    Label(dismissed.count == 1 ? "Remettre le titre écarté"
+                                               : "Remettre les \(dismissed.count) titres écartés",
+                          systemImage: "arrow.uturn.backward")
+                }
+                .buttonStyle(NTVActionButtonStyle(capsule: true))
+                .accessibilityIdentifier("ntv.library.pick.restore")
+            }
         }
         .pageInset()
         .focusSection()

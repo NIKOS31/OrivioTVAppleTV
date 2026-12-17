@@ -2769,6 +2769,57 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.menu)
         XCTAssertTrue(detail.waitForNonExistence(timeout: 10))
         XCTAssertTrue(focused(opened, timeout: 8), "Back returns to the same selection, on that poster.")
+
+        // Hold → "Pas pour moi": the title leaves, another takes its place.
+        let setAsideID = opened.identifier
+        remote.press(.select, forDuration: 1.6)
+        let notForMe = app.descendants(matching: .any)["ntv.poster.hold.notForMe"]
+        XCTAssertTrue(notForMe.waitForExistence(timeout: 5), "A long press offers « Pas pour moi ».")
+        let notForMeCell = app.cells.containing(.any, identifier: "ntv.poster.hold.notForMe").firstMatch
+        for _ in 0..<4 {
+            if focused(notForMeCell, timeout: 1) { break }
+            remote.press(.down)
+        }
+        XCTAssertTrue(focused(notForMeCell, timeout: 3))
+        remote.press(.select)
+        XCTAssertTrue(app.buttons[setAsideID].waitForNonExistence(timeout: 8), "The title set aside leaves.")
+        XCTAssertEqual(proposals.count, 12, "Another catalog title takes its place.")
+        let restore = app.buttons["ntv.library.pick.restore"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), "Titles set aside can be brought back.")
+        XCTAssertTrue(focusedProposal.waitForExistence(timeout: 5), "Focus stays in the selection.")
+        capture("ntv-library-selection-set-aside")
+
+        // Genre: up to the actions, right to the Genre pill, then Action.
+        remote.press(.up)
+        XCTAssertTrue(focused(again, timeout: 5))
+        let genre = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label BEGINSWITH %@", "ntv.library.pick.genre", "Genre")).firstMatch
+        XCTAssertTrue(genre.exists, "The catalogs' genres are on offer.")
+        remote.press(.right)
+        XCTAssertTrue(focused(genre, timeout: 5))
+        remote.press(.select)
+        let action = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Action")).firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        for _ in 0..<4 {
+            if focused(action, timeout: 1) { break }
+            remote.press(.down)
+        }
+        XCTAssertTrue(focused(action, timeout: 3))
+        remote.press(.select)
+        let actionProposals = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND identifier CONTAINS %@", "ntv.poster.", "fixture.catalog.action."))
+        // Five action fixtures, less the one set aside if it was one.
+        let expected = setAsideID.contains(".action.") ? 4 : 5
+        var settled = false
+        for _ in 0..<30 where !settled {
+            settled = actionProposals.count == expected && proposals.count == expected
+            if !settled { usleep(500_000) }
+        }
+        XCTAssertEqual(actionProposals.count, expected, "The Action genre proposes only action titles.")
+        XCTAssertEqual(proposals.count, expected, "Nothing outside the genre.")
+        XCTAssertTrue(focused(genre, timeout: 5), "Focus returns to the Genre pill.")
+        capture("ntv-library-selection-genre")
+
         remote.press(.menu)
         XCTAssertTrue(again.waitForNonExistence(timeout: 8))
         XCTAssertTrue(focused(pick, timeout: 8), "Back again closes the selection, on its button.")

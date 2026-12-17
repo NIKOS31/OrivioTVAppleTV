@@ -18,7 +18,8 @@ struct NTVReleaseNotes: Sendable {
         "Recherche : rangées Séries, Films et Animés en haut de l’écran ; les animés ne sont plus cachés.",
         "Lecteur : Passer l’intro toujours accessible, temps restant non sélectionnable, barre plus calme.",
         "Lecteur : Arrêt automatique en tête du panneau Infos, à la fin de l’épisode, dans 30 minutes ou dans 1 heure.",
-        "Bibliothèque : Choisis pour moi ouvre 12 titres de vos catalogues que vous n’avez ni vus ni enregistrés ; Autres idées en propose d’autres.",
+        "Bibliothèque : Choisis pour moi ouvre 12 titres de vos catalogues que vous n’avez ni vus ni enregistrés ; Autres idées en propose d’autres, Genre les filtre.",
+        "Choisis pour moi : appui long › Pas pour moi écarte un titre pour de bon ; Remettre les titres écartés les fait revenir.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
@@ -29,7 +30,7 @@ struct NTVReleaseNotes: Sendable {
         "Films et Séries : Haut/Bas lents puis rapides ; la page suit la sélection sans saut.",
         "Depuis Catégories : Bas mène à Voir la fiche, puis à la première rangée.",
         "Recherche : une série et un animé apparaissent en haut, chacun dans sa rangée.",
-        "Bibliothèque › Choisis pour moi : 12 affiches ; Retour depuis une fiche revient sur la même affiche.",
+        "Bibliothèque › Choisis pour moi : 12 affiches ; Retour depuis une fiche revient sur la même affiche ; un genre ne montre que ce genre.",
         "Lecteur pendant un générique : Haut depuis la barre sélectionne Passer l’intro.",
         "Réglages : le défilement reste fluide et chaque texte se lit du canapé.",
         "Neige activée : elle reste derrière les affiches et l’Accueil reste fluide."

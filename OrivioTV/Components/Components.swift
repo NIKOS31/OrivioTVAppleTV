@@ -1433,6 +1433,8 @@ struct GridPosterCell: View {
     var onPlayManually: (MetaItem, MetaVideo?) -> Void = { _, _ in }
     /// Optional external focus tracking (Discover's back-to-top uses it).
     var gridFocus: FocusState<String?>.Binding? = nil
+    /// Adds "Pas pour moi" to the hold menu (the "Choisis pour moi" selection).
+    var onNotForMe: (() -> Void)? = nil
     @State private var focused = false
 
     var body: some View {
@@ -1470,7 +1472,7 @@ struct GridPosterCell: View {
         }
         .mediaCardButtonStyle()
         .buttonBorderShape(.roundedRectangle(radius: CGFloat(layout.posterCornerRadius)))
-        .posterHoldMenu(item) { onSelect(item) }
+        .posterHoldMenu(item, notForMe: onNotForMe) { onSelect(item) }
         .onPlayPauseCommand { onPlayManually(item, nil) }
         .accessibilityLabel(item.name)
         .accessibilityIdentifier("ntv.poster.\(item.type).\(item.id)")

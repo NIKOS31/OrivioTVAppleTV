@@ -44,6 +44,8 @@ struct PosterHoldMenu: ViewModifier {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var watched: WatchedStore
     let item: MetaItem
+    /// "Pas pour moi", where a screen proposes titles ("Choisis pour moi").
+    var notForMe: (() -> Void)? = nil
     let onDetails: () -> Void
 
     func body(content: Content) -> some View {
@@ -51,11 +53,15 @@ struct PosterHoldMenu: ViewModifier {
         // change (see StableContextMenu).
         let inLibrary = library.contains(item)
         let isWatched = !item.isSeries && watched.isWatched(item)
-        StableContextMenu(content: content, key: "\(item.id)|\(inLibrary)|\(isWatched)") {
+        StableContextMenu(content: content, key: "\(item.id)|\(inLibrary)|\(isWatched)|\(notForMe != nil)") {
             // tvOS only evaluates this closure when it is about to PRESENT the
             // menu, so reaching this line proves the hold was accepted.
             let _ = HoldProbe.log("MENU BUILT — poster \(item.name)")
             Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
+            if let notForMe {
+                Button { notForMe() } label: { Label("Pas pour moi", systemImage: "hand.thumbsdown") }
+                    .accessibilityIdentifier("ntv.poster.hold.notForMe")
+            }
             Button { library.toggle(item) } label: {
                 Label(inLibrary ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque",
                       systemImage: inLibrary ? "bookmark.slash" : "bookmark")
@@ -77,8 +83,9 @@ struct PosterHoldMenu: ViewModifier {
 
 extension View {
     /// Standard poster hold-Select menu (Details / Library / Watched).
-    func posterHoldMenu(_ item: MetaItem, onDetails: @escaping () -> Void) -> some View {
-        modifier(PosterHoldMenu(item: item, onDetails: onDetails))
+    func posterHoldMenu(_ item: MetaItem, notForMe: (() -> Void)? = nil,
+                        onDetails: @escaping () -> Void) -> some View {
+        modifier(PosterHoldMenu(item: item, notForMe: notForMe, onDetails: onDetails))
     }
 
     /// Optional-item variant — no-ops when a card has no resolved `MetaItem`

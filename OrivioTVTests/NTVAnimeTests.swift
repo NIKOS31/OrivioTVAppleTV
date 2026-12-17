@@ -707,6 +707,56 @@ final class NTVAnimeTests: XCTestCase {
         let count = await counter.count
         XCTAssertEqual(count, 1, "Returning to the same season must use its short-lived cache.")
     }
+
+    func testAnimeOriginalVoiceTakesJapaneseChineseOrKorean() {
+        let orig = AudioLanguageMatch.originalVoice
+        XCTAssertTrue(AudioLanguageMatch.matches(code: "jpn", label: nil, preferred: orig))
+        XCTAssertTrue(AudioLanguageMatch.matches(code: "chi", label: nil, preferred: orig), "A donghua keeps its Chinese voices.")
+        XCTAssertTrue(AudioLanguageMatch.matches(code: "ko", label: nil, preferred: orig))
+        XCTAssertTrue(AudioLanguageMatch.matches(code: nil, label: "Japanese · AAC · 2ch", preferred: orig))
+        XCTAssertFalse(AudioLanguageMatch.matches(code: "fre", label: nil, preferred: orig))
+        XCTAssertFalse(AudioLanguageMatch.matches(code: nil, label: "French · AC3 · 6ch", preferred: orig))
+        XCTAssertFalse(AudioLanguageMatch.matches(code: "eng", label: nil, preferred: orig))
+        XCTAssertEqual(AudioLanguageMatch.displayName(for: orig), "Voix originale")
+        var value = PlayerSettings.default
+        value.preferredAudioLanguage = "fr"
+        value.animeLanguages.enabled = true
+        value.animeLanguages.audio = orig
+        XCTAssertEqual(value.resolvedForAnime(true).preferredAudioLanguage, orig)
+        XCTAssertEqual(value.resolvedForAnime(false).preferredAudioLanguage, "fr", "Films and series keep their own language.")
+    }
+
+    func testUntouchedAnimeSettingsMoveToVOSTFROnlyOnce() {
+        var untouched = PlayerSettings.default
+        PlayerSettingsStore.migrateAnimeToOriginalVoice(&untouched)
+        XCTAssertTrue(untouched.animeLanguages.enabled)
+        XCTAssertEqual(untouched.animeLanguages.audio, AudioLanguageMatch.originalVoice)
+        XCTAssertTrue(untouched.animeLanguages.subtitlesEnabled)
+        XCTAssertEqual(untouched.animeLanguages.subtitle, "fr")
+        var chosen = PlayerSettings.default
+        chosen.animeLanguages.subtitlesEnabled = false
+        PlayerSettingsStore.migrateAnimeToOriginalVoice(&chosen)
+        XCTAssertFalse(chosen.animeLanguages.enabled, "A choice made in Settings is left alone.")
+        var english = PlayerSettings.default
+        english.animeLanguages.enabled = true
+        english.animeLanguages.audio = "en"
+        PlayerSettingsStore.migrateAnimeToOriginalVoice(&english)
+        XCTAssertEqual(english.animeLanguages.audio, "en")
+    }
+
+    func testTheSeriesOwnLanguageLeadsTheSettingsLanguage() {
+        func order(_ remembered: String?, _ setting: String) -> [String] {
+            PlayerViewModel.audioPreferenceOrder(remembered: remembered, setting: setting).map(\.language)
+        }
+        XCTAssertEqual(order("ja", "fr"), ["ja", "fr"], "A series switched to Japanese stays Japanese; French catches files without it.")
+        XCTAssertEqual(order(nil, "fr"), ["fr"])
+        XCTAssertEqual(order("", "fr"), ["fr"])
+        XCTAssertEqual(order("fr", "fra"), ["fr"], "One language, asked once.")
+        XCTAssertEqual(order("ja", ""), ["ja"])
+        XCTAssertTrue(order(nil, "").isEmpty)
+        XCTAssertEqual(PlayerViewModel.audioPreferenceOrder(remembered: "ja", setting: "fr").first?.why,
+                       "remembered for this title")
+    }
 }
 
 private final class NTVAnimeOversizedDefaults: UserDefaults, @unchecked Sendable {

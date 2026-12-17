@@ -1,6 +1,8 @@
 import Foundation
 
 struct NTVAnimeLanguagePreferences: Codable, Equatable {
+    // Decoding keeps these legacy defaults; `PlayerSettingsStore` moves
+    // untouched settings to VOSTFR with the original voices once.
     var enabled = false
     var audio = "ja"
     var subtitlesEnabled = true
@@ -217,7 +219,9 @@ struct PlayerSettings: Codable, Equatable {
         guard isAnime, animeLanguages.enabled else { return self }
         let codes = Set(Self.allAudioLanguageOptions.map { $0.0 })
         var value = self
-        value.preferredAudioLanguage = codes.contains(animeLanguages.audio) ? animeLanguages.audio : "ja"
+        let audio = animeLanguages.audio
+        value.preferredAudioLanguage = codes.contains(audio) || audio == AudioLanguageMatch.originalVoice
+            ? audio : "ja"
         value.subtitlesOnByDefault = animeLanguages.subtitlesEnabled
         value.preferredSubtitleLanguage = codes.contains(animeLanguages.subtitle) ? animeLanguages.subtitle : "fr"
         value.subtitleSecondaryLanguage = ""
@@ -656,11 +660,32 @@ final class PlayerSettingsStore: ObservableObject {
     /// v2: the v1 force-off ran before the value was persisted, so it never
     /// stuck (and the v1 key then blocked a re-run). v2 forces AND saves.
     private static let forcedFrameRateOffKey = "orivio.player.matchFrameRateForcedOff.v2"
+    /// One-shot (per profile): anime settings nobody ever changed move from
+    /// "off, Japanese" to VOSTFR with the original voices — what the viewer
+    /// asked for. A choice made in Settings is left alone.
+    private static let animeOriginalVoiceKey = "orivio.player.animeOriginalVoice.v1"
+
+    nonisolated static func migrateAnimeToOriginalVoice(_ settings: inout PlayerSettings) {
+        let anime = settings.animeLanguages
+        guard !anime.enabled, anime.audio == "ja", anime.subtitlesEnabled, anime.subtitle == "fr" else { return }
+        settings.animeLanguages.enabled = true
+        settings.animeLanguages.audio = AudioLanguageMatch.originalVoice
+    }
 
     private static func load(profile: Int) -> PlayerSettings {
         if let data = ProfileScopedDefaults.data(key, feature: feature, profile),
            var decoded = try? JSONDecoder().decode(PlayerSettings.self, from: data) {
             decoded.migrateUpNextTimeout()
+            let animeKey = ProfileScopedDefaults.key(animeOriginalVoiceKey, profile)
+            if !UserDefaults.standard.bool(forKey: animeKey) {
+                UserDefaults.standard.set(true, forKey: animeKey)
+                migrateAnimeToOriginalVoice(&decoded)
+                if let encoded = try? JSONEncoder().encode(decoded) {
+                    UserDefaults.standard.set(
+                        encoded,
+                        forKey: ProfileScopedDefaults.writeKey(key, feature: feature, profile))
+                }
+            }
             if !UserDefaults.standard.bool(forKey: forcedFrameRateOffKey) {
                 UserDefaults.standard.set(true, forKey: forcedFrameRateOffKey)
                 decoded.matchFrameRate = false
@@ -676,7 +701,10 @@ final class PlayerSettingsStore: ObservableObject {
             }
             return decoded
         }
-        return .default
+        // A new profile starts on VOSTFR for anime too.
+        var fresh = PlayerSettings.default
+        migrateAnimeToOriginalVoice(&fresh)
+        return fresh
     }
 
     /// Point the store at a profile: swap the previous profile's settings out

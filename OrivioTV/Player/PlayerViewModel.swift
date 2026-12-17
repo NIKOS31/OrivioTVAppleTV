@@ -2136,17 +2136,10 @@ final class PlayerViewModel: ObservableObject {
             let titleMemory = PlaybackMemory.memory(for: self.meta.id)
             let engine = DVSampleEngine(
                 input: url.absoluteString, startAt: resume,
-                // THE SETTINGS LANGUAGE LEADS. It used to be the other way —
-                // per-title memory first — which meant one hand-picked track on
-                // one episode pinned that language to the whole series for good
-                // (the memory is keyed by show and never expires), and
-                // Settings -> Audio was then quietly outranked on every later
-                // release. The per-title memory is still consulted, but as a
-                // FALLBACK for files carrying nothing in the chosen language —
-                // see `applyPreferredDVAudioSecondTurn`.
-                preferredAudioLanguage: self.settings.preferredAudioLanguage.isEmpty
-                    ? (titleMemory?.audioLanguage ?? "")
-                    : self.settings.preferredAudioLanguage,
+                // The viewer's own pick for this title leads, the Settings
+                // language catches files without it — see
+                // `audioPreferenceOrder` and `applyPreferredDVAudioSecondTurn`.
+                preferredAudioLanguage: self.audioPreferenceOrder.first?.language ?? "",
                 convertProfile7: p7ok,
                 requestHeaders: entry.stream.behaviorHints?.proxyHeaders?.requestHeaders,
                 downmixToStereo: !multichannel,
@@ -5250,26 +5243,63 @@ final class PlayerViewModel: ObservableObject {
     /// open — but VLC never did: it played whatever the file defaulted to,
     /// which is what made the Settings default look ignored on those streams.
     /// VLC gives us names, not language codes, so the match is by name.
+    /// Who leads the audio pick: the language the viewer chose BY HAND for
+    /// this title — for a series, the whole show — then the Settings language
+    /// for a file that carries nothing in it.
+    ///
+    /// Build 59 puts the memory first again, on purpose: the viewer asked for
+    /// a series switched to Japanese to stay Japanese. The reason it was once
+    /// demoted — one pick pinning a show for good — is answered by the player
+    /// itself now: the Audio panel says a choice is kept for the series and
+    /// offers to forget it (`forgetTitleAudio`).
+    nonisolated static func audioPreferenceOrder(remembered: String?, setting: String) -> [(language: String, why: String)] {
+        var order: [(language: String, why: String)] = []
+        if let remembered, !remembered.isEmpty { order.append((remembered, "remembered for this title")) }
+        if !setting.isEmpty,
+           AudioLanguageMatch.normalizedCode(setting) != AudioLanguageMatch.normalizedCode(remembered ?? "") {
+            order.append((setting, "preferred audio language"))
+        }
+        return order
+    }
+
+    private var audioPreferenceOrder: [(language: String, why: String)] {
+        Self.audioPreferenceOrder(remembered: PlaybackMemory.memory(for: meta.id)?.audioLanguage,
+                                  setting: settings.preferredAudioLanguage)
+    }
+
+    /// A language the viewer picked by hand is kept for this title (series:
+    /// the show). The track pickers show it and offer to forget it.
+    var keepsTitleAudio: Bool { PlaybackMemory.memory(for: meta.id)?.audioLanguage?.isEmpty == false }
+    var keepsTitleSubtitles: Bool { PlaybackMemory.memory(for: meta.id)?.subtitleLanguage?.isEmpty == false }
+
+    /// Back to the Settings languages for this title from the next load on;
+    /// the track playing now stays.
+    func forgetTitleAudio() {
+        objectWillChange.send()
+        PlaybackMemory.update(meta.id) { $0.audioLanguage = nil; $0.audioTrackLabel = nil }
+        decisionLog.record("Audio Track", "forgotten for this title", because: "the viewer asked")
+    }
+
+    func forgetTitleSubtitles() {
+        objectWillChange.send()
+        PlaybackMemory.update(meta.id) { $0.subtitleLanguage = nil }
+        decisionLog.record("Subtitles", "forgotten for this title", because: "the viewer asked")
+    }
+
     private func applyPreferredVLCAudioIfNeeded() {
         guard !vlcAudioAutoApplied, !audioOptions.isEmpty else { return }
-        let remembered = PlaybackMemory.memory(for: meta.id)?.audioLanguage
-        // Remembered, then the Settings default — see `loadTracks` for why
-        // both get a turn rather than the first one winning outright.
-        // Settings first, per-title memory second — see `loadTracks`.
-        let wants = [settings.preferredAudioLanguage, remembered]
-            .compactMap { $0 }.filter { !$0.isEmpty }
+        // Remembered, then the Settings default — see `audioPreferenceOrder`.
+        let wants = audioPreferenceOrder
         // No preference configured: settled by definition (and the wave watch
         // in `vlcTimeChanged` can stand down).
         guard !wants.isEmpty else { vlcAudioAutoApplied = true; return }
         var chosen: (match: TrackOption, why: String)?
-        for (index, want) in wants.enumerated() {
+        for (want, why) in wants {
             // A commentary track in the right language is still the wrong track.
             let inLanguage = audioOptions.filter { audioTrackMatchesLanguage($0, want) }
             guard let match = inLanguage.first(where: { !AudioLanguageMatch.isSecondary(label: $0.displayName) })
                     ?? inLanguage.first else { continue }
-            let usedSetting = index == 0 && !settings.preferredAudioLanguage.isEmpty
-            chosen = (match, usedSetting ? "preferred audio language"
-                                         : "remembered for this title")
+            chosen = (match, why)
             break
         }
         // Nothing in any of them YET — leave the latch open so the next wave
@@ -5306,22 +5336,18 @@ final class PlayerViewModel: ObservableObject {
     /// engine's own ranking (exact remembered label, channels, commentary
     /// demoted) is the better answer and stands untouched.
     private func applyPreferredDVAudioSecondTurn(engine: DVSampleEngine) {
-        // INVERTED WITH THE PRIORITY SWAP. The engine is now handed the
-        // SETTINGS language at open, so this turn is the mirror of what it
-        // was: it rescues a file that carries nothing in the chosen language
-        // by falling back to what the title remembers.
-        let primary = settings.preferredAudioLanguage
-        // No Settings language configured: the engine was handed the title's
-        // own memory instead and has already scored it. Nothing to add.
-        guard !primary.isEmpty else { return }
+        // The engine is handed the LEADING language at open (see
+        // `audioPreferenceOrder`); this turn rescues a file that carries
+        // nothing in it with the next one.
+        let order = audioPreferenceOrder
+        // One preference or none: the engine has already scored it.
+        guard order.count > 1 else { return }
+        let primary = order[0].language
+        let fallback = order[1]
         let memory = PlaybackMemory.memory(for: meta.id)
-        // Nothing remembered for this title either — the engine's own ranking
-        // is the whole answer.
-        guard let remembered = memory?.audioLanguage, !remembered.isEmpty else { return }
         let tracks = engine.audioTracks
         guard tracks.count > 1 else { return }
-        // The chosen language IS in this file — the engine already picked it,
-        // and that is exactly the outcome the priority swap exists to produce.
+        // The leading language IS in this file — the engine already picked it.
         guard !tracks.contains(where: {
             AudioLanguageMatch.matches(code: $0.lang, label: $0.label, preferred: primary)
         }) else { return }
@@ -5330,7 +5356,7 @@ final class PlayerViewModel: ObservableObject {
         if let label = memory?.audioTrackLabel,
            tracks.contains(where: { $0.label == label }) { return }
         let inLanguage = tracks.filter {
-            AudioLanguageMatch.matches(code: $0.lang, label: $0.label, preferred: remembered)
+            AudioLanguageMatch.matches(code: $0.lang, label: $0.label, preferred: fallback.language)
         }
         // Rank inside the language the way the engine does — never a
         // commentary/descriptive track, then channel count, ties to the first
@@ -5357,7 +5383,7 @@ final class PlayerViewModel: ObservableObject {
         atmosAudioTrackChanged()
         selectedAudioID = "dvda-\(pick.index)"
         decisionLog.record("Audio Track", pick.label,
-                           because: "remembered for this title — this file carries nothing in your preferred audio language")
+                           because: "\(fallback.why) — this file carries nothing in the first choice")
     }
 
     /// Channel count read back off a `DVSampleEngine` track label's trailing
@@ -5386,17 +5412,12 @@ final class PlayerViewModel: ObservableObject {
 
         // Preferred audio language: when configured and the stream carries a
         // matching track, switch to it (highest channel count wins).
-        let rememberedAudio = PlaybackMemory.memory(for: meta.id)?.audioLanguage
         // Remembered first, then the Settings default — IN THAT ORDER, both of
-        // them. It used to be `remembered ?? setting`, one shot: a title (or,
-        // since the key is the show, an entire series) that had ever had its
-        // audio changed by hand was pinned to that language, and when the file
-        // in front of us carried no track in it the preference was never even
-        // consulted. The stream then opened on whatever the file defaulted to
-        // and the Settings default looked ignored.
-        for (want, why) in [(settings.preferredAudioLanguage, "preferred audio language"),
-                            (rememberedAudio, "remembered for this title")] {
-            guard let want, !want.isEmpty else { continue }
+        // them (see `audioPreferenceOrder`). It used to be `remembered ??
+        // setting`, one shot: when the file in front of us carried no track in
+        // the remembered language the preference was never even consulted, and
+        // the stream opened on whatever the file defaulted to.
+        for (want, why) in audioPreferenceOrder {
             // Ranking inside the language: never a commentary/descriptive
             // track, then Atmos-capable (DD+ carries Atmos through tvOS
             // natively), then channel count. The file's own default only wins

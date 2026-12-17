@@ -56,6 +56,12 @@ struct LibraryView: View {
     /// Kept here so Back from a title's page lands on the same posters.
     @State private var selection: [MetaItem] = []
     @FocusState private var pickFocused: Bool
+    /// Where focus goes once that view is really on screen: a FocusState set
+    /// before the view exists is dropped, and tvOS then picks the first button
+    /// itself (run 50124514631 landed on "Autres idées"). `pickButtonID` = the
+    /// "Choisis pour moi" button.
+    @State private var pendingFocus: String?
+    private static let pickButtonID = "ntv.library.pick"
     static let selectionSize = 12
     /// The genre the selection is drawn in ("" = every genre).
     @State private var pickGenre = ""
@@ -230,7 +236,7 @@ struct LibraryView: View {
             lastPool = pool
             selection = picks
             // Opening lands on the first poster; "Autres idées" keeps its focus.
-            if opening { DispatchQueue.main.async { focusedID = picks.first?.id } }
+            if opening { pendingFocus = picks.first?.id }
         }
     }
 
@@ -247,12 +253,23 @@ struct LibraryView: View {
         if let replacement {
             selection[index] = replacement
             proposed.insert(replacement.id)
+            // A new poster: focus it once it is on screen.
+            pendingFocus = replacement.id
         } else {
             selection.remove(at: index)
+            guard !selection.isEmpty else { closeSelection(); return }
+            // A poster already on screen.
+            let next = selection[min(index, selection.count - 1)].id
+            DispatchQueue.main.async { focusedID = next }
         }
-        guard !selection.isEmpty else { closeSelection(); return }
-        let next = selection[min(index, selection.count - 1)].id
-        DispatchQueue.main.async { focusedID = next }
+    }
+
+    /// Runs `focus` on the next turn, once the view that just appeared is
+    /// part of the focus engine's tree.
+    private func focusIfPending(_ id: String, _ focus: @escaping () -> Void) {
+        guard pendingFocus == id else { return }
+        pendingFocus = nil
+        DispatchQueue.main.async(execute: focus)
     }
 
     private func restoreSetAside() {
@@ -263,7 +280,7 @@ struct LibraryView: View {
     private func closeSelection() {
         selection = []
         pickGenre = ""
-        DispatchQueue.main.async { pickFocused = true }
+        pendingFocus = Self.pickButtonID
     }
 
     /// "12 films de vos catalogues" under the selection's title.
@@ -348,6 +365,7 @@ struct LibraryView: View {
                             ForEach(selection) { item in
                                 GridPosterCell(item: item, captionWidth: width, onSelect: onSelect,
                                                gridFocus: $focusedID, onNotForMe: { setAside(item) })
+                                    .onAppear { focusIfPending(item.id) { focusedID = item.id } }
                             }
                         }
                         .pageInset()
@@ -514,6 +532,7 @@ struct LibraryView: View {
                 }
                 .buttonStyle(NTVActionButtonStyle(capsule: true))
                 .focused($pickFocused)
+                .onAppear { focusIfPending(Self.pickButtonID) { pickFocused = true } }
                 .accessibilityIdentifier("ntv.library.pick")
                 // Its focus lift must not reach the Sort pill.
                 .padding(.trailing, OrivioSpacing.xl)

@@ -20,6 +20,8 @@ struct NTVReleaseNotes: Sendable {
         "Lecteur : Arrêt automatique en tête du panneau Infos, à la fin de l’épisode, dans 30 minutes ou dans 1 heure.",
         "Bibliothèque : Choisis pour moi ouvre 12 titres de vos catalogues que vous n’avez ni vus ni enregistrés ; Autres idées en propose d’autres, Genre les filtre.",
         "Choisis pour moi : appui long › Pas pour moi écarte un titre pour de bon ; Remettre les titres écartés les fait revenir.",
+        "Lecteur : la langue et les sous-titres choisis pour une série valent pour tous ses épisodes ; Oublier le choix de la série dans Audio ou Sous-titres.",
+        "Animés en VOSTFR : voix originale (japonais, chinois ou coréen) et sous-titres français, si vous n’aviez pas changé ce réglage.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
@@ -31,6 +33,7 @@ struct NTVReleaseNotes: Sendable {
         "Depuis Catégories : Bas mène à Voir la fiche, puis à la première rangée.",
         "Recherche : une série et un animé apparaissent en haut, chacun dans sa rangée.",
         "Bibliothèque › Choisis pour moi : 12 affiches ; Retour depuis une fiche revient sur la même affiche ; un genre ne montre que ce genre.",
+        "Série passée en VO à la main : l’épisode suivant reste en VO ; un animé démarre en VOSTFR.",
         "Lecteur pendant un générique : Haut depuis la barre sélectionne Passer l’intro.",
         "Réglages : le défilement reste fluide et chaque texte se lit du canapé.",
         "Neige activée : elle reste derrière les affiches et l’Accueil reste fluide."

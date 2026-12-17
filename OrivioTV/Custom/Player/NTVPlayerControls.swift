@@ -641,7 +641,10 @@ private struct NTVPlayerTrackPicker: View {
             }, onDelay: { viewModel.nudgeSubtitleDelay(by: $0) },
             onReset: { viewModel.resetSubtitleDelay() },
             onSettings: { viewModel.showInfoPanel(initialTab: subtitles ? 3 : 2) },
-            onExit: { _ = viewModel.handleExit() })
+            onExit: { _ = viewModel.handleExit() },
+            kept: subtitles ? viewModel.keepsTitleSubtitles : viewModel.keepsTitleAudio,
+            seriesWide: viewModel.meta.isSeries,
+            onForget: { if subtitles { viewModel.forgetTitleSubtitles() } else { viewModel.forgetTitleAudio() } })
         .onAppear { viewModel.trackPickerLanguage = nil }
     }
 }
@@ -658,6 +661,10 @@ private struct NTVTrackPickerContent: View {
     let onReset: () -> Void
     let onSettings: () -> Void
     let onExit: () -> Void
+    /// A choice made by hand is kept for this title (a series: every episode).
+    var kept = false
+    var seriesWide = false
+    var onForget: () -> Void = {}
     @FocusState private var selected: String?
     private var group: NTVTrackLanguageGroup? { groups.first { $0.id == language } }
     private var visibleRows: Int { group.map { $0.options.count + 1 } ?? groups.count + (off == nil ? 0 : 1) }
@@ -707,6 +714,15 @@ private struct NTVTrackPickerContent: View {
                     delayButton("+0,5 s", id: "later") { onDelay(0.5) }
                 }
                 .accessibilityLabel("Décalage des sous-titres, valeur centrale pour remettre à zéro")
+            }
+            if kept {
+                // Back to the Settings languages from the next episode on.
+                Button(action: onForget) {
+                    NTVTransportLabel(symbol: "arrow.uturn.backward",
+                                      title: seriesWide ? "Oublier le choix de la série" : "Oublier le choix du film")
+                }
+                .buttonStyle(PlainCardButtonStyle()).focused($selected, equals: "forget")
+                .accessibilityIdentifier("ntv.player.tracks.forget")
             }
             Button(action: onSettings) {
                 NTVTransportLabel(symbol: "slider.horizontal.3", title: subtitles ? "Réglages des sous-titres" : "Réglages audio")

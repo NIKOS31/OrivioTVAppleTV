@@ -46,9 +46,11 @@ struct PlaybackSettingsDetail: View {
                 if store.settings.animeLanguages.enabled {
                     OrivioDropdown(title: "Audio des animés", subtitle: "Choisir la piste lorsqu’elle est disponible", icon: "waveform",
                         selection: store.settings.animeLanguages.audio,
-                        options: PlayerSettings.audioLanguageOptions(showAll: store.settings.allAudioLanguages,
-                            enabled: Set(store.settings.enabledAudioLanguages), current: store.settings.animeLanguages.audio)
-                            .map { OrivioDropdownOption($0.0, $0.1) }) {
+                        options: [OrivioDropdownOption(AudioLanguageMatch.originalVoice,
+                                                       "Voix originale (japonais, chinois, coréen)")]
+                            + PlayerSettings.audioLanguageOptions(showAll: store.settings.allAudioLanguages,
+                                enabled: Set(store.settings.enabledAudioLanguages), current: store.settings.animeLanguages.audio)
+                                .filter { !$0.0.isEmpty }.map { OrivioDropdownOption($0.0, $0.1) }) {
                             store.settings.animeLanguages.audio = $0
                         }
                     PlaybackToggleRow(icon: "captions.bubble.fill", title: "Sous-titres des animés",

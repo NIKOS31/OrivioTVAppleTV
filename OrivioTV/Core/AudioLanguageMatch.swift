@@ -69,7 +69,15 @@ enum AudioLanguageMatch {
 
     /// Every alias of the preferred language. Unknown languages still get the
     /// code itself plus its localized name, so nothing is excluded by omission.
+    /// "Voix originale" (anime): Japanese, Chinese or Korean, whichever the
+    /// file carries — a Chinese donghua keeps its Chinese voices.
+    static let originalVoice = "orig"
+    static let originalVoiceLanguages = ["ja", "zh", "ko"]
+
     static func aliases(for preferred: String) -> Set<String> {
+        if preferred.lowercased() == originalVoice {
+            return originalVoiceLanguages.reduce(into: Set<String>()) { $0.formUnion(aliases(for: $1)) }
+        }
         let base = normalizedCode(preferred)
         if let known = aliases[base] {
             var out = known
@@ -117,6 +125,7 @@ enum AudioLanguageMatch {
     /// empty tag, so callers can still choose their own "Unknown" wording.
     static func displayName(for code: String?) -> String? {
         guard let code, !code.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        if code.lowercased() == originalVoice { return "Voix originale" }
         if let name = Locale.current.localizedString(forLanguageCode: normalizedCode(code)),
            !name.isEmpty {
             return name

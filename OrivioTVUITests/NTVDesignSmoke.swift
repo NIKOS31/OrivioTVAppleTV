@@ -2750,12 +2750,28 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(pick, timeout: 5))
         XCTAssertTrue(app.windows.firstMatch.frame.contains(pick.frame))
         capture("ntv-library-pick")
+        remote.press(.select)
+        let again = app.buttons["ntv.library.pick.again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 15), "The press opens a selection.")
+        let proposals = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND identifier CONTAINS %@", "ntv.poster.", "fixture.catalog."))
+        XCTAssertEqual(proposals.count, 12, "Twelve catalog titles, not a single one.")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier CONTAINS %@", "fixture.library."))
+            .firstMatch.exists, "The saved titles stay out of the selection.")
+        let focusedProposal = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.poster.")).firstMatch
+        XCTAssertTrue(focusedProposal.waitForExistence(timeout: 5), "Focus lands on the first proposal.")
+        let opened = app.buttons[focusedProposal.identifier]
+        capture("ntv-library-selection")
         let detail = app.descendants(matching: .any)["ntv.detail.screen"].firstMatch
         remote.press(.select)
-        XCTAssertTrue(detail.waitForExistence(timeout: 15), "The proposal opens the title's page.")
+        XCTAssertTrue(detail.waitForExistence(timeout: 15), "A proposal opens the title's page.")
         remote.press(.menu)
         XCTAssertTrue(detail.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(focused(pick, timeout: 8), "Back returns to the button, ready for another proposal.")
+        XCTAssertTrue(focused(opened, timeout: 8), "Back returns to the same selection, on that poster.")
+        remote.press(.menu)
+        XCTAssertTrue(again.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(focused(pick, timeout: 8), "Back again closes the selection, on its button.")
     }
 
     func testHomeMoviesAndSeriesJourney() {

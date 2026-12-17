@@ -52,6 +52,11 @@ struct LibraryView: View {
     @State private var nothingToPropose = false
     /// The catalogs are being asked: further presses wait for the answer.
     @State private var picking = false
+    /// The open "Choisis pour moi" selection; empty = the library itself.
+    /// Kept here so Back from a title's page lands on the same posters.
+    @State private var selection: [MetaItem] = []
+    @FocusState private var pickFocused: Bool
+    static let selectionSize = 12
 
     private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
     /// The posters fill the page, like the rows of Films and the search.
@@ -90,17 +95,20 @@ struct LibraryView: View {
         return library.items
     }
 
-    /// A title at random from the add-on catalogs: out, of the kind the chip
-    /// asks for (`wantsSeries` nil = both), and not in `excluded` (started,
-    /// seen or already saved — the library itself is no discovery).
-    static func proposal<G: RandomNumberGenerator>(from items: [MetaItem], wantsSeries: Bool?, excluded: Set<String>,
-                                                   proposed: Set<String>, using generator: inout G) -> MetaItem? {
+    /// Up to `count` titles at random from the add-on catalogs: out, of the
+    /// kind the chip asks for (`wantsSeries` nil = both), and not in
+    /// `excluded` (started, seen or already saved — the library itself is no
+    /// discovery). Titles not yet proposed come first; once they run out,
+    /// earlier ones fill the rest.
+    static func proposals<G: RandomNumberGenerator>(from items: [MetaItem], wantsSeries: Bool?, excluded: Set<String>,
+                                                    proposed: Set<String>, count: Int,
+                                                    using generator: inout G) -> [MetaItem] {
         let candidates = items.filter {
             (wantsSeries == nil || $0.isSeries == wantsSeries) && !excluded.contains($0.id) && !$0.isUnreleased
         }
-        // Once all have been proposed, start over.
-        return candidates.filter { !proposed.contains($0.id) }.randomElement(using: &generator)
-            ?? candidates.randomElement(using: &generator)
+        let fresh = candidates.filter { !proposed.contains($0.id) }.shuffled(using: &generator)
+        let earlier = candidates.filter { proposed.contains($0.id) }.shuffled(using: &generator)
+        return Array((fresh + earlier).prefix(count))
     }
 
     /// The film and series catalogs Home may show (rows hidden in Settings
@@ -108,7 +116,9 @@ struct LibraryView: View {
     private func catalogPool() async -> [MetaItem] {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-ntvLibraryFixture") {
-            let names = ["Le Grand Large", "Après la pluie", "Les Veilleurs", "Marée basse"]
+            let names = ["Le Grand Large", "Après la pluie", "Les Veilleurs", "Marée basse", "Terre d’hiver",
+                         "Le Col", "Sous la glace", "L’Été suivant", "Les Phares", "Contre-jour", "La Dune",
+                         "Nuit d’orage", "Le Ferry", "Au large"]
             return names.enumerated().map { index, name in
                 MetaItem(id: "fixture.catalog.\(index)", type: index.isMultiple(of: 2) ? "movie" : "series",
                          name: name, releaseInfo: "2020")
@@ -137,6 +147,7 @@ struct LibraryView: View {
     private func propose() {
         guard !picking else { return }
         picking = true
+        let opening = selection.isEmpty
         let wantsSeries: Bool? = filter == .movies ? false : (filter == .shows ? true : nil)
         Task {
             defer { picking = false }
@@ -145,15 +156,32 @@ struct LibraryView: View {
                 .union(progressStore.items.values.map(\.metaID))
                 .union(savedItems.values.map(\.id))
             var generator = SystemRandomNumberGenerator()
-            guard let pick = Self.proposal(from: pool, wantsSeries: wantsSeries, excluded: excluded,
-                                           proposed: proposed, using: &generator) else {
+            let picks = Self.proposals(from: pool, wantsSeries: wantsSeries, excluded: excluded,
+                                       proposed: proposed, count: Self.selectionSize, using: &generator)
+            guard !picks.isEmpty else {
                 nothingToPropose = true
                 return
             }
-            if proposed.contains(pick.id) { proposed = [] }
-            proposed.insert(pick.id)
-            onSelect(pick)
+            let ids = Set(picks.map(\.id))
+            // A title coming back means the new ones ran out: start over.
+            if ids.isDisjoint(with: proposed) { proposed.formUnion(ids) } else { proposed = ids }
+            selection = picks
+            // Opening lands on the first poster; "Autres idées" keeps its focus.
+            if opening { DispatchQueue.main.async { focusedID = picks.first?.id } }
         }
+    }
+
+    private func closeSelection() {
+        selection = []
+        DispatchQueue.main.async { pickFocused = true }
+    }
+
+    /// "12 films de vos catalogues" under the selection's title.
+    private var selectionLine: String {
+        let count = selection.count
+        let kind = selection.allSatisfy(\.isSeries) ? "série"
+            : (selection.contains(where: \.isSeries) ? "titre" : "film")
+        return "\(count) \(kind)\(count == 1 ? "" : "s") de vos catalogues"
     }
 
     private var lists: Lists {
@@ -223,7 +251,20 @@ struct LibraryView: View {
             ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: OrivioSpacing.lg) {
-                    header(countLine: countLine(movies: movies.count, shows: shows.count))
+                    if !selection.isEmpty {
+                        header(title: "Choisis pour moi", countLine: selectionLine)
+                        selectionActions()
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
+                            ForEach(selection) { item in
+                                GridPosterCell(item: item, captionWidth: width, onSelect: onSelect,
+                                               gridFocus: $focusedID)
+                            }
+                        }
+                        .pageInset()
+                        .padding(.bottom, OrivioSpacing.huge)
+                        .focusSection()
+                    } else {
+                    header(title: "Bibliothèque", countLine: countLine(movies: movies.count, shows: shows.count))
                     chipRow()
                     if filter == .cloud {
                         cloudPane
@@ -256,11 +297,15 @@ struct LibraryView: View {
                         .padding(.bottom, OrivioSpacing.huge)
                         .focusSection()
                     }
+                    }
                 }
                 .padding(.top, OrivioSpacing.xl)
             }
             .scrollClipDisabled()
-            .onExitCommand { backToTop(proxy, firstID: visibleItems.first?.id) }
+            .onExitCommand {
+                // Back closes the selection first, onto its button.
+                if selection.isEmpty { backToTop(proxy, firstID: visibleItems.first?.id) } else { closeSelection() }
+            }
             }
         }
         }
@@ -303,9 +348,23 @@ struct LibraryView: View {
         DispatchQueue.main.async { focusedID = first }
     }
 
-    private func header(countLine: String?) -> some View {
+    /// "Autres idées" draws a new selection; Back (the remote) closes it.
+    private func selectionActions() -> some View {
+        HStack {
+            Button { propose() } label: {
+                Label(picking ? "Recherche…" : "Autres idées", systemImage: "dice")
+            }
+            .buttonStyle(NTVActionButtonStyle(capsule: true))
+            .accessibilityIdentifier("ntv.library.pick.again")
+            Spacer()
+        }
+        .pageInset()
+        .focusSection()
+    }
+
+    private func header(title: String, countLine: String?) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Bibliothèque")
+            Text(title)
                 .accessibilityIdentifier("ntv.library.heading")
                 .font(isNTV ? NTVDesign.pageTitle : FusionType.pageTitle(theme.font))
                 .foregroundStyle(theme.palette.textPrimary)
@@ -341,6 +400,7 @@ struct LibraryView: View {
                     Label(picking ? "Recherche…" : "Choisis pour moi", systemImage: "dice")
                 }
                 .buttonStyle(NTVActionButtonStyle(capsule: true))
+                .focused($pickFocused)
                 .accessibilityIdentifier("ntv.library.pick")
                 // Its focus lift must not reach the Sort pill.
                 .padding(.trailing, OrivioSpacing.xl)

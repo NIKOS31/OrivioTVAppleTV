@@ -107,10 +107,10 @@ enum NTVAnimeRequest: Hashable, Sendable {
     case recent(from: Int, to: Int)
 
     static let recentDays = 7
-    /// The past week, its end rounded up to the hour so one answer serves
-    /// every visit within that hour.
+    /// The past week, its end rounded up to the hour (kept when already on
+    /// it) so one answer serves every visit within that hour.
     static func recent(now: Date) -> Self {
-        let to = (Int(now.timeIntervalSince1970) / 3600 + 1) * 3600
+        let to = (Int(now.timeIntervalSince1970.rounded(.up)) + 3599) / 3600 * 3600
         return .recent(from: to - recentDays * 86400, to: to)
     }
 

@@ -2789,7 +2789,12 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertEqual(proposals.count, 12, "Another catalog title takes its place.")
         let restore = app.buttons["ntv.library.pick.restore"]
         XCTAssertTrue(restore.waitForExistence(timeout: 5), "Titles set aside can be brought back.")
-        XCTAssertTrue(focusedProposal.waitForExistence(timeout: 5), "Focus stays in the selection.")
+        // A fresh query: the one above stays bound to the poster just set
+        // aside (run 50327867952 waited for that poster to come back).
+        let focusedAfterSetAside = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.poster.")).firstMatch
+        XCTAssertTrue(focusedAfterSetAside.waitForExistence(timeout: 5), "Focus stays in the selection.")
+        XCTAssertNotEqual(focusedAfterSetAside.identifier, setAsideID)
         capture("ntv-library-selection-set-aside")
 
         // Genre: up to the actions, right to the Genre pill, then Action.

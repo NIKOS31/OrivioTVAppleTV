@@ -2775,12 +2775,10 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.select, forDuration: 1.6)
         let notForMe = app.descendants(matching: .any)["ntv.poster.hold.notForMe"]
         XCTAssertTrue(notForMe.waitForExistence(timeout: 5), "A long press offers « Pas pour moi ».")
+        // First in the menu, where it opens (pressing on and checking each
+        // step overshot it in run 50147760274: hasFocus lags a menu move).
         let notForMeCell = app.cells.containing(.any, identifier: "ntv.poster.hold.notForMe").firstMatch
-        for _ in 0..<4 {
-            if focused(notForMeCell, timeout: 1) { break }
-            remote.press(.down)
-        }
-        XCTAssertTrue(focused(notForMeCell, timeout: 3))
+        XCTAssertTrue(focused(notForMeCell, timeout: 5), "« Pas pour moi » is where the menu opens.")
         remote.press(.select)
         XCTAssertTrue(app.buttons[setAsideID].waitForNonExistence(timeout: 8), "The title set aside leaves.")
         XCTAssertEqual(proposals.count, 12, "Another catalog title takes its place.")
@@ -2800,11 +2798,11 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.select)
         let action = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Action")).firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 5))
-        for _ in 0..<4 {
-            if focused(action, timeout: 1) { break }
-            remote.press(.down)
-        }
-        XCTAssertTrue(focused(action, timeout: 3))
+        // The list opens on « Tous les genres »; Action comes right after.
+        let allGenres = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tous les genres")).firstMatch
+        XCTAssertTrue(focused(allGenres, timeout: 5))
+        remote.press(.down)
+        XCTAssertTrue(focused(action, timeout: 5))
         remote.press(.select)
         let actionProposals = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND identifier CONTAINS %@", "ntv.poster.", "fixture.catalog.action."))

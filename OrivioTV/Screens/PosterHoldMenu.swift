@@ -57,11 +57,13 @@ struct PosterHoldMenu: ViewModifier {
             // tvOS only evaluates this closure when it is about to PRESENT the
             // menu, so reaching this line proves the hold was accepted.
             let _ = HoldProbe.log("MENU BUILT — poster \(item.name)")
-            Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
+            // On a proposal, setting it aside is THE answer: first, where the
+            // menu opens.
             if let notForMe {
                 Button { notForMe() } label: { Label("Pas pour moi", systemImage: "hand.thumbsdown") }
                     .accessibilityIdentifier("ntv.poster.hold.notForMe")
             }
+            Button { onDetails() } label: { Label("Voir la fiche", systemImage: "info.circle") }
             Button { library.toggle(item) } label: {
                 Label(inLibrary ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque",
                       systemImage: inLibrary ? "bookmark.slash" : "bookmark")

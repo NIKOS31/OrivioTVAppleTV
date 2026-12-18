@@ -2317,6 +2317,11 @@ final class NTVDesignSmoke: XCTestCase {
         let followedCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
             "ntv.anime.followed.", selectedTitle)).firstMatch
         XCTAssertTrue(followedCard.waitForExistence(timeout: 8))
+        // Followed, with an episode out this week: first in « Ma liste ».
+        let newEpisode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+            "ntv.anime.new.", selectedTitle + ", épisode ")).firstMatch
+        XCTAssertTrue(newEpisode.waitForExistence(timeout: 8), "A followed anime out this week is in « Nouveaux épisodes ».")
+        XCTAssertLessThan(newEpisode.frame.minY, followedCard.frame.minY, "Above the followed anime.")
         capture("ntv-anime-library-followed")
         for _ in 0..<6 {
             if followedCard.hasFocus { break }

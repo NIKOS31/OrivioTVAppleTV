@@ -102,6 +102,17 @@ struct NTVAnimeDay: Identifiable, Hashable, Sendable {
 enum NTVAnimeRequest: Hashable, Sendable {
     case season(year: Int, name: String)
     case day(start: Int, end: Int)
+    /// Every episode aired in the window, newest first: the public schedule.
+    /// The followed list is matched on the device, never sent.
+    case recent(from: Int, to: Int)
+
+    static let recentDays = 7
+    /// The past week, its end rounded up to the hour so one answer serves
+    /// every visit within that hour.
+    static func recent(now: Date) -> Self {
+        let to = (Int(now.timeIntervalSince1970) / 3600 + 1) * 3600
+        return .recent(from: to - recentDays * 86400, to: to)
+    }
 
     static let seasons = [("WINTER", "Hiver"), ("SPRING", "Printemps"), ("SUMMER", "Été"), ("FALL", "Automne")]
     var seasonYear: Int? { if case let .season(year, _) = self { return year }; return nil }
@@ -119,6 +130,7 @@ enum NTVAnimeRequest: Hashable, Sendable {
         switch self {
         case let .season(year, name): return "season.\(year).\(name)"
         case let .day(start, end): return "day.\(start).\(end)"
+        case let .recent(from, to): return "recent.\(from).\(to)"
         }
     }
     var seasonLabel: String? {
@@ -199,6 +211,10 @@ actor NTVAnimeService {
             // Strict GraphQL comparisons become a half-open calendar day.
             query = "query($from: Int!, $to: Int!, $page: Int!) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { id episode airingAt media { \(fields) } } } }"
             variables = ["from": start - 1, "to": end, "page": page]
+        case let .recent(from, to):
+            guard from > 0, to > from, to <= Int(Int32.max), to - from <= 8 * 86400 else { throw NTVAnimeError.invalidResponse }
+            query = "query($from: Int!, $to: Int!, $page: Int!) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME_DESC) { id episode airingAt media { \(fields) } } } }"
+            variables = ["from": from - 1, "to": to, "page": page]
         }
         return try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
     }
@@ -217,7 +233,7 @@ actor NTVAnimeService {
                 guard item.canDisplay, seen.insert(id).inserted else { return nil }
                 return NTVAnimeEntry(id: id, media: item, episode: nil, airingAt: nil)
             }
-        case let .day(start, end):
+        case let .day(start, end), let .recent(start, end):
             guard let schedules = page.airingSchedules, schedules.count <= 50 else { throw NTVAnimeError.invalidResponse }
             entries = schedules.compactMap { item in
                 let id = "airing.\(item.id)"
@@ -225,7 +241,12 @@ actor NTVAnimeService {
                       let media = item.media, media.canDisplay, seen.insert(id).inserted else { return nil }
                 return NTVAnimeEntry(id: id, media: media, episode: item.episode,
                                      airingAt: Date(timeIntervalSince1970: Double(item.airingAt)))
-            }.sorted { ($0.airingAt ?? .distantPast) < ($1.airingAt ?? .distantPast) }
+            }.sorted {
+                let newestFirst: Bool
+                if case .recent = selection { newestFirst = true } else { newestFirst = false }
+                let (a, b) = ($0.airingAt ?? .distantPast, $1.airingAt ?? .distantPast)
+                return newestFirst ? a > b : a < b
+            }
         }
         return NTVAnimeFeed(entries: entries, hasMore: page.pageInfo?.hasNextPage == true)
     }

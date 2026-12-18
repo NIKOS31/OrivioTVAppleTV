@@ -49,8 +49,13 @@ enum NTVAnimeFixture {
             case let .day(start, _):
                 return NTVAnimeEntry(id: "airing.\(media.id)", media: media, episode: index + 2,
                     airingAt: Date(timeIntervalSince1970: Double(start + (12 + index) * 3600)))
+            case let .recent(_, to):
+                // Aired over the past days, newest first.
+                return NTVAnimeEntry(id: "airing.recent.\(media.id)", media: media, episode: index + 8,
+                    airingAt: Date(timeIntervalSince1970: Double(to - 3600 - index * 20 * 3600)))
             }
         }
+        if case .recent = request { return NTVAnimeFeed(entries: page == 1 ? entries : [], hasMore: false) }
         return NTVAnimeFeed(entries: entries, hasMore: page == 1)
     }
 }

@@ -590,6 +590,80 @@ final class NTVAnimeTests: XCTestCase {
     private func media(_ id: Int = 1, adult: String = "false", image: String = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/test.jpg") -> String {
         "{\"id\":\(id),\"title\":{\"romaji\":\"Animé de test\"},\"isAdult\":\(adult),\"coverImage\":{\"large\":\"\(image)\"}}"
     }
+    // « Nouveaux épisodes »: the public week of airings, nothing personal sent.
+    func testNewEpisodesAskThePublicScheduleOfThePastWeekOnly() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let request = NTVAnimeRequest.recent(now: now)
+        guard case let .recent(from, to) = request else { return XCTFail("Not the week's schedule") }
+        XCTAssertGreaterThanOrEqual(Double(to), now.timeIntervalSince1970)
+        XCTAssertLessThan(Double(to) - now.timeIntervalSince1970, 3600, "Rounded to the hour, not further.")
+        XCTAssertEqual(to - from, NTVAnimeRequest.recentDays * 86400)
+        XCTAssertEqual(NTVAnimeRequest.recent(now: now.addingTimeInterval(60)), request, "One answer serves the hour.")
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: NTVAnimeService.payload(for: request)) as? [String: Any])
+        let variables = try XCTUnwrap(payload["variables"] as? [String: Any])
+        XCTAssertEqual(Set(variables.keys), ["from", "to", "page"], "No followed title is ever sent.")
+        XCTAssertTrue((payload["query"] as? String)?.contains("sort: TIME_DESC") == true)
+        XCTAssertThrowsError(try NTVAnimeService.payload(for: .recent(from: 100, to: 100 + 9 * 86400)))
+        XCTAssertThrowsError(try NTVAnimeService.payload(for: .recent(from: 200, to: 100)))
+    }
+
+    func testNewEpisodesDecodeNewestFirstInsideTheWeek() throws {
+        let from = 1_000_000, to = from + 7 * 86400
+        func airing(_ id: Int, _ media: Int, _ episode: Int, _ at: Int) -> String {
+            "{\"id\":\(id),\"episode\":\(episode),\"airingAt\":\(at),\"media\":\(self.media(media))}"
+        }
+        let body = "{\"data\":{\"Page\":{\"pageInfo\":{\"hasNextPage\":false},\"airingSchedules\":[" + [
+            airing(1, 10, 3, from + 100), airing(2, 11, 7, from + 900), airing(3, 12, 1, to + 5)
+        ].joined(separator: ",") + "]}}}"
+        let feed = try NTVAnimeService.decode(Data(body.utf8), for: .recent(from: from, to: to))
+        XCTAssertEqual(feed.entries.map(\.media.id), [11, 10], "Newest first; outside the week left out.")
+    }
+
+    func testNewEpisodesShowTheFollowedAiredPastTheLastOneOpened() throws {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        func aired(_ media: Int, _ episode: Int, hoursAgo: Double) throws -> NTVAnimeEntry {
+            NTVAnimeEntry(id: "airing.\(media).\(episode)", media: try entry(media).media, episode: episode,
+                          airingAt: now.addingTimeInterval(-hoursAgo * 3600))
+        }
+        let latest = NTVAnimeNewEpisodes.latestPerAnime([
+            try aired(1, 4, hoursAgo: 30), try aired(1, 5, hoursAgo: 2), try aired(2, 9, hoursAgo: 50),
+            try aired(3, 2, hoursAgo: -1)
+        ], now: now)
+        XCTAssertEqual(latest.map(\.media.id), [1, 2], "One card per anime; not before it airs.")
+        XCTAssertEqual(latest.first?.episode, 5, "The anime's latest episode.")
+        let fresh = NTVAnimeNewEpisodes.fresh(latest, following: [1, 2], seen: [2: 9])
+        XCTAssertEqual(fresh.map(\.media.id), [1], "Opened at that episode: no longer new.")
+        XCTAssertTrue(NTVAnimeNewEpisodes.fresh(latest, following: [], seen: [:]).isEmpty, "Only what is followed.")
+        XCTAssertEqual(NTVAnimeNewEpisodes.fresh(latest, following: [1], seen: [1: 4]).count, 1, "A later episode is new again.")
+    }
+
+    func testNewEpisodesSayWhenTheyAired() {
+        let calendar = calendar()
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 9))!
+        let at = { (day: Int, hour: Int) in calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))! }
+        XCTAssertEqual(NTVAnimeNewEpisodes.whenLabel(at(18, 1), now: now, calendar: calendar), "aujourd’hui")
+        XCTAssertEqual(NTVAnimeNewEpisodes.whenLabel(at(17, 23), now: now, calendar: calendar), "hier")
+        XCTAssertEqual(NTVAnimeNewEpisodes.whenLabel(at(14, 12), now: now, calendar: calendar), "il y a 4 jours")
+    }
+
+    @MainActor
+    func testOpenedEpisodesStayPerProfileAndLeaveWithTheProfile() throws {
+        let suite = "ntv.anime.seen.tests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = NTVAnimeFollows(defaults: defaults)
+        store.markSeen(7, episode: 5, profile: 1)
+        store.markSeen(7, episode: 3, profile: 1)
+        XCTAssertEqual(store.seenEpisodes(profile: 1), [7: 5], "Never goes back.")
+        XCTAssertTrue(store.seenEpisodes(profile: 2).isEmpty)
+        XCTAssertEqual(NTVAnimeFollows(defaults: defaults).seenEpisodes(profile: 1), [7: 5])
+        store.markSeen(-1, episode: 2, profile: 1)
+        store.markSeen(8, episode: 0, profile: 1)
+        XCTAssertEqual(store.seenEpisodes(profile: 1).count, 1)
+        store.forget(profile: 1)
+        XCTAssertTrue(NTVAnimeFollows(defaults: defaults).seenEpisodes(profile: 1).isEmpty)
+    }
+
     func testCalendarDaysUseRealLocalMidnightsThroughBothDSTChanges() {
         let calendar = calendar()
         for (month, expectedHours) in [(3, 23.0), (10, 25.0)] {

@@ -251,16 +251,16 @@ struct LibraryView: View {
                                          excluded: excludedTitles.union(selection.map(\.id)),
                                          proposed: proposed, count: 1, using: &generator).first
         if let replacement {
+            // Same slot, new poster: the focus stays where it is; the binding
+            // follows the title now in it.
             selection[index] = replacement
             proposed.insert(replacement.id)
-            // A new poster: focus it once it is on screen.
-            pendingFocus = replacement.id
+            focusedID = replacement.id
         } else {
             selection.remove(at: index)
             guard !selection.isEmpty else { closeSelection(); return }
-            // A poster already on screen.
-            let next = selection[min(index, selection.count - 1)].id
-            DispatchQueue.main.async { focusedID = next }
+            // The next title moves into this slot (the last slot goes).
+            focusedID = selection[min(index, selection.count - 1)].id
         }
     }
 
@@ -362,7 +362,11 @@ struct LibraryView: View {
                         header(title: "Choisis pour moi", countLine: selectionLine)
                         selectionActions()
                         LazyVGrid(columns: columns, alignment: .leading, spacing: OrivioSpacing.xl) {
-                            ForEach(selection) { item in
+                            // Slots, not titles: « Pas pour moi » swaps a slot's poster
+                            // while the hold menu is still up, and the menu then hands
+                            // focus back to that same slot. With the title as identity
+                            // the slot vanished and nothing kept focus (run 50414338366).
+                            ForEach(Array(selection.enumerated()), id: \.offset) { _, item in
                                 GridPosterCell(item: item, captionWidth: width, onSelect: onSelect,
                                                gridFocus: $focusedID, onNotForMe: { setAside(item) })
                                     .onAppear { focusIfPending(item.id) { focusedID = item.id } }

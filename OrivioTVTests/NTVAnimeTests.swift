@@ -592,7 +592,10 @@ final class NTVAnimeTests: XCTestCase {
     }
     // « Nouveaux épisodes »: the public week of airings, nothing personal sent.
     func testNewEpisodesAskThePublicScheduleOfThePastWeekOnly() throws {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        // On the hour, the window ends there; within the hour, at its end.
+        let onTheHour = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(NTVAnimeRequest.recent(now: onTheHour), .recent(from: 1_800_000_000 - 7 * 86400, to: 1_800_000_000))
+        let now = onTheHour.addingTimeInterval(1200)
         let request = NTVAnimeRequest.recent(now: now)
         guard case let .recent(from, to) = request else { return XCTFail("Not the week's schedule") }
         XCTAssertGreaterThanOrEqual(Double(to), now.timeIntervalSince1970)

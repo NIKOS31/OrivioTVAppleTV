@@ -701,6 +701,11 @@ final class PlayerSettingsStore: ObservableObject {
             }
             return decoded
         }
+        // Saved but unreadable: keep the bytes before the defaults below are
+        // saved over them (see ProgressStore).
+        if let data = ProfileScopedDefaults.data(key, feature: feature, profile) {
+            UnreadableBlobGuard.preserve(data, key: ProfileScopedDefaults.writeKey(key, feature: feature, profile))
+        }
         // A new profile starts on VOSTFR for anime too.
         var fresh = PlayerSettings.default
         migrateAnimeToOriginalVoice(&fresh)

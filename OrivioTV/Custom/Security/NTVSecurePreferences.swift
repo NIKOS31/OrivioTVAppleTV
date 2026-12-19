@@ -113,6 +113,13 @@ final class NTVSecurePreferences: @unchecked Sendable {
         }
     }
     func data(forKey key: String) -> Data? { object(forKey: key) as? Data }
+    /// Whether the last read of `key` failed (the Keychain refused it, or its
+    /// bytes did not decode), as opposed to finding nothing saved.
+    func readFailed(forKey key: String) -> Bool {
+        guard Self.isPrivate(key) else { return false }
+        privateLock.lock(); defer { privateLock.unlock() }
+        return failedLegacyKeys.contains(key)
+    }
     func string(forKey key: String) -> String? { object(forKey: key) as? String }
     func bool(forKey key: String) -> Bool { (object(forKey: key) as? Bool) ?? false }
 

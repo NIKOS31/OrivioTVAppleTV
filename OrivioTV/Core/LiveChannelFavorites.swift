@@ -218,8 +218,14 @@ final class LiveChannelFavorites: ObservableObject {
     private func load() {
         let rawRemoved = UserDefaults.standard.dictionary(forKey: scopedRemovedKey) as? [String: Double] ?? [:]
         removedAt = rawRemoved.mapValues { Date(timeIntervalSince1970: $0) }
-        guard let data = UserDefaults.standard.data(forKey: scopedKey),
-              let decoded = try? JSONDecoder().decode([FavoriteChannel].self, from: data) else {
+        guard let data = UserDefaults.standard.data(forKey: scopedKey) else {
+            channels = []
+            return
+        }
+        guard let decoded = try? JSONDecoder().decode([FavoriteChannel].self, from: data) else {
+            // Unreadable is not empty: keep the bytes before the next
+            // favourite is written over them (see ProgressStore).
+            UnreadableBlobGuard.preserve(data, key: scopedKey)
             channels = []
             return
         }

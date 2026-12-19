@@ -225,7 +225,7 @@ final class AddonManager: ObservableObject {
             let before = addons.count
             addons.removeAll { !remoteBases.contains($0.baseURL) }
             removed = before - addons.count
-            if removed > 0 { save() }
+            if removed > 0 { save(deliberate: true) }
         }
 
         var updatedEnabled = 0
@@ -235,7 +235,7 @@ final class AddonManager: ObservableObject {
             addons[index].enabled = state.enabled
             updatedEnabled += 1
         }
-        if updatedEnabled > 0 { save() }
+        if updatedEnabled > 0 { save(deliberate: true) }
 
         NSLog("[OrivioAddonSync] pull: %d from account, %d already installed, %d to add, %d removed (reconcile=%@)",
               normalizedStates.count, normalizedStates.count - toInstall.count, toInstall.count, removed,
@@ -266,7 +266,8 @@ final class AddonManager: ObservableObject {
                 added += 1
             }
         }
-        save()
+        // The account's own list: real state, not a fallback.
+        save(deliberate: true)
         return added
     }
 
@@ -398,7 +399,7 @@ final class AddonManager: ObservableObject {
         } else {
             addons.append(addon)
         }
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
@@ -433,13 +434,13 @@ final class AddonManager: ObservableObject {
         // the next launch, or the Remove button looks broken.
         noteDefaultRemoved(addon)
         addons.removeAll { $0.id == addon.id }
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
     func move(fromOffsets: IndexSet, toOffset: Int) {
         addons.move(fromOffsets: fromOffsets, toOffset: toOffset)
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
@@ -447,14 +448,14 @@ final class AddonManager: ObservableObject {
     func moveUp(_ addon: InstalledAddon) {
         guard let i = addons.firstIndex(where: { $0.id == addon.id }), i > 0 else { return }
         addons.swapAt(i, i - 1)
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
     func moveDown(_ addon: InstalledAddon) {
         guard let i = addons.firstIndex(where: { $0.id == addon.id }), i < addons.count - 1 else { return }
         addons.swapAt(i, i + 1)
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
@@ -463,7 +464,7 @@ final class AddonManager: ObservableObject {
     func setEnabled(_ addon: InstalledAddon, _ enabled: Bool) {
         guard let i = addons.firstIndex(where: { $0.id == addon.id }) else { return }
         addons[i].enabled = enabled
-        save()
+        save(deliberate: true)
         notifyLocalChange()
     }
 
@@ -691,18 +692,44 @@ final class AddonManager: ObservableObject {
         }
     }
 
+    /// The saved list exists but could not be read: the Keychain refused the
+    /// read, or the bytes no longer decode (a newer build's format, say).
+    /// That is not an empty list. Until then `ensureDefaults()` filled the
+    /// gap and saved at once, so the defaults replaced the viewer's add-ons
+    /// on launch. Now the defaults stay in memory only, and the automatic
+    /// writes (defaults, placeholder resolution, manifest refresh) skip the
+    /// key; a deliberate change (install, remove, reorder, toggle, an account
+    /// list arriving) is real new state and does write. Same rule as
+    /// `ProfileStore.listBlobUnreadable`.
+    private(set) var listUnreadable = false
+
     private func load() {
         // Separate mode: this profile's own list; only the PRIMARY profile
         // falls back to the legacy device-wide list (Trakt-switch semantics —
         // other profiles start fresh with the defaults). Shared mode: the
         // legacy list IS the list.
-        guard let data = ProfileScopedDefaults.data(Self.storageKey, feature: Self.feature, profileID),
-              let decoded = try? JSONDecoder().decode([InstalledAddon].self, from: Self.inflated(data))
-        else { return }
+        let key = ProfileScopedDefaults.writeKey(Self.storageKey, feature: Self.feature, profileID)
+        guard let data = ProfileScopedDefaults.data(Self.storageKey, feature: Self.feature, profileID) else {
+            listUnreadable = NTVSecurePreferences.standard.readFailed(forKey: key)
+            return
+        }
+        guard let decoded = Self.decodeList(data) else {
+            UnreadableBlobGuard.preserve(data, key: key)
+            listUnreadable = true
+            return
+        }
+        listUnreadable = false
         addons = decoded
     }
 
-    private func save() {
+    static func decodeList(_ stored: Data) -> [InstalledAddon]? {
+        try? JSONDecoder().decode([InstalledAddon].self, from: inflated(stored))
+    }
+
+    /// `deliberate`: the viewer's own change, or the account's list.
+    private func save(deliberate: Bool = false) {
+        if deliberate { listUnreadable = false }
+        guard !listUnreadable else { return }
         guard let data = try? JSONEncoder().encode(addons) else { return }
         NTVSecurePreferences.standard.set(
             Self.deflated(data),

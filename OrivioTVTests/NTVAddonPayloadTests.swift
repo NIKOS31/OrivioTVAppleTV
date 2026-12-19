@@ -181,4 +181,35 @@ final class NTVAddonPayloadTests: XCTestCase {
         XCTAssertFalse(outcome.message.contains(sentinel))
         XCTAssertFalse(outcome.message.contains("addon.invalid"))
     }
+
+    /// An add-on list that no longer reads is not an empty one: launch used to
+    /// fill in the defaults and save them over the viewer's list at once.
+    @MainActor
+    func testAnUnreadableAddonListIsNeverReplacedByTheDefaults() throws {
+        let profile = UserDefaults.standard.object(forKey: "orivio.profiles.active") as? Int ?? 1
+        let key = ProfileScopedDefaults.writeKey("orivio.addons.v1", feature: AddonManager.feature, profile)
+        let secure = NTVSecurePreferences.standard
+        let original = secure.object(forKey: key)
+        defer {
+            if let original { secure.set(original, forKey: key) } else { secure.removeObject(forKey: key) }
+        }
+        let unreadable = Data("not an add-on list".utf8)
+        XCTAssertNil(AddonManager.decodeList(unreadable))
+        XCTAssertTrue(secure.set(unreadable, forKey: key))
+
+        let manager = AddonManager(startRefresh: false)
+        XCTAssertTrue(manager.listUnreadable)
+        XCTAssertFalse(manager.addons.isEmpty, "The defaults still show meanwhile.")
+        XCTAssertEqual(secure.data(forKey: key), unreadable, "Never written over by the defaults.")
+        let caches = try XCTUnwrap(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: caches
+            .appendingPathComponent("orivio-unreadable/\(key).json").path), "A copy is kept aside.")
+
+        // The viewer's own change is real new state, and is saved.
+        let first = try XCTUnwrap(manager.addons.first)
+        manager.setEnabled(first, !first.enabled)
+        XCTAssertFalse(manager.listUnreadable)
+        let saved = try XCTUnwrap(secure.data(forKey: key))
+        XCTAssertEqual(AddonManager.decodeList(saved)?.count, manager.addons.count)
+    }
 }

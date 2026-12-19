@@ -23,6 +23,7 @@ struct NTVReleaseNotes: Sendable {
         "Lecteur : la langue et les sous-titres choisis pour une série valent pour tous ses épisodes ; Oublier le choix de la série dans Audio ou Sous-titres.",
         "Animés en VOSTFR : voix originale (japonais, chinois ou coréen) et sous-titres français, si vous n’aviez pas changé ce réglage.",
         "Animés › Ma liste : Nouveaux épisodes montre en premier les animés suivis sortis dans la semaine, jusqu’à ce que vous les ouvriez.",
+        "Données : une liste d’addons, de favoris TV ou de réglages illisible est mise de côté au lieu d’être remplacée par les valeurs par défaut.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",

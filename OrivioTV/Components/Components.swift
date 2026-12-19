@@ -1644,12 +1644,6 @@ extension View {
     func externalFocus(_ binding: FocusState<Bool>.Binding?) -> some View {
         modifier(OptionalExternalFocus(binding: binding))
     }
-
-    /// Pulls focus to `binding` shortly after appear so a browse page opens
-    /// focused on its content instead of on the chrome.
-    func pullFocusOnAppear(_ binding: FocusState<Bool>.Binding) -> some View {
-        onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { binding.wrappedValue = true } }
-    }
 }
 
 extension View {

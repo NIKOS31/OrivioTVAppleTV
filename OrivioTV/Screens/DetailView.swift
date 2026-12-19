@@ -1422,6 +1422,15 @@ struct DetailView: View {
         return all.first
     }
 
+    /// Anti-spoiler text: the episode keeps its number only while it is neither
+    /// watched nor started.
+    private func hidesEpisodeText(_ episode: MetaVideo, season: Int) -> Bool {
+        NTVSpoilerGuard.isProtected(
+            enabled: layout.hideUnwatchedEpisodeText,
+            watched: watched.isWatched(contentID: viewModel.meta.id, season: season, episode: episode.episode),
+            progress: progressStore.progress(for: episode.id)?.fraction)
+    }
+
     /// Blur an episode still when spoiler-blur is on and the episode is neither
     /// watched nor in progress.
     private func shouldBlurEpisode(_ episode: MetaVideo, season: Int) -> Bool {
@@ -1501,12 +1510,13 @@ struct DetailView: View {
                     LazyHStack(alignment: .top, spacing: OrivioSpacing.xxl) {
                         ForEach(viewModel.episodes(season: season)) { episode in
                             let extra = episode.episode.flatMap { viewModel.episodeExtras[season]?[$0] }
+                            let hidesText = hidesEpisodeText(episode, season: season)
                             EpisodeCell(
                                 imageURL: episode.thumbnail ?? extra?.still
                                     ?? viewModel.meta.background ?? viewModel.meta.poster,
-                                title: EpisodeName.listed(episode.title, episode: episode.episode),
+                                title: NTVSpoilerGuard.listedTitle(episode.title, episode: episode.episode, protected: hidesText),
                                 airDateText: DateFormat.airDate(extra?.airDate ?? episode.released),
-                                subtitle: episodeSubtitle(episode, extra: extra),
+                                subtitle: episodeSubtitle(episode, extra: extra, hidesText: hidesText),
                                 progress: progressStore.progress(for: episode.id)?.fraction,
                                 isWatched: watched.isWatched(
                                     contentID: viewModel.meta.id,
@@ -1582,9 +1592,9 @@ struct DetailView: View {
     /// with when it WILL — the overview is written for the episode, not for
     /// the wait. The air date has its own line under the title
     /// (`EpisodeCell.airDateText`), so it is no longer the fallback here.
-    private func episodeSubtitle(_ episode: MetaVideo, extra: TMDBService.EpisodeExtra?) -> String? {
+    private func episodeSubtitle(_ episode: MetaVideo, extra: TMDBService.EpisodeExtra?, hidesText: Bool = false) -> String? {
         let air = episode.airCountdownText
-        if let overview = episode.overview, !overview.isEmpty {
+        if let overview = NTVSpoilerGuard.summary(episode.overview, protected: hidesText) {
             return air.map { "\($0) · \(overview)" } ?? overview
         }
         return air

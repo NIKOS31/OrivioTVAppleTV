@@ -736,6 +736,23 @@ final class NTVCoreTests: XCTestCase {
                        "A rate the player has not reported counts as normal speed.")
     }
 
+    func testTheSpoilerGuardHidesUnwatchedEpisodeTextOnly() {
+        XCTAssertTrue(NTVSpoilerGuard.isProtected(enabled: true, watched: false, progress: nil))
+        XCTAssertTrue(NTVSpoilerGuard.isProtected(enabled: true, watched: false, progress: 0.02))
+        XCTAssertFalse(NTVSpoilerGuard.isProtected(enabled: true, watched: false, progress: 0.3), "A started episode shows its text.")
+        XCTAssertFalse(NTVSpoilerGuard.isProtected(enabled: true, watched: true, progress: nil))
+        XCTAssertFalse(NTVSpoilerGuard.isProtected(enabled: false, watched: false, progress: nil))
+
+        XCTAssertEqual(NTVSpoilerGuard.listedTitle("La mort de Hank", episode: 14, protected: true), "Épisode 14")
+        XCTAssertEqual(NTVSpoilerGuard.listedTitle("La mort de Hank", episode: 14, protected: false), "14. La mort de Hank")
+        XCTAssertNil(NTVSpoilerGuard.properTitle("La mort de Hank", episode: 14, protected: true))
+        XCTAssertEqual(NTVSpoilerGuard.properTitle("La mort de Hank", episode: 14, protected: false), "La mort de Hank")
+        XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: true), NTVSpoilerGuard.hiddenSummary)
+        XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: false), "Hank tombe.")
+        XCTAssertNil(NTVSpoilerGuard.summary("  ", protected: true), "No notice for an episode without a summary.")
+        XCTAssertTrue(HomePresentationSnapshot().hideUnwatchedEpisodeText, "The anti-spoiler is on by default.")
+    }
+
     func testSimilarTitlesShareGenresAndKindAndSkipWatched() {
         let open = MetaItem(id: "tt-open", type: "movie", name: "Ouvert", genres: ["Comédie", "Drame"])
         let pool = [

@@ -1100,6 +1100,9 @@ struct InfusePickerScreen: View {
     /// Only for a torrent link's provider chip ("RD", "TB"), matching the
     /// pre-play list. Injected app-wide, so the player's cover inherits it.
     @EnvironmentObject private var debrid: DebridStore
+    @EnvironmentObject private var layout: HomeCatalogSettingsStore
+    @EnvironmentObject private var watched: WatchedStore
+    @EnvironmentObject private var progressStore: ProgressStore
     let spec: InfusePickerSpec
     var anchoredToTransport = false
     let onClose: () -> Void
@@ -1129,10 +1132,15 @@ struct InfusePickerScreen: View {
         case .episodes:
             guard let season = viewModel.currentVideo?.season else { return [] }
             return viewModel.displayMeta.episodes(season: season).map { episode in
-                InfusePickerItem(
+                // The episode playing now is started by definition.
+                let protected = episode.id != viewModel.currentVideo?.id && NTVSpoilerGuard.isProtected(
+                    enabled: layout.hideUnwatchedEpisodeText,
+                    watched: watched.isWatched(contentID: viewModel.meta.id, season: episode.season ?? season, episode: episode.episode),
+                    progress: progressStore.progress(for: episode.id)?.fraction)
+                return InfusePickerItem(
                     id: episode.id,
-                    title: EpisodeName.listed(episode.title, episode: episode.episode),
-                    subtitle: episode.overview.flatMap { $0.isEmpty ? nil : $0 },
+                    title: NTVSpoilerGuard.listedTitle(episode.title, episode: episode.episode, protected: protected),
+                    subtitle: NTVSpoilerGuard.summary(episode.overview, protected: protected),
                     selected: episode.id == viewModel.currentVideo?.id
                 ) {
                     viewModel.play(episode: episode)

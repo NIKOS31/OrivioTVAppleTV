@@ -2291,7 +2291,9 @@ struct HomeView: View {
             items: items,
             hero: hero,
             imageFor: continueImage,
-            subtitleFor: continueSubtitle,
+            subtitleFor: { [hide = homeCatalogSettings.hideUnwatchedEpisodeText] progress in
+                continueSubtitle(progress, hidesTitle: hide)
+            },
             blurFor: { [blur = homeCatalogSettings.blurContinueWatchingNextUp] progress in
                 blur && progress.fraction < 0.02
             },
@@ -2828,10 +2830,12 @@ struct HomeView: View {
         }
     }
 
-    private func continueSubtitle(_ progress: WatchProgress) -> String? {
+    private func continueSubtitle(_ progress: WatchProgress, hidesTitle: Bool) -> String? {
         if let season = progress.season, let episode = progress.episode {
             var line = "S\(season):E\(episode)"
-            if let title = EpisodeName.proper(progress.episodeTitle, episode: episode) { line += " · \(title)" }
+            // A next-up card (not started) is the episode most likely to spoil.
+            let protected = NTVSpoilerGuard.isProtected(enabled: hidesTitle, watched: false, progress: progress.fraction)
+            if let title = NTVSpoilerGuard.properTitle(progress.episodeTitle, episode: episode, protected: protected) { line += " · \(title)" }
             return line
         }
         return nil

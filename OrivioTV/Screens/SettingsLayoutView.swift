@@ -259,6 +259,14 @@ struct LayoutSettingsDetail: View {
                 )
 
                 SettingsToggleCard(
+                    title: "Masquer titres et résumés des épisodes non vus",
+                    subtitle: "Seul le numéro reste tant que l’épisode n’est ni vu ni commencé.",
+                    isOn: $settings.hideUnwatchedEpisodeText
+                )
+                .accessibilityIdentifier("ntv.settings.hideEpisodeText")
+                .accessibilityValue(settings.hideUnwatchedEpisodeText ? "Activé" : "Désactivé")
+
+                SettingsToggleCard(
                     title: "Flouter les images des prochains épisodes",
                     subtitle: "Éviter les révélations dans les images des épisodes à reprendre",
                     isOn: $settings.blurContinueWatchingNextUp

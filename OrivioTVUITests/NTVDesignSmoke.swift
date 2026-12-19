@@ -1294,6 +1294,27 @@ final class NTVDesignSmoke: XCTestCase {
     }
 
     /// The Library's Journal lists what was finished, day by day; OK rates.
+    /// The anti-spoiler switch sits under the episode blur and starts on.
+    func testTheAntiSpoilerSwitchIsOnByDefaultInLayout() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture", "-paneLayout"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        openMainDestination("3", in: app, enterContent: false)
+        let category = app.buttons["ntv.settings.category.layout"]
+        focusVertically(category, in: app)
+        XCUIRemote.shared.press(.select)
+        XCUIRemote.shared.press(.right)
+        let toggle = app.buttons["ntv.settings.hideEpisodeText"]
+        focusVertically(toggle, in: app)
+        XCTAssertEqual(toggle.value as? String, "Activé")
+        capture("ntv-settings-hide-episode-text")
+    }
+
     /// No TMDB key in CI, so « À découvrir aussi » must come from Home's
     /// catalogs: same kind, shared genres, never the open title itself.
     func testTheDetailPageSuggestsSimilarTitlesWithoutTMDB() {

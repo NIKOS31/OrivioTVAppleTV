@@ -31,6 +31,7 @@ struct NTVReleaseNotes: Sendable {
         "Bibliothèque › Journal : ce que vous avez terminé, jour par jour, avec vos notes ; OK sur une ligne pour noter.",
         "Réglages › Lecture › Sous-titres : aperçu du sous-titre, et en direct dans les listes de taille, police, couleur et position.",
         "Fiches : À découvrir aussi s’affiche même sans clé TMDB, avec des titres de vos catalogues aux mêmes genres, sans ceux déjà vus.",
+        "Anti-spoiler : un épisode ni vu ni commencé ne montre que son numéro, sur la fiche, dans Reprendre, dans À suivre et dans le lecteur ; Réglages › Disposition pour le couper.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
@@ -50,6 +51,7 @@ struct NTVReleaseNotes: Sendable {
         "Bibliothèque › Journal : les épisodes portent le nom de la série ; OK ouvre la note.",
         "Réglages › Sous-titres : dans Taille du texte, chaque taille parcourue s’affiche en bas de l’écran.",
         "Fiche d’un film : en bas, À découvrir aussi propose des titres du même genre ; OK en ouvre la fiche.",
+        "Fiche d’une série : les épisodes non vus montrent « Épisode 5 » et « Résumé masqué » ; vus ou commencés, tout réapparaît.",
         "Lecteur pendant un générique : Haut depuis la barre sélectionne Passer l’intro.",
         "Réglages : le défilement reste fluide et chaque texte se lit du canapé.",
         "Neige activée : elle reste derrière les affiches et l’Accueil reste fluide."

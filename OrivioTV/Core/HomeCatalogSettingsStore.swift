@@ -172,6 +172,8 @@ struct HomePresentationSnapshot: Codable, Equatable {
     var showUnairedNextUp = true
     var useEpisodeThumbnailsInCw = true
     var blurUnwatchedEpisodes = false
+    /// Anti-spoiler: episodes neither watched nor started show their number only.
+    var hideUnwatchedEpisodeText = true
     var blurContinueWatchingNextUp = false
     var posterCornerRadius = 12
     var catalogAddonNameEnabled = false
@@ -228,6 +230,7 @@ extension HomePresentationSnapshot {
         showUnairedNextUp = (try? c.decode(Bool.self, forKey: .showUnairedNextUp)) ?? d.showUnairedNextUp
         useEpisodeThumbnailsInCw = (try? c.decode(Bool.self, forKey: .useEpisodeThumbnailsInCw)) ?? d.useEpisodeThumbnailsInCw
         blurUnwatchedEpisodes = (try? c.decode(Bool.self, forKey: .blurUnwatchedEpisodes)) ?? d.blurUnwatchedEpisodes
+        hideUnwatchedEpisodeText = (try? c.decode(Bool.self, forKey: .hideUnwatchedEpisodeText)) ?? d.hideUnwatchedEpisodeText
         blurContinueWatchingNextUp = (try? c.decode(Bool.self, forKey: .blurContinueWatchingNextUp)) ?? d.blurContinueWatchingNextUp
         posterCornerRadius = (try? c.decode(Int.self, forKey: .posterCornerRadius)) ?? d.posterCornerRadius
         catalogAddonNameEnabled = (try? c.decode(Bool.self, forKey: .catalogAddonNameEnabled)) ?? d.catalogAddonNameEnabled
@@ -449,6 +452,10 @@ final class HomeCatalogSettingsStore: ObservableObject {
     /// Spoiler-blur episode thumbnails you haven't watched (focus reveals them).
     @Published var blurUnwatchedEpisodes: Bool = false {
         didSet { guard blurUnwatchedEpisodes != oldValue else { return }; save(); notifyPresentationChange() }
+    }
+    /// Hide the title and summary of episodes neither watched nor started.
+    @Published var hideUnwatchedEpisodeText: Bool = true {
+        didSet { guard hideUnwatchedEpisodeText != oldValue else { return }; save(); notifyPresentationChange() }
     }
     /// Minutes between automatic Home catalog re-fetches while the app is
     /// open (0 = off). Per-device (plain UserDefaults, not in the synced
@@ -789,6 +796,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
         var showUnairedNextUp: Bool?
         var useEpisodeThumbnailsInCw: Bool?
         var blurUnwatchedEpisodes: Bool?
+        var hideUnwatchedEpisodeText: Bool?
         var blurContinueWatchingNextUp: Bool?
         var posterCornerRadius: Int?
         var catalogAddonNameEnabled: Bool?
@@ -835,6 +843,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
             showUnairedNextUp: showUnairedNextUp,
             useEpisodeThumbnailsInCw: useEpisodeThumbnailsInCw,
             blurUnwatchedEpisodes: blurUnwatchedEpisodes,
+            hideUnwatchedEpisodeText: hideUnwatchedEpisodeText,
             blurContinueWatchingNextUp: blurContinueWatchingNextUp,
             posterCornerRadius: posterCornerRadius,
             catalogAddonNameEnabled: catalogAddonNameEnabled,
@@ -874,6 +883,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
         showUnairedNextUp = d.showUnairedNextUp
         useEpisodeThumbnailsInCw = d.useEpisodeThumbnailsInCw
         blurUnwatchedEpisodes = d.blurUnwatchedEpisodes
+        hideUnwatchedEpisodeText = d.hideUnwatchedEpisodeText
         blurContinueWatchingNextUp = d.blurContinueWatchingNextUp
         posterCornerRadius = d.posterCornerRadius
         catalogAddonNameEnabled = d.catalogAddonNameEnabled
@@ -911,6 +921,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
         showUnairedNextUp = s.showUnairedNextUp
         useEpisodeThumbnailsInCw = s.useEpisodeThumbnailsInCw
         blurUnwatchedEpisodes = s.blurUnwatchedEpisodes
+        hideUnwatchedEpisodeText = s.hideUnwatchedEpisodeText
         blurContinueWatchingNextUp = s.blurContinueWatchingNextUp
         posterCornerRadius = s.posterCornerRadius
         catalogAddonNameEnabled = s.catalogAddonNameEnabled
@@ -977,6 +988,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
         showUnairedNextUp = decoded.showUnairedNextUp ?? true
         useEpisodeThumbnailsInCw = decoded.useEpisodeThumbnailsInCw ?? true
         blurUnwatchedEpisodes = decoded.blurUnwatchedEpisodes ?? false
+        hideUnwatchedEpisodeText = decoded.hideUnwatchedEpisodeText ?? true
         blurContinueWatchingNextUp = decoded.blurContinueWatchingNextUp ?? false
         posterCornerRadius = decoded.posterCornerRadius ?? 12
         catalogAddonNameEnabled = decoded.catalogAddonNameEnabled ?? false
@@ -1026,6 +1038,7 @@ final class HomeCatalogSettingsStore: ObservableObject {
             showUnairedNextUp: showUnairedNextUp,
             useEpisodeThumbnailsInCw: useEpisodeThumbnailsInCw,
             blurUnwatchedEpisodes: blurUnwatchedEpisodes,
+            hideUnwatchedEpisodeText: hideUnwatchedEpisodeText,
             blurContinueWatchingNextUp: blurContinueWatchingNextUp,
             posterCornerRadius: posterCornerRadius,
             catalogAddonNameEnabled: catalogAddonNameEnabled,

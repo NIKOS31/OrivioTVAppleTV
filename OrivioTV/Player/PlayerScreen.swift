@@ -1017,7 +1017,19 @@ struct SwitchingSourceOverlay: View {
 /// Episodes list offers, but for the queued next episode.
 struct UpNextOverlay: View {
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var layout: HomeCatalogSettingsStore
+    @EnvironmentObject private var watched: WatchedStore
     @ObservedObject var viewModel: PlayerViewModel
+
+    /// « S1:E5 · Titre », or the code alone while the anti-spoiler hides it.
+    private var upNextLine: String? {
+        guard let episode = viewModel.upNextEpisode else { return nil }
+        let protected = NTVSpoilerGuard.isProtected(
+            enabled: layout.hideUnwatchedEpisodeText,
+            watched: watched.isWatched(contentID: viewModel.meta.id, season: episode.season, episode: episode.episode),
+            progress: nil)
+        return protected ? episode.seasonEpisodeCode : viewModel.upNextLine
+    }
     @FocusState private var playFocused: Bool
 
     var body: some View {
@@ -1043,7 +1055,7 @@ struct UpNextOverlay: View {
                     Text("À suivre")
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(NTVDesign.textSecondary)
-                    if let line = viewModel.upNextLine {
+                    if let line = upNextLine {
                         Text(line)
                             .font(.system(size: 30, weight: .semibold))
                             .foregroundStyle(.white)

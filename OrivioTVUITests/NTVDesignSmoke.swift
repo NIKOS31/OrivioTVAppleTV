@@ -150,6 +150,48 @@ final class NTVDesignSmoke: XCTestCase {
         focusVertically(first, in: app)
     }
 
+    /// The caption settings show the caption: a panel above them, and the
+    /// option a list has focus on, drawn where captions sit.
+    func testSubtitleSettingsPreviewTheCaption() {
+        continueAfterFailure = false
+        executionTimeAllowance = 300
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvSeanimeDemo", "-ntvRowLayoutFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["ntv.home.spotlight"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        openMainDestination("3", in: app, enterContent: false)
+        focusVertically(app.buttons["ntv.settings.category.playback"], in: app)
+        remote.press(.select)
+        remote.press(.right)
+        focusVertically(app.buttons["ntv.settings.resumePrompt"], in: app)
+        let size = app.buttons.matching(NSPredicate(
+            format: "hasFocus == true AND label CONTAINS %@", "Taille du texte")).firstMatch
+        for _ in 0..<60 where !size.exists {
+            remote.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertTrue(size.exists, "The pane reaches the caption size.")
+        let panel = app.descendants(matching: .any)["ntv.subtitle.previewPanel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(panel.frame), "The preview sits above the size, on screen.")
+        capture("ntv-settings-subtitle-preview")
+        remote.press(.select)
+        let strip = app.descendants(matching: .any)["ntv.subtitle.preview"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "The size list previews the caption.")
+        XCTAssertGreaterThan(strip.frame.maxY, app.windows.firstMatch.frame.height * 0.6,
+                             "The preview is drawn low, where captions sit.")
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 0.6)
+        capture("ntv-settings-subtitle-preview-size")
+        remote.press(.menu)
+        XCTAssertTrue(strip.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(focused(size, timeout: 5), "Back returns to the size row.")
+    }
+
     private func openMainDestination(_ destination: String, in app: XCUIApplication, enterContent: Bool = true) {
         let remote = XCUIRemote.shared
         let navigation = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.navigation."))
@@ -1215,6 +1257,86 @@ final class NTVDesignSmoke: XCTestCase {
             capture("ntv-player-end-card-" + kind)
             app.terminate()
         }
+    }
+
+    /// The end of a film offers its rating beside Close, which keeps focus.
+    func testThePostPlayCardRatesTheFilmWithoutTakingCloseAway() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvPlayerDemo", "-ntvEndCard-postPlay"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        let close = app.buttons["ntv.player.postPlay.close"]
+        let rate = app.buttons["ntv.player.postPlay.rate"]
+        XCTAssertTrue(close.waitForExistence(timeout: 25))
+        XCTAssertTrue(focused(close, timeout: 8), "Close stays the default action.")
+        XCTAssertTrue(rate.exists)
+        for _ in 0..<3 where !rate.hasFocus { remote.press(.left) }
+        XCTAssertTrue(focused(rate, timeout: 5))
+        capture("ntv-player-postplay-rate")
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Noter"].waitForExistence(timeout: 5), "OK opens the 1–10 picker.")
+        let note = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        if note.label != "10" { remote.press(.right) }
+        let chosen = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.label
+        XCTAssertNotNil(Int(chosen), "Focus sits on a note: \(chosen)")
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Noter"].waitForNonExistence(timeout: 5))
+        let status = app.staticTexts["ntv.player.postPlay.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("\(chosen)/10"), "The card says the new note: \(status.label)")
+        XCTAssertTrue(focused(close, timeout: 5), "After rating, Close has focus again.")
+        capture("ntv-player-postplay-rated")
+    }
+
+    /// The Library's Journal lists what was finished, day by day; OK rates.
+    func testTheJournalListsFinishedTitlesByDay() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-libraryDemo", "-ntvSeanimeDemo", "-ntvLibraryFixture", "-ntvJournalFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.staticTexts["ntv.library.heading"].waitForExistence(timeout: 20))
+        let chip = app.buttons["ntv.library.filter.Journal"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        let anyChip = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.library.filter.")).firstMatch
+        for _ in 0..<4 {
+            if anyChip.exists { break }
+            remote.press(app.buttons["ntv.navigation.2"].hasFocus ? .right : .up)
+            if anyChip.waitForExistence(timeout: 2) { break }
+        }
+        for _ in 0..<6 where !chip.hasFocus { remote.press(.right) }
+        XCTAssertTrue(focused(chip, timeout: 5))
+        remote.press(.select)
+        let days = app.staticTexts.matching(identifier: "ntv.journal.day")
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(days.count, 3, "Today, yesterday and three days ago.")
+        XCTAssertEqual(days.firstMatch.label, "Aujourd’hui")
+        XCTAssertEqual(app.buttons.matching(identifier: "ntv.journal.entry").count, 4)
+        XCTAssertTrue(app.buttons["ntv.journal.entry"].firstMatch.label.contains("Les Lumières du port"))
+        XCTAssertFalse(app.buttons["ntv.library.pick"].exists, "The diary has no « Choisis pour moi ».")
+        remote.press(.down)
+        let row = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND hasFocus == true", "ntv.journal.entry")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Down from the chips lands on the first line.")
+        remote.press(.down)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Les Rails"), "An episode line names its show: \(row.label)")
+        capture("ntv-library-journal")
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Noter"].waitForExistence(timeout: 5), "OK on a line opens the rating.")
+        capture("ntv-library-journal-rate")
+        remote.press(.menu)
+        XCTAssertTrue(app.staticTexts["Noter"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Back returns to the same line.")
     }
 
     func testSkipIntroIsReachableFromTheTransportAndReturnsFocus() {
@@ -2651,6 +2773,12 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(runtime.exists)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(runtime.frame))
         XCTAssertTrue(runtime.label.hasPrefix("−"), "The trailing time shows the time remaining.")
+        // « Fin à » joins it once more than a minute is left.
+        let left = runtime.label.dropFirst().prefix { $0 != " " }.split(separator: ":").compactMap { Int($0) }
+            .reduce(0) { $0 * 60 + $1 }
+        if left >= 60 {
+            XCTAssertTrue(runtime.label.contains("· Fin à "), "The end time follows the time remaining: \(runtime.label)")
+        }
         capture("ntv-player-nuvio-remaining-time")
         remote.press(.down)
         XCTAssertTrue(focused(play, timeout: 5))

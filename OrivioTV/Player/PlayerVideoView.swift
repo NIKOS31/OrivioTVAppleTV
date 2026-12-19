@@ -172,17 +172,10 @@ struct SubtitleOverlayView: View {
         .allowsHitTesting(false)
     }
 
-    /// One caption: the broadcast look, styled from Playback settings — text
-    /// colour, optional true outline, background plate with adjustable opacity.
+    /// One caption, in the shared caption style (also drawn by the
+    /// subtitle preview in Settings).
     private func caption(_ text: NSAttributedString) -> some View {
-        styledCaption(text)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 9)
-            .background(
-                Color.black.opacity(settings.subtitleBackground
-                    ? Double(settings.subtitleBackgroundOpacity) / 100 : 0),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
+        SubtitleCaption(text: text, settings: settings)
     }
 
     /// Text cues bucketed into the nine ASS screen positions, in a stable
@@ -238,10 +231,43 @@ struct SubtitleOverlayView: View {
         switch slot / 3 {
         // Only the bottom row follows the viewer's offset: that setting means
         // "raise or lower the captions", and the captions are down there.
-        case 2:  return CGFloat(84 + offset)
+        case 2:  return SubtitleCaption.bottomInset(offset: offset)
         case 0:  return 84
         default: return 0
         }
+    }
+}
+
+/// One caption line as the player draws it: the broadcast look, styled from
+/// Playback settings — text colour, optional true outline, background plate
+/// with adjustable opacity. The player and the Settings preview both draw
+/// this, so the preview is the real thing.
+struct SubtitleCaption: View {
+    let text: NSAttributedString
+    var settings: PlayerSettings = .default
+
+    init(text: NSAttributedString, settings: PlayerSettings) {
+        self.text = text
+        self.settings = settings
+    }
+
+    /// Height of a bottom caption above the screen's lower edge: the app's
+    /// own inset, moved by « Position verticale ».
+    static func bottomInset(offset: Int) -> CGFloat { CGFloat(84 + offset) }
+
+    init(_ plain: String, settings: PlayerSettings) {
+        self.init(text: NSAttributedString(string: plain), settings: settings)
+    }
+
+    var body: some View {
+        styledCaption(text)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 9)
+            .background(
+                Color.black.opacity(settings.subtitleBackground
+                    ? Double(settings.subtitleBackgroundOpacity) / 100 : 0),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
     }
 
     private var textColor: Color { Color(badgeHex: settings.subtitleTextColorHex) ?? .white }

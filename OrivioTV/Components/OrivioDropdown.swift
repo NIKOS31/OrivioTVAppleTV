@@ -30,6 +30,9 @@ struct OrivioDropdown: View {
     let selection: String
     let options: [OrivioDropdownOption]
     var triggerWidth: CGFloat? = nil
+    /// Drawn over the option list for the option that has focus, so a
+    /// choice can be seen before it is made (the caption settings).
+    var preview: ((String) -> AnyView)? = nil
     let onSelect: (String) -> Void
 
     @State private var open = false
@@ -44,7 +47,7 @@ struct OrivioDropdown: View {
         }
         .buttonStyle(PlainCardButtonStyle())
         .fullScreenCover(isPresented: $open) {
-            DropdownPicker(title: title, selection: selection, options: options,
+            DropdownPicker(title: title, selection: selection, options: options, preview: preview,
                            onSelect: { onSelect($0); open = false },
                            onCancel: { open = false })
                 .environmentObject(theme)
@@ -150,6 +153,7 @@ private struct DropdownPicker: View {
     let title: String
     let selection: String
     let options: [OrivioDropdownOption]
+    var preview: ((String) -> AnyView)? = nil
     let onSelect: (String) -> Void
     let onCancel: () -> Void
 
@@ -222,9 +226,14 @@ private struct DropdownPicker: View {
                     .padding(.vertical, 10)
                 }
                 .scrollClipDisabled()
-                .frame(maxWidth: 800, maxHeight: 760)
+                // With a preview, the list stops above where captions sit.
+                .frame(maxWidth: 800, maxHeight: preview == nil ? 760 : 600)
             }
             .padding(OrivioSpacing.huge)
+
+            if let preview {
+                preview(focused ?? selection)
+            }
         }
         .onExitCommand { onCancel() }
         .onAppear { focused = selection }

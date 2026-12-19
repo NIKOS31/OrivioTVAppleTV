@@ -999,10 +999,13 @@ struct DetailView: View {
                             if let rating = viewModel.meta.imdbRating, !rating.isEmpty { ImdbBadge(rating: rating) }
                         }
                         .frame(height: metadataLineHeight, alignment: .leading)
-                        Text(secondaryMetaSegments.joined(separator: " · "))
-                            .font(.callout)
-                            .lineLimit(1)
-                            .frame(height: metadataLineHeight, alignment: .leading)
+                        // Each minute, so « Fin à » stays true on a page left open.
+                        TimelineView(.everyMinute) { context in
+                            Text(secondaryMetaSegments(now: context.date).joined(separator: " · "))
+                                .font(.callout)
+                                .lineLimit(1)
+                                .frame(height: metadataLineHeight, alignment: .leading)
+                        }
                     }
                     .foregroundStyle(NTVDesign.textSecondary)
                     .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
@@ -1011,7 +1014,8 @@ struct DetailView: View {
                     .accessibilityIdentifier("ntv.detail.metadata")
                 } else {
                     MetaLine(segments: primaryMetaSegments, imdbRating: viewModel.meta.imdbRating)
-                    if !secondaryMetaSegments.isEmpty { MetaLine(segments: secondaryMetaSegments) }
+                    let secondary = secondaryMetaSegments(now: Date())
+                    if !secondary.isEmpty { MetaLine(segments: secondary) }
                 }
             }
 
@@ -1306,12 +1310,22 @@ struct DetailView: View {
         return nil
     }
 
-    private var secondaryMetaSegments: [String] {
+    private func secondaryMetaSegments(now: Date) -> [String] {
         var segments: [String] = []
         if let runtime = viewModel.meta.runtimeFormatted { segments.append(runtime) }
+        if let end = movieEndLabel(now: now) { segments.append(end) }
         if let country = viewModel.country { segments.append(country) }
         if let language = viewModel.language { segments.append(language) }
         return segments
+    }
+
+    /// When the film ends if it starts, or resumes, now. Films only: a
+    /// show's runtime is one episode's.
+    private func movieEndLabel(now: Date) -> String? {
+        guard !viewModel.meta.isSeries, let runtime = viewModel.meta.runtimeSeconds else { return nil }
+        let key = ProgressStore.key(metaID: viewModel.meta.id, video: nil)
+        let watched = min(max(progressStore.progress(for: key)?.fraction ?? 0, 0), 1)
+        return NTVEndTime.label(remaining: runtime * (watched > 0.02 ? 1 - watched : 1), now: now)
     }
 
     private var movieInProgress: Bool {
@@ -2361,7 +2375,9 @@ private struct DescriptionOverlay: View {
 
 /// A 1–10 Trakt-style rating picker: a row of ten number buttons plus Clear.
 /// tvOS-focusable, dismisses on selection.
-private struct RatingPickerOverlay: View {
+/// The 1–10 picker. Shared by the title page, the end of a film and the
+/// diary.
+struct RatingPickerOverlay: View {
     @EnvironmentObject private var theme: ThemeManager
     let title: String
     let current: Int?

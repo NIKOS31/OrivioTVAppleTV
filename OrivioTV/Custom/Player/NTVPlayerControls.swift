@@ -101,7 +101,7 @@ struct NTVPlayerControls: View {
                     Spacer()
                     // Time remaining, read only (build 59): it was a focusable
                     // toggle, so Up from the rightmost tool landed on "04:03".
-                    NTVPlayerRuntimeLabel(clock: shownClock)
+                    NTVPlayerRuntimeLabel(clock: shownClock, speed: Double(viewModel.playbackSpeed))
                         .accessibilityIdentifier("ntv.player.runtime")
                 }
                 .frame(height: 42)
@@ -461,16 +461,34 @@ private struct NTVPlayerHeading: View {
     }
 }
 
-/// Time remaining at the trailing end of the transport. Only this leaf
-/// observes the playback clock; ticking time does not rebuild the rail.
+/// Time remaining at the trailing end of the transport, and the clock time
+/// the title ends at. Only this leaf observes the playback clock; ticking
+/// time does not rebuild the rail.
 private struct NTVPlayerRuntimeLabel: View {
     @ObservedObject var clock: PlaybackClock
+    var speed: Double = 1
+
     var body: some View {
-        Text(NTVNuvioRuntime.text(position: clock.scrubTarget ?? clock.position,
-                                 duration: clock.duration, remaining: true))
-            .font(.system(size: 23, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.75))
-            .frame(height: 42)
+        // Paused, the clock stops ticking but the end keeps moving: the
+        // minute timeline keeps « Fin à » true while the controls stay up.
+        TimelineView(.everyMinute) { context in
+            Text(text(now: context.date))
+                .font(.system(size: 23, weight: .medium).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(height: 42)
+                // On the text itself: the timeline is a container.
+                .accessibilityIdentifier("ntv.player.runtime")
+        }
+    }
+
+    private func text(now: Date) -> String {
+        let position = clock.scrubTarget ?? clock.position
+        let remaining = NTVNuvioRuntime.text(position: position, duration: clock.duration, remaining: true)
+        guard clock.duration.isFinite, clock.duration > 0,
+              let end = NTVEndTime.label(remaining: clock.duration - position, speed: speed, now: now) else {
+            return remaining
+        }
+        return remaining + " · " + end
     }
 }
 

@@ -717,6 +717,69 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(NTVNuvioRuntime.time(.nan), "00:00")
     }
 
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    func testTheEndTimeFollowsTheTimeLeftAndTheSpeed() throws {
+        let now = try XCTUnwrap(ReleaseDateParser.parse("2026-12-19T20:00:00Z"))
+        XCTAssertEqual(NTVEndTime.label(remaining: 5842, now: now, calendar: utc), "Fin à 21:37")
+        XCTAssertEqual(NTVEndTime.label(remaining: 5842, speed: 2, now: now, calendar: utc), "Fin à 20:48")
+        XCTAssertEqual(NTVEndTime.clock(remaining: 4 * 3600 + 15 * 60, now: now, calendar: utc), "00:15",
+                       "Past midnight, the clock simply turns.")
+        XCTAssertNil(NTVEndTime.label(remaining: 59, now: now, calendar: utc), "Under a minute says nothing.")
+        XCTAssertNil(NTVEndTime.label(remaining: .infinity, now: now, calendar: utc), "A live stream has no end.")
+        XCTAssertNil(NTVEndTime.label(remaining: .nan, now: now, calendar: utc))
+        XCTAssertEqual(NTVEndTime.label(remaining: 5842, speed: 0, now: now, calendar: utc), "Fin à 21:37",
+                       "A rate the player has not reported counts as normal speed.")
+    }
+
+    func testTheJournalGroupsByDayNewestFirstAndNamesTheShow() throws {
+        let now = try XCTUnwrap(ReleaseDateParser.parse("2026-12-19T22:00:00Z"))
+        func at(_ text: String) throws -> Date { try XCTUnwrap(ReleaseDateParser.parse(text)) }
+        let items = [
+            WatchedItem(contentID: "tt1", contentType: "movie", title: "Les Lumières du port",
+                        season: nil, episode: nil, watchedAt: try at("2026-12-19T21:05:00Z")),
+            WatchedItem(contentID: "tt2", contentType: "series", title: "Le dernier train",
+                        season: 1, episode: 4, watchedAt: try at("2026-12-18T23:10:00Z")),
+            WatchedItem(contentID: "tt3", contentType: "series", title: "Breaking Bad",
+                        season: 2, episode: 3, watchedAt: try at("2026-12-16T20:00:00Z")),
+            WatchedItem(contentID: "tt4", contentType: "movie", title: "Nuit blanche",
+                        season: nil, episode: nil, watchedAt: try at("2025-12-16T20:00:00Z")),
+            WatchedItem(contentID: "tt5", contentType: "movie", title: "Importé sans date",
+                        season: nil, episode: nil, watchedAt: SyncTimestamp.unknown)
+        ]
+        let days = NTVJournal.days(from: items, names: ["tt2": "Les Rails"], now: now, calendar: utc)
+        XCTAssertEqual(days.map(\.title), ["Aujourd’hui", "Hier", "Mercredi 16 décembre", "Mardi 16 décembre 2025"])
+        XCTAssertFalse(days.flatMap(\.entries).contains { $0.contentID == "tt5" }, "A play with no date has no day.")
+        let today = try XCTUnwrap(days.first?.entries.first)
+        XCTAssertEqual(today.title, "Les Lumières du port")
+        XCTAssertNil(today.detail)
+        XCTAssertEqual(today.time, "21:05")
+        let episode = try XCTUnwrap(days[1].entries.first)
+        XCTAssertEqual(episode.title, "Les Rails", "A remembered show name heads the episode.")
+        XCTAssertEqual(episode.detail, "S1 · É4 · Le dernier train")
+        let imported = try XCTUnwrap(days[2].entries.first)
+        XCTAssertEqual(imported.title, "Breaking Bad", "A Trakt import already stores the show's name.")
+        XCTAssertEqual(imported.detail, "S2 · É3")
+        let newest = NTVJournal.days(from: items, names: [:], now: now, calendar: utc, limit: 2)
+        XCTAssertEqual(newest.flatMap(\.entries).map(\.contentID), ["tt1", "tt2"])
+    }
+
+    func testTheJournalNamesStayPerProfileAndIgnoreBlanks() throws {
+        let suite = "ntv.journal.names.tests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        NTVJournalNames.remember(id: "tt2", name: "  Les Rails ", profile: 1, defaults: defaults)
+        NTVJournalNames.remember(id: "tt3", name: "   ", profile: 1, defaults: defaults)
+        NTVJournalNames.remember(id: "", name: "Sans id", profile: 1, defaults: defaults)
+        XCTAssertEqual(NTVJournalNames.all(profile: 1, defaults: defaults), ["tt2": "Les Rails"])
+        XCTAssertEqual(NTVJournalNames.all(profile: 2, defaults: defaults), [:])
+    }
+
     func testPrimaryIconNameUsesTheCompiledReference() {
         XCTAssertEqual(NTVSystemIconManifest.primaryName(in: ["CFBundleIcons": ["CFBundlePrimaryIcon": "NTVPrimaryIconV2"]]), "NTVPrimaryIconV2")
         XCTAssertEqual(NTVSystemIconManifest.primaryName(in: ["CFBundleIcons": ["CFBundlePrimaryIcon": ["CFBundleIconName": "NTVPrimaryIconV2"]]]), "NTVPrimaryIconV2")

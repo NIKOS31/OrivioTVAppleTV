@@ -1168,12 +1168,22 @@ struct StillWatchingOverlay: View {
     }
 }
 
-/// End-of-content overlay for movies / final episodes: Replay or Close.
+/// End-of-content overlay for movies / final episodes: Rate, Replay or Close.
 struct PostPlayOverlay: View {
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var ratings: RatingsStore
     @ObservedObject var viewModel: PlayerViewModel
     let exit: () -> Void
-    @FocusState private var closeFocused: Bool
+    @FocusState private var focus: Action?
+    /// The 1–10 picker, drawn over the card rather than presented: the
+    /// player is already a full-screen cover.
+    @State private var rating = false
+    /// Where focus goes once the picker is gone and the card is enabled again.
+    @State private var returnFocus: Action = .close
+
+    private enum Action: Hashable { case rate, close }
+
+    private var current: Int? { ratings.rating(for: viewModel.meta.id) }
 
     var body: some View {
         ZStack {
@@ -1184,25 +1194,54 @@ struct PostPlayOverlay: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                Text("Lecture terminée")
+                Text(current.map { "Lecture terminée · votre note : \($0)/10" } ?? "Lecture terminée")
                     .font(.system(size: 26))
                     .foregroundStyle(.white.opacity(0.7))
+                    .accessibilityIdentifier("ntv.player.postPlay.status")
                 HStack(spacing: OrivioSpacing.lg) {
+                    Button { rating = true } label: {
+                        Label(current == nil ? (viewModel.meta.isSeries ? "Noter la série" : "Noter le film")
+                                             : "Changer ma note",
+                              systemImage: current == nil ? "star" : "star.fill")
+                    }
+                    .focused($focus, equals: .rate)
+                    .accessibilityIdentifier("ntv.player.postPlay.rate")
                     Button {
                         viewModel.replay()
                     } label: {
                         Label("Revoir", systemImage: "arrow.counterclockwise")
                     }
                     Button("Fermer", action: exit)
-                        .focused($closeFocused)
+                        .focused($focus, equals: .close)
                         .accessibilityIdentifier("ntv.player.postPlay.close")
                 }
                 .buttonStyle(NTVActionButtonStyle())
                 .padding(.top, OrivioSpacing.md)
             }
             .padding(OrivioSpacing.huge)
+            .disabled(rating)
+
+            if rating {
+                RatingPickerOverlay(title: viewModel.displayTitle, current: current) { value in
+                    ratings.setRating(value, for: viewModel.meta.id, type: viewModel.meta.type)
+                    // The status line under the title says the new note:
+                    // the app's toasts sit under the player.
+                    returnFocus = .close
+                    rating = false
+                } onCancel: {
+                    returnFocus = .rate
+                    rating = false
+                }
+            }
         }
-        .onAppear { closeFocused = true }
+        // Close stays the default: an OK pressed out of habit ends the film,
+        // as it always has; rating is one step to the left.
+        .onAppear { focus = .close }
+        // After the card is enabled again, not in the same update: a disabled
+        // button cannot take focus.
+        .onChange(of: rating) { _, open in
+            if !open { focus = returnFocus }
+        }
     }
 }
 

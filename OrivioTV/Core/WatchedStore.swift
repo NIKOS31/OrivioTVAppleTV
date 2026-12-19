@@ -199,6 +199,8 @@ final class WatchedStore: ObservableObject {
             watchedAt: Date()
         )
         if fromPlayback { finishedByPlayback[item.key] = Date() }
+        // The diary names the show, which an episode's own row does not.
+        NTVJournalNames.remember(id: meta.id, name: meta.name, profile: profileID)
         set(item)
     }
 

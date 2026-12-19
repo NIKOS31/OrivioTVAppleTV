@@ -449,13 +449,17 @@ struct PlaybackSettingsDetail: View {
                 }
                 .buttonStyle(PlainCardButtonStyle())
 
+                // The caption as it will look, above the options that style it.
+                NTVSubtitlePreviewPanel(settings: store.settings)
+
                 OrivioDropdown(
                     title: "Taille du texte",
                     icon: "textformat.size",
                     selection: String(store.settings.subtitleSize),
                     options: PlayerSettings.subtitleSizeValues.map {
                         OrivioDropdownOption(String($0), sizeLabel($0))
-                    }
+                    },
+                    preview: subtitlePreview { $0.subtitleSize = Int($1) ?? $0.subtitleSize }
                 ) { store.settings.subtitleSize = Int($0) ?? 36 }
 
                 OrivioDropdown(
@@ -463,24 +467,16 @@ struct PlaybackSettingsDetail: View {
                     subtitle: "Également réglable pendant la lecture",
                     icon: "textformat",
                     selection: store.settings.subtitleFontName,
-                    options: PlayerSettings.subtitleFontOptions.map { OrivioDropdownOption($0.0, $0.1) }
+                    options: PlayerSettings.subtitleFontOptions.map { OrivioDropdownOption($0.0, $0.1) },
+                    preview: subtitlePreview { $0.subtitleFontName = $1 }
                 ) { store.settings.subtitleFontName = $0 }
-
-                OrivioDropdown(
-                    title: "Décalage des sous-titres",
-                    subtitle: "Afficher les sous-titres plus tôt (−) ou plus tard (+)",
-                    icon: "timer",
-                    selection: String(store.settings.subtitleDelaySeconds),
-                    options: PlayerSettings.subtitleDelayValues.map {
-                        OrivioDropdownOption(String($0), PlayerViewModel.formatDelay($0))
-                    }
-                ) { store.settings.subtitleDelaySeconds = Double($0) ?? 0 }
 
                 OrivioDropdown(
                     title: "Couleur du texte",
                     icon: "paintpalette.fill",
                     selection: store.settings.subtitleTextColorHex,
-                    options: PlayerSettings.subtitleColorOptions.map { OrivioDropdownOption($0.0, $0.1) }
+                    options: PlayerSettings.subtitleColorOptions.map { OrivioDropdownOption($0.0, $0.1) },
+                    preview: subtitlePreview { $0.subtitleTextColorHex = $1 }
                 ) { store.settings.subtitleTextColorHex = $0 }
 
                 PlaybackToggleRow(
@@ -502,7 +498,8 @@ struct PlaybackSettingsDetail: View {
                         title: "Couleur du contour",
                         icon: "scribble",
                         selection: store.settings.subtitleOutlineColorHex,
-                        options: PlayerSettings.subtitleColorOptions.map { OrivioDropdownOption($0.0, $0.1) }
+                        options: PlayerSettings.subtitleColorOptions.map { OrivioDropdownOption($0.0, $0.1) },
+                        preview: subtitlePreview { $0.subtitleOutlineColorHex = $1 }
                     ) { store.settings.subtitleOutlineColorHex = $0 }
 
                     OrivioDropdown(
@@ -511,7 +508,8 @@ struct PlaybackSettingsDetail: View {
                         selection: String(store.settings.subtitleOutlineWidth),
                         options: PlayerSettings.subtitleOutlineWidthValues.map {
                             OrivioDropdownOption(String($0), $0 == 1 ? "Fin, 1 pt" : "\($0) pt")
-                        }
+                        },
+                        preview: subtitlePreview { $0.subtitleOutlineWidth = Int($1) ?? $0.subtitleOutlineWidth }
                     ) { store.settings.subtitleOutlineWidth = Int($0) ?? 2 }
                 }
 
@@ -529,7 +527,8 @@ struct PlaybackSettingsDetail: View {
                         selection: String(store.settings.subtitleBackgroundOpacity),
                         options: PlayerSettings.subtitleBackgroundOpacityValues.map {
                             OrivioDropdownOption(String($0), "\($0)%")
-                        }
+                        },
+                        preview: subtitlePreview { $0.subtitleBackgroundOpacity = Int($1) ?? $0.subtitleBackgroundOpacity }
                     ) { store.settings.subtitleBackgroundOpacity = Int($0) ?? 45 }
                 }
 
@@ -540,8 +539,19 @@ struct PlaybackSettingsDetail: View {
                     selection: String(store.settings.subtitleVerticalOffset),
                     options: PlayerSettings.subtitleOffsetValues.map {
                         OrivioDropdownOption(String($0), $0 == 0 ? "Par défaut" : ($0 > 0 ? "Plus haut +\($0)" : "Plus bas \($0)"))
-                    }
+                    },
+                    preview: subtitlePreview { $0.subtitleVerticalOffset = Int($1) ?? $0.subtitleVerticalOffset }
                 ) { store.settings.subtitleVerticalOffset = Int($0) ?? 0 }
+
+                OrivioDropdown(
+                    title: "Décalage des sous-titres",
+                    subtitle: "Afficher les sous-titres plus tôt (−) ou plus tard (+)",
+                    icon: "timer",
+                    selection: String(store.settings.subtitleDelaySeconds),
+                    options: PlayerSettings.subtitleDelayValues.map {
+                        OrivioDropdownOption(String($0), PlayerViewModel.formatDelay($0))
+                    }
+                ) { store.settings.subtitleDelaySeconds = Double($0) ?? 0 }
             }
 
             SettingsGroupCard(title: "Bandes-annonces", subtitle: "Aperçu des bandes-annonces pendant la navigation") {
@@ -658,6 +668,17 @@ struct PlaybackSettingsDetail: View {
     private var subtitleLanguagesSummary: String {
         store.settings.allSubtitleLanguages
             ? "Toutes" : NTVFrench.count(store.settings.enabledSubtitleLanguages.count, "sélectionnée")
+    }
+
+    /// The caption with one option applied, shown over that option's list
+    /// for the row that has focus.
+    private func subtitlePreview(_ apply: @escaping (inout PlayerSettings, String) -> Void) -> (String) -> AnyView {
+        let base = store.settings
+        return { value in
+            var settings = base
+            apply(&settings, value)
+            return AnyView(NTVSubtitlePreviewStrip(settings: settings))
+        }
     }
 
     private func sizeLabel(_ size: Int) -> String {

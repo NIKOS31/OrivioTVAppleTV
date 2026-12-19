@@ -4,13 +4,15 @@ import SwiftUI
 /// unified grid, Plex / Jellyfin (only while that server is connected) swap
 /// to the server's own library, Cloud swaps to the debrid cloud pane.
 private enum LibraryFilter: String, CaseIterable {
-    case all = "All", movies = "Movies", shows = "Shows", plex = "Plex", jellyfin = "Jellyfin", cloud = "Cloud"
+    case all = "All", movies = "Movies", shows = "Shows", journal = "Journal",
+         plex = "Plex", jellyfin = "Jellyfin", cloud = "Cloud"
 
     var title: String {
         switch self {
         case .all: return "Tous"
         case .movies: return "Films"
         case .shows: return "Séries"
+        case .journal: return "Journal"
         case .cloud: return "Fichiers cloud"
         case .plex, .jellyfin: return rawValue
         }
@@ -380,6 +382,8 @@ struct LibraryView: View {
                     chipRow()
                     if filter == .cloud {
                         cloudPane
+                    } else if filter == .journal {
+                        NTVJournalPane()
                     } else if let kind = filter.mediaServer {
                         MediaServerPane(kind: kind, onPlay: onPlayMediaServer, onOpenShow: onOpenMediaServerShow)
                     } else if visibleItems.isEmpty {
@@ -529,7 +533,7 @@ struct LibraryView: View {
                 .accessibilityIdentifier("ntv.library.filter.\(f.rawValue)")
             }
             Spacer()
-            if filter != .cloud, filter.mediaServer == nil {
+            if filter != .cloud, filter != .journal, filter.mediaServer == nil {
                 // From the add-on catalogs, of the kind the chip shows.
                 Button { propose() } label: {
                     Label(picking ? "Recherche…" : "Choisis pour moi", systemImage: "dice")

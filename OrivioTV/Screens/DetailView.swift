@@ -52,6 +52,10 @@ final class DetailViewModel: ObservableObject {
         }
     }
     @Published var moreLikeThis: [MetaItem] = []
+    /// TMDB had its chance at « À découvrir aussi » (answered, failed, or is
+    /// not configured). Until then the local fallback stays out, so the row
+    /// does not swap its posters under the viewer when TMDB answers.
+    @Published var similarSettled = false
     @Published var collection: TMDBService.CollectionRef?
     @Published var collectionParts: [MetaItem] = []
     @Published var companies: [TMDBService.Company] = []
@@ -221,6 +225,7 @@ final class DetailViewModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             await self.apply(detail: await enrichTask?.value ?? nil, tmdb: tmdb)
+            self.similarSettled = true
             self.comments = await commentsTask.value
             self.mdbRatings = await ratingsTask.value
             // Content advisories (IMDb parents guide) once the id is canonical tt.
@@ -390,6 +395,8 @@ struct DetailView: View {
     var onSelectPerson: (Int, String) -> Void = { _, _ in }
     var onSelectCompany: (Int, String) -> Void = { _, _ in }
     @State private var activeTrailer: TMDBService.Trailer?
+    /// « À découvrir aussi » built from Home's catalogs when TMDB gave nothing.
+    @State private var localSimilar: [MetaItem] = []
     /// The action row's controls, for the enter-lands-on-Play redirect.
     private enum ActionControl: Hashable {
         case play, sources, startOver, library, watched, rate, trailer, shuffle
@@ -648,6 +655,7 @@ struct DetailView: View {
             teaserArmed = true
         }
         .task { await viewModel.load(addonManager: addonManager, mdbSettings: mdblist.settings, tmdb: tmdbSettings.settings, parentalGuideEnabled: playerSettings.settings.parentalGuideEnabled) }
+        .task(id: localSimilarKey) { refreshLocalSimilar() }
         // Auto-play the trailer in the backdrop after the configured idle
         // delay. Re-runs once trailers finish loading. Resolves silently — no
         // loading UI — and only swaps in when the video is actually ready.
@@ -1679,14 +1687,38 @@ struct DetailView: View {
 
     // MARK: - More Like This
 
+    /// TMDB's picks when it has some, else the local genre matches.
+    private var similarItems: [MetaItem] {
+        viewModel.moreLikeThis.isEmpty ? localSimilar : viewModel.moreLikeThis
+    }
+
+    /// Re-runs the local pick once TMDB has settled, and when the title, its
+    /// genres or the watched list change.
+    private var localSimilarKey: String {
+        let genres = (viewModel.meta.genres ?? []).joined(separator: ",")
+        return "\(viewModel.meta.id)|\(viewModel.meta.type)|\(genres)|\(viewModel.similarSettled)|\(viewModel.moreLikeThis.isEmpty)|\(watched.items.count)"
+    }
+
+    private func refreshLocalSimilar() {
+        guard layout.detailShowMoreLikeThis, viewModel.similarSettled, viewModel.moreLikeThis.isEmpty else {
+            if !localSimilar.isEmpty { localSimilar = [] }
+            return
+        }
+        let picks = NTVSimilarTitles.pick(for: viewModel.meta, from: NTVSimilarTitles.pool,
+                                          excluding: watched.watchedTitleIDs)
+        if picks.map(\.id) != localSimilar.map(\.id) { localSimilar = picks }
+    }
+
     @ViewBuilder
     private var moreLikeThisSection: some View {
-        if layout.detailShowMoreLikeThis, !viewModel.moreLikeThis.isEmpty {
+        let items = similarItems
+        if layout.detailShowMoreLikeThis, !items.isEmpty {
             VStack(alignment: .leading, spacing: OrivioSpacing.md) {
                 RowHeader(title: isNTV ? "À découvrir aussi" : "Titres similaires")
+                    .accessibilityIdentifier("ntv.detail.similar")
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: OrivioSpacing.lg) {
-                        ForEach(viewModel.moreLikeThis) { item in
+                        ForEach(items) { item in
                             Button {
                                 onSelectItem(item)
                             } label: {
@@ -1694,6 +1726,7 @@ struct DetailView: View {
                             }
                             .mediaCardButtonStyle()
                             .posterHoldMenu(item) { onSelectItem(item) }
+                            .accessibilityIdentifier("ntv.detail.similar.\(item.id)")
                         }
                     }
                     .pageInset()

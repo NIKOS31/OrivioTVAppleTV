@@ -736,6 +736,26 @@ final class NTVCoreTests: XCTestCase {
                        "A rate the player has not reported counts as normal speed.")
     }
 
+    func testSimilarTitlesShareGenresAndKindAndSkipWatched() {
+        let open = MetaItem(id: "tt-open", type: "movie", name: "Ouvert", genres: ["Comédie", "Drame"])
+        let pool = [
+            MetaItem(id: "tt-open", type: "movie", name: "Ouvert", genres: ["Comédie", "Drame"]),
+            MetaItem(id: "tt-one", type: "movie", name: "Un genre", imdbRating: "8.1", genres: ["comedie"]),
+            MetaItem(id: "tt-two", type: "movie", name: "Deux genres", imdbRating: "6,0", genres: ["Drame", " Comédie "]),
+            MetaItem(id: "tt-one-better", type: "movie", name: "Un genre mieux noté", imdbRating: "9.0", genres: ["Drame"]),
+            MetaItem(id: "tt-show", type: "series", name: "Série", genres: ["Comédie", "Drame"]),
+            MetaItem(id: "tt-none", type: "movie", name: "Sans genre"),
+            MetaItem(id: "tt-other", type: "movie", name: "Autre", genres: ["Horreur"]),
+            MetaItem(id: "tt-seen", type: "movie", name: "Déjà vu", genres: ["Comédie", "Drame"]),
+            MetaItem(id: "tt-one", type: "movie", name: "Doublon", genres: ["Comédie"]),
+        ]
+        let picks = NTVSimilarTitles.pick(for: open, from: pool, excluding: ["tt-seen"])
+        XCTAssertEqual(picks.map(\.id), ["tt-two", "tt-one-better", "tt-one"],
+            "Most shared genres first, then the better IMDb rating; never itself, another kind, a watched title or a duplicate.")
+        XCTAssertEqual(NTVSimilarTitles.pick(for: open, from: pool, excluding: ["tt-seen"], limit: 1).map(\.id), ["tt-two"])
+        XCTAssertTrue(NTVSimilarTitles.pick(for: MetaItem(id: "tt-bare", type: "movie", name: "Sans genre"), from: pool).isEmpty)
+    }
+
     func testTheJournalGroupsByDayNewestFirstAndNamesTheShow() throws {
         let now = try XCTUnwrap(ReleaseDateParser.parse("2026-12-19T22:00:00Z"))
         func at(_ text: String) throws -> Date { try XCTUnwrap(ReleaseDateParser.parse(text)) }

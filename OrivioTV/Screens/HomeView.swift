@@ -207,6 +207,7 @@ final class HomeViewModel: ObservableObject {
         }
         itemIndex = index
         orderedItems = ordered
+        NTVSimilarTitles.pool = ordered
     }
 
     /// A Continue Watching row's full MetaItem, upgraded from the catalog copy

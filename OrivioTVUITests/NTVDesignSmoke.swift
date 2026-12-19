@@ -1294,6 +1294,58 @@ final class NTVDesignSmoke: XCTestCase {
     }
 
     /// The Library's Journal lists what was finished, day by day; OK rates.
+    /// No TMDB key in CI, so « À découvrir aussi » must come from Home's
+    /// catalogs: same kind, shared genres, never the open title itself.
+    func testTheDetailPageSuggestsSimilarTitlesWithoutTMDB() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeDemo", "-ntvRowLayoutFixture"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.staticTexts["ntv.home.heading"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        let firstShelfFocus = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND hasFocus == true",
+            "ntv.home.poster.movie.fixture.row.0.item.")).firstMatch
+        for _ in 0..<6 {
+            if firstShelfFocus.exists { break }
+            remote.press(.down)
+        }
+        XCTAssertTrue(firstShelfFocus.waitForExistence(timeout: 8))
+        let firstPoster = app.buttons["ntv.home.poster.movie.fixture.row.0.item.0"]
+        for _ in 0..<24 {
+            if firstPoster.hasFocus { break }
+            remote.press(.left)
+        }
+        XCTAssertTrue(focused(firstPoster, timeout: 8))
+        remote.press(.right)
+        XCTAssertTrue(focused(app.buttons["ntv.home.poster.movie.fixture.row.0.item.1"], timeout: 8))
+        remote.press(.select)
+        XCTAssertTrue(focused(app.buttons["ntv.detail.play"], timeout: 8))
+
+        let header = app.descendants(matching: .any)["ntv.detail.similar"].firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 15), "Without TMDB the row must come from Home's catalogs.")
+        // Item 2 is the first other fixture title sharing the genres; item 0
+        // has none and item 1 is the open title.
+        let firstPick = app.buttons["ntv.detail.similar.fixture.row.0.item.2"]
+        XCTAssertTrue(firstPick.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ntv.detail.similar.fixture.row.0.item.1"].exists, "The open title is not its own suggestion.")
+        XCTAssertFalse(app.buttons["ntv.detail.similar.fixture.row.0.item.0"].exists, "A title without genres is not suggested.")
+        for _ in 0..<12 {
+            if firstPick.hasFocus { break }
+            remote.press(.down)
+        }
+        XCTAssertTrue(focused(firstPick, timeout: 8), "Down from the header must reach the suggestions.")
+        capture("ntv-detail-similar-local")
+        remote.press(.select)
+        // The previous page stays in the stack, so match the new title by label.
+        let opened = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "ntv.detail.title", "Titre court")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 10), "A suggestion opens its own detail page.")
+    }
+
     func testTheJournalListsFinishedTitlesByDay() {
         continueAfterFailure = false
         let app = XCUIApplication()

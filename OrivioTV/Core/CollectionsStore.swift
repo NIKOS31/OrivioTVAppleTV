@@ -472,9 +472,13 @@ final class CollectionsStore: ObservableObject {
     /// NSUserDefaults key so an existing install keeps its collections.
     /// Returns nil when neither holds anything decodable.
     nonisolated static func readPersistedLibrary() -> [OrivioCollection]? {
-        if let data = try? Data(contentsOf: libraryFileURL),
-           let decoded = try? JSONDecoder().decode([OrivioCollection].self, from: data) {
-            return decoded
+        if let data = try? Data(contentsOf: libraryFileURL) {
+            if let decoded = try? JSONDecoder().decode([OrivioCollection].self, from: data) {
+                return decoded
+            }
+            // Unreadable is not empty: keep the bytes before the next save
+            // writes over the file (see ProgressStore).
+            UnreadableBlobGuard.preserve(data, key: "collections-library")
         }
         if let data = UserDefaults.standard.data(forKey: libraryKey),
            let decoded = try? JSONDecoder().decode([OrivioCollection].self, from: data) {
@@ -501,7 +505,7 @@ final class CollectionsStore: ObservableObject {
     private var hiddenKey: String { "orivio.collections.hidden.p\(profileID)" }
     private var hiddenFoldersKey: String { "orivio.collections.hiddenFolders.p\(profileID)" }
     private static let globalHiddenFoldersKey = "orivio.collections.hiddenFolders.global.v1"
-    private static let globalHiddenCollectionsKey = "orivio.collections.hidden.global.v1"
+    private static let globalHiddenCollectionsStoreName = "orivio.collections.hidden.global.v1"
     private static let globalLayoutModeKey = "orivio.collections.layoutMode.v1"
 
     private static func loadGlobalLayoutMode() -> CollectionLayoutMode {
@@ -859,7 +863,7 @@ final class CollectionsStore: ObservableObject {
         hiddenIDs = Set(UserDefaults.standard.stringArray(forKey: hiddenKey) ?? [])
         hiddenFolderIDs = Set(UserDefaults.standard.stringArray(forKey: hiddenFoldersKey) ?? [])
         globalHiddenFolderIDs = Set(UserDefaults.standard.stringArray(forKey: Self.globalHiddenFoldersKey) ?? [])
-        globalHiddenIDs = Set(UserDefaults.standard.stringArray(forKey: Self.globalHiddenCollectionsKey) ?? [])
+        globalHiddenIDs = Set(UserDefaults.standard.stringArray(forKey: Self.globalHiddenCollectionsStoreName) ?? [])
         let rawRemoved = UserDefaults.standard.dictionary(forKey: Self.removedKey) as? [String: Double] ?? [:]
         removedAt = rawRemoved.mapValues { Date(timeIntervalSince1970: $0) }
         expireRemovedTombstones()
@@ -1050,7 +1054,7 @@ final class CollectionsStore: ObservableObject {
         write(hiddenIDs, hiddenKey)
         write(hiddenFolderIDs, hiddenFoldersKey)
         write(globalHiddenFolderIDs, Self.globalHiddenFoldersKey)
-        write(globalHiddenIDs, Self.globalHiddenCollectionsKey)
+        write(globalHiddenIDs, Self.globalHiddenCollectionsStoreName)
     }
 
     private func saveRemoved() {

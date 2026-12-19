@@ -1309,8 +1309,14 @@ final class NTVDesignSmoke: XCTestCase {
         focusVertically(category, in: app)
         XCUIRemote.shared.press(.select)
         XCUIRemote.shared.press(.right)
-        let toggle = app.buttons["ntv.settings.hideEpisodeText"]
-        focusVertically(toggle, in: app)
+        // The pane is lazy: the toggle is only built once scrolled near it.
+        let toggle = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND hasFocus == true", "ntv.settings.hideEpisodeText")).firstMatch
+        for _ in 0..<60 where !toggle.exists {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertTrue(toggle.exists, "The layout pane reaches the anti-spoiler switch.")
         XCTAssertEqual(toggle.value as? String, "Activé")
         capture("ntv-settings-hide-episode-text")
     }

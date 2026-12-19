@@ -47,7 +47,7 @@ struct PlaybackSettingsDetail: View {
                     OrivioDropdown(title: "Audio des animés", subtitle: "Choisir la piste lorsqu’elle est disponible", icon: "waveform",
                         selection: store.settings.animeLanguages.audio,
                         options: [OrivioDropdownOption(AudioLanguageMatch.originalVoice,
-                                                       "Voix originale (japonais, chinois, coréen)")]
+                                                       "Voix originale (celle du pays de l’animé)")]
                             + PlayerSettings.audioLanguageOptions(showAll: store.settings.allAudioLanguages,
                                 enabled: Set(store.settings.enabledAudioLanguages), current: store.settings.animeLanguages.audio)
                                 .filter { !$0.0.isEmpty }.map { OrivioDropdownOption($0.0, $0.1) }) {

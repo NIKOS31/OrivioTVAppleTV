@@ -96,7 +96,7 @@ final class NTVAnimeFollows: ObservableObject {
             // half of the 1 MB tvOS allows for all the app's settings.
             description: String(value.summary.prefix(600)), episodes: value.episodes.flatMap { (1...100_000).contains($0) ? $0 : nil },
             format: ["TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"].contains(value.format ?? "") ? value.format : nil,
-            isAdult: false)
+            isAdult: false, countryOfOrigin: value.originalLanguage == nil ? nil : value.countryOfOrigin)
     }
 }
 
@@ -176,15 +176,62 @@ final class NTVAnimeLibrary: ObservableObject {
         guard !known.isEmpty, item.id.utf8.count <= 512 else { return false }
         return known.contains(identity(type: item.type, id: item.id))
     }
-    func remember(_ item: MetaItem, profile: Int = ProfileScopedDefaults.activeProfileID) {
+    /// `originalLanguage`: the voice AniList's country of origin gives the
+    /// title (ja, zh, ko), kept beside its digest for the player.
+    func remember(_ item: MetaItem, profile: Int = ProfileScopedDefaults.activeProfileID,
+                  originalLanguage: String? = nil) {
         guard !item.id.isEmpty, item.id.utf8.count <= 512 else { return }
         let value = identity(type: item.type, id: item.id)
+        if let originalLanguage { rememberOrigin(originalLanguage, identity: value, profile: profile) }
         var values = identities(profile)
         guard !values.contains(value), values.count < Self.limit else { return }
         values.insert(value)
         cached[profile] = values
         defaults.set(values.sorted(), forKey: key(profile))
         revision += 1
+    }
+
+    // MARK: Original voice
+
+    private static let originLanguages: Set<String> = ["ja", "zh", "ko"]
+    private var originCache: [Int: [String: String]] = [:]
+    private func originKey(_ profile: Int) -> String { ProfileScopedDefaults.key("ntv.anime.origins.v1", profile) }
+    private func origins(_ profile: Int) -> [String: String] {
+        if let hit = originCache[profile] { return hit }
+        let stored = (defaults.dictionary(forKey: originKey(profile)) as? [String: String] ?? [:])
+            .filter { $0.key.count == 64 && Self.originLanguages.contains($0.value) }
+        originCache[profile] = stored
+        return stored
+    }
+    private func rememberOrigin(_ language: String, identity: String, profile: Int) {
+        guard Self.originLanguages.contains(language) else { return }
+        var values = origins(profile)
+        guard values[identity] != language, values[identity] != nil || values.count < Self.limit else { return }
+        values[identity] = language
+        originCache[profile] = values
+        defaults.set(values, forKey: originKey(profile))
+    }
+    /// The original voice of this title, when it was opened from the anime
+    /// space (or found from there). Nil when unknown: the player then takes
+    /// whichever of Japanese, Chinese or Korean the file carries.
+    func originalLanguage(for item: MetaItem, profile: Int = ProfileScopedDefaults.activeProfileID) -> String? {
+        guard item.id.utf8.count <= 512 else { return nil }
+        let known = origins(profile)
+        guard !known.isEmpty else { return nil }
+        return known[identity(type: item.type, id: item.id)]
+    }
+
+    /// A search started from an anime's page carries that anime's voice to
+    /// the result picked in it. Memory only, a few titles at most.
+    private var searchedOrigins: [(title: String, language: String)] = []
+    func noteSearch(title: String, originalLanguage: String?) {
+        searchedOrigins.removeAll { $0.title == title }
+        guard let originalLanguage, Self.originLanguages.contains(originalLanguage) else { return }
+        searchedOrigins.append((title, originalLanguage))
+        if searchedOrigins.count > 8 { searchedOrigins.removeFirst() }
+    }
+    func originalLanguage(searchedFor title: String) -> String? {
+        searchedOrigins.last { $0.title == title }?.language
     }
     func forget(_ item: MetaItem, profile: Int = ProfileScopedDefaults.activeProfileID) {
         guard item.id.utf8.count <= 512 else { return }

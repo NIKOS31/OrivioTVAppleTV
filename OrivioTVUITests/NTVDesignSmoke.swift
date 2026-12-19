@@ -2295,6 +2295,27 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(focused(follow, timeout: 5), "Following must be reachable from the detail search action.")
         if !wasFollowed { remote.press(.select) }
         XCTAssertTrue(follow.label.contains("Ne plus suivre"))
+        // The page says what the title is and when its next episode comes,
+        // and opens the seasons around it in place.
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(any["ntv.anime.detail.facts"].waitForExistence(timeout: 5), "The facts line is under the title.")
+        XCTAssertTrue(any["ntv.anime.detail.next"].exists, "The next episode is on the page.")
+        let sequel = app.buttons["ntv.anime.sequel"]
+        XCTAssertTrue(sequel.waitForExistence(timeout: 5))
+        remote.press(.down)
+        let landed = app.buttons.matching(NSPredicate(format: "identifier IN %@ AND hasFocus == true",
+            ["ntv.anime.prequel", "ntv.anime.sequel"])).firstMatch
+        XCTAssertTrue(landed.waitForExistence(timeout: 5), "The seasons sit under the follow action.")
+        if landed.identifier == "ntv.anime.prequel" { remote.press(.right) }
+        XCTAssertTrue(focused(sequel, timeout: 5))
+        capture("ntv-anime-detail-seasons")
+        remote.press(.select)
+        let shownTitle = any["ntv.anime.detail.title"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label != %@", selectedTitle), object: shownTitle)], timeout: 8), .completed,
+            "The next season opens in place.")
+        XCTAssertTrue(focused(search, timeout: 5), "The selection lands on the new season's first action.")
+        capture("ntv-anime-detail-sequel")
         remote.press(.menu)
         XCTAssertTrue(focused(selectedCard, timeout: 8), "Closing an anime must return to its selected calendar card.")
         remote.press(.select)

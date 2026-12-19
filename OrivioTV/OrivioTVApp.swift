@@ -1725,7 +1725,11 @@ struct RootView: View {
                 .probeScreen("Anime")
                 .navigationDestination(for: String.self) { title in
                     SearchView(viewModel: animeSearchViewModel, onSelect: { item in
-                        NTVAnimeLibrary.shared.remember(item)
+                        // The voice of the anime the search came from, while
+                        // the query is still its title.
+                        let origin = animeSearchViewModel.query == title
+                            ? NTVAnimeLibrary.shared.originalLanguage(searchedFor: title) : nil
+                        NTVAnimeLibrary.shared.remember(item, originalLanguage: origin)
                         animePath.append(Route.detail(item))
                     }, animeContext: true)
                     .modifier(NTVPageTopClearance())

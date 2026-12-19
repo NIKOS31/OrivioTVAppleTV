@@ -2869,6 +2869,9 @@ final class PlayerViewModel: ObservableObject {
 
     // Post-play / auto-next
     let settings: PlayerSettings
+    /// The anime's original voice (ja, zh, ko) when known; see
+    /// `audioPreferenceOrder`.
+    private var animeOriginalLanguage: String?
     /// The episode queued in the Up Next / Still Watching overlays.
     @Published private(set) var upNextEpisode: MetaVideo?
     /// The Up Next countdown, published on its own object: it ticks once a
@@ -3174,6 +3177,7 @@ final class PlayerViewModel: ObservableObject {
         self.addonManager = addonManager
         self.progressStore = progressStore
         self.settings = settings
+        self.animeOriginalLanguage = NTVAnimeLibrary.shared.originalLanguage(for: request.meta)
         self.pendingResume = request.resumePosition
         self.sessionStartPosition = request.resumePosition ?? 0
         self.forceDemuxerForSession = request.forceDemuxer
@@ -5252,9 +5256,19 @@ final class PlayerViewModel: ObservableObject {
     /// demoted — one pick pinning a show for good — is answered by the player
     /// itself now: the Audio panel says a choice is kept for the series and
     /// offers to forget it (`forgetTitleAudio`).
-    nonisolated static func audioPreferenceOrder(remembered: String?, setting: String) -> [(language: String, why: String)] {
+    ///
+    /// "Voix originale" on an anime whose country is known asks for THAT
+    /// language first: a Japanese anime with a Chinese dub keeps its Japanese
+    /// voices, a Chinese donghua with a Japanese dub keeps its Chinese ones.
+    /// Any of the three still follows, for a file without it.
+    nonisolated static func audioPreferenceOrder(remembered: String?, setting: String,
+                                                 original: String? = nil) -> [(language: String, why: String)] {
         var order: [(language: String, why: String)] = []
         if let remembered, !remembered.isEmpty { order.append((remembered, "remembered for this title")) }
+        if setting.lowercased() == AudioLanguageMatch.originalVoice, let original, !original.isEmpty,
+           AudioLanguageMatch.normalizedCode(original) != AudioLanguageMatch.normalizedCode(remembered ?? "") {
+            order.append((original, "original voice of this anime"))
+        }
         if !setting.isEmpty,
            AudioLanguageMatch.normalizedCode(setting) != AudioLanguageMatch.normalizedCode(remembered ?? "") {
             order.append((setting, "preferred audio language"))
@@ -5264,7 +5278,7 @@ final class PlayerViewModel: ObservableObject {
 
     private var audioPreferenceOrder: [(language: String, why: String)] {
         Self.audioPreferenceOrder(remembered: PlaybackMemory.memory(for: meta.id)?.audioLanguage,
-                                  setting: settings.preferredAudioLanguage)
+                                  setting: settings.preferredAudioLanguage, original: animeOriginalLanguage)
     }
 
     /// A language the viewer picked by hand is kept for this title (series:

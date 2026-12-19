@@ -25,6 +25,15 @@ enum NTVAnimeFixture {
         return [Stream(name: "Source de test", title: id == "tt9999992" ? "Film de test · 1080p" : "Épisode 3.7 de test · 1080p",
             description: nil, url: "https://example.invalid/ntv-anime-fixture.mp4", infoHash: nil, behaviorHints: nil)]
     }
+    /// Each example is the sequel of the one before it, in a loop, and the
+    /// next episode comes out in two days.
+    static func details(for media: NTVAnimeMedia) -> NTVAnimeDetails {
+        let all = feed(for: .season(year: 2026, name: "FALL")).entries.map(\.media)
+        let index = all.firstIndex { $0.id == media.id } ?? 0
+        return NTVAnimeDetails(studio: "Studio de démonstration", nextEpisode: 10,
+            nextAiringAt: Date().addingTimeInterval(2 * 86400),
+            previous: all[(index + all.count - 1) % all.count], next: all[(index + 1) % all.count])
+    }
     static func feed(for request: NTVAnimeRequest, page: Int = 1) -> NTVAnimeFeed {
         let examples: [(Int, String, String)] = [
             (195516, "Kusuriya no Hitorigoto 3rd Season", "bx195516-MJpUZlOberqH.jpg"),
@@ -42,7 +51,8 @@ enum NTVAnimeFixture {
                     extraLarge: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/" + example.2),
                 bannerImage: index == 0 ? "https://s4.anilist.co/file/anilistcdn/media/anime/banner/195516-B5M0cPaQbQXI.jpg" : nil,
                 description: "Fiche de démonstration du parcours Animés. La disponibilité se vérifie dans les addons.",
-                episodes: nil, format: directPlayback && index == 1 ? "MOVIE" : "TV", isAdult: false)
+                episodes: nil, format: directPlayback && index == 1 ? "MOVIE" : "TV", isAdult: false,
+                countryOfOrigin: "JP", status: "RELEASING")
             switch request {
             case .season:
                 return NTVAnimeEntry(id: "media.\(media.id)", media: media, episode: nil, airingAt: nil)

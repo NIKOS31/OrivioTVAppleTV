@@ -18,6 +18,41 @@ struct NTVAnimeMedia: Codable, Identifiable, Equatable, Sendable {
     let episodes: Int?
     let format: String?
     let isAdult: Bool?
+    /// ISO 3166 code: JP, CN, KR, TW. Decides the original voice.
+    var countryOfOrigin: String? = nil
+    /// RELEASING, FINISHED, NOT_YET_RELEASED, CANCELLED, HIATUS.
+    var status: String? = nil
+
+    /// The language of the original voice, when the country says it: a
+    /// Chinese donghua is voiced in Chinese, a Korean one in Korean.
+    var originalLanguage: String? {
+        switch countryOfOrigin {
+        case "JP": return "ja"
+        case "CN", "TW", "HK": return "zh"
+        case "KR": return "ko"
+        default: return nil
+        }
+    }
+    /// Said only when it is not Japan: that one goes without saying.
+    var originLabel: String? {
+        switch countryOfOrigin {
+        case "CN": return "Chine"
+        case "TW": return "Taïwan"
+        case "HK": return "Hong Kong"
+        case "KR": return "Corée du Sud"
+        default: return nil
+        }
+    }
+    var statusLabel: String? {
+        switch status {
+        case "RELEASING": return "En cours"
+        case "FINISHED": return "Terminé"
+        case "NOT_YET_RELEASED": return "À venir"
+        case "CANCELLED": return "Annulé"
+        case "HIATUS": return "En pause"
+        default: return nil
+        }
+    }
 
     var displayTitle: String {
         for value in [title.romaji, title.english, title.native] {
@@ -65,6 +100,37 @@ struct NTVAnimeMedia: Codable, Identifiable, Equatable, Sendable {
         return url.absoluteString
     }
     var canDisplay: Bool { id > 0 && isAdult == false && displayTitle != "Animé" }
+}
+
+/// What the detail page adds to a title: its studio, the next episode, and
+/// the seasons before and after it. Fetched when the page opens, by the
+/// title's public id only (the same id its cover image is fetched by).
+struct NTVAnimeDetails: Equatable, Sendable {
+    let studio: String?
+    let nextEpisode: Int?
+    let nextAiringAt: Date?
+    let previous: NTVAnimeMedia?
+    let next: NTVAnimeMedia?
+
+    /// "Épisode 10 · demain à 17:30": the day said the shortest way that
+    /// stays unambiguous.
+    static func nextEpisodeLabel(episode: Int, at date: Date, now: Date = Date(),
+                                 calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: date)).day ?? 0
+        let time = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+            .locale(Locale(identifier: "fr_FR")))
+        let day: String
+        switch days {
+        case ..<1: day = "aujourd’hui"
+        case 1: day = "demain"
+        case 2...6:
+            day = date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "fr_FR")))
+        default:
+            day = date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "fr_FR")))
+        }
+        return "Épisode \(episode) · \(day) à \(time)"
+    }
 }
 
 struct NTVAnimeEntry: Identifiable, Equatable, Sendable {
@@ -153,6 +219,7 @@ actor NTVAnimeService {
     private let transport: Transport
     private let pool = NTVSharedWorkPool<NTVAnimeFeed>(limit: 1)
     private var cache: [String: (Date, NTVAnimeFeed)] = [:]
+    private var detailCache: [Int: (Date, NTVAnimeDetails)] = [:]
     private var nextRequest = Date.distantPast
     private var blockedUntil = Date.distantPast
 
@@ -168,13 +235,34 @@ actor NTVAnimeService {
         return try await pool.value(for: key) { try await self.perform(request, page: page, cacheKey: key) }
     }
 
+    func details(id: Int) async throws -> NTVAnimeDetails {
+        try Task.checkCancellation()
+        if let (saved, value) = detailCache[id], Date().timeIntervalSince(saved) < 600 { return value }
+        let value = try Self.decodeDetails(try await post(try Self.detailsPayload(id: id)), id: id)
+        detailCache = detailCache.filter { Date().timeIntervalSince($0.value.0) < 600 }
+        if detailCache.count >= 20, let oldest = detailCache.min(by: { $0.value.0 < $1.value.0 })?.key {
+            detailCache.removeValue(forKey: oldest)
+        }
+        detailCache[id] = (Date(), value)
+        return value
+    }
+
     private func perform(_ selection: NTVAnimeRequest, page: Int, cacheKey: String) async throws -> NTVAnimeFeed {
+        let feed = try Self.decode(try await post(try Self.payload(for: selection, page: page)), for: selection)
+        cache = cache.filter { Date().timeIntervalSince($0.value.0) < 600 }
+        if cache.count >= 10, let oldest = cache.min(by: { $0.value.0 < $1.value.0 })?.key { cache.removeValue(forKey: oldest) }
+        cache[cacheKey] = (Date(), feed)
+        return feed
+    }
+
+    /// One request at a time, two seconds apart, and none while AniList
+    /// asks to wait: shared by the lists and the detail page.
+    private func post(_ payload: Data) async throws -> Data {
         guard Date() >= blockedUntil else { throw NTVAnimeError.limited }
         let delay = nextRequest.timeIntervalSinceNow
         if delay > 0 { try await Task.sleep(nanoseconds: UInt64(min(delay, 2) * 1_000_000_000)) }
         try Task.checkCancellation()
         nextRequest = Date().addingTimeInterval(2)
-        let payload = try Self.payload(for: selection, page: page)
         var request = URLRequest(url: URL(string: "https://graphql.anilist.co")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -189,16 +277,12 @@ actor NTVAnimeService {
             throw NTVAnimeError.limited
         }
         guard response.statusCode == 200 else { throw NTVAnimeError.unavailable }
-        let feed = try Self.decode(data, for: selection)
-        cache = cache.filter { Date().timeIntervalSince($0.value.0) < 600 }
-        if cache.count >= 10, let oldest = cache.min(by: { $0.value.0 < $1.value.0 })?.key { cache.removeValue(forKey: oldest) }
-        cache[cacheKey] = (Date(), feed)
-        return feed
+        return data
     }
 
     static func payload(for selection: NTVAnimeRequest, page: Int = 1) throws -> Data {
         guard (1...maximumPages).contains(page) else { throw NTVAnimeError.invalidResponse }
-        let fields = "id title { romaji english native } coverImage { extraLarge large } bannerImage description(asHtml: false) episodes format isAdult"
+        let fields = mediaFields
         let query: String
         let variables: [String: Any]
         switch selection {
@@ -217,6 +301,40 @@ actor NTVAnimeService {
             variables = ["from": from - 1, "to": to, "page": page]
         }
         return try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
+    }
+
+    static let mediaFields = "id title { romaji english native } coverImage { extraLarge large } bannerImage description(asHtml: false) episodes format isAdult countryOfOrigin status"
+
+    static func detailsPayload(id: Int) throws -> Data {
+        guard id > 0, id <= Int(Int32.max) else { throw NTVAnimeError.invalidResponse }
+        let query = "query($id: Int!) { Media(id: $id, type: ANIME) { id studios(isMain: true) { nodes { name } } nextAiringEpisode { episode airingAt } relations { edges { relationType node { type \(mediaFields) } } } } }"
+        return try JSONSerialization.data(withJSONObject: ["query": query, "variables": ["id": id]])
+    }
+
+    static func decodeDetails(_ data: Data, id: Int) throws -> NTVAnimeDetails {
+        guard data.count <= 1 << 20 else { throw NTVAnimeError.invalidResponse }
+        let envelope = try JSONDecoder().decode(DetailEnvelope.self, from: data)
+        guard envelope.errors?.isEmpty != false, let media = envelope.data?.Media, media.id == id
+        else { throw NTVAnimeError.invalidResponse }
+        let studio = (media.studios?.nodes ?? []).lazy
+            .compactMap { $0.name?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty && $0.count <= 80 }
+        var nextEpisode: Int?
+        var nextAiringAt: Date?
+        if let airing = media.nextAiringEpisode, (1...100_000).contains(airing.episode),
+           airing.airingAt > 0, airing.airingAt <= Int(Int32.max) {
+            nextEpisode = airing.episode
+            nextAiringAt = Date(timeIntervalSince1970: Double(airing.airingAt))
+        }
+        let edges = (media.relations?.edges ?? []).prefix(100)
+        func related(_ kind: String) -> NTVAnimeMedia? {
+            edges.first { edge in
+                guard edge.relationType == kind, let node = edge.node else { return false }
+                return node.type == "ANIME" && node.media.canDisplay && node.media.id != id
+            }?.node?.media
+        }
+        return NTVAnimeDetails(studio: studio, nextEpisode: nextEpisode, nextAiringAt: nextAiringAt,
+                               previous: related("PREQUEL"), next: related("SEQUEL"))
     }
 
     static func decode(_ data: Data, for selection: NTVAnimeRequest) throws -> NTVAnimeFeed {
@@ -264,6 +382,33 @@ actor NTVAnimeService {
         let airingSchedules: [Schedule]?
     }
     private struct Schedule: Decodable { let id: Int; let episode: Int; let airingAt: Int; let media: NTVAnimeMedia? }
+    private struct DetailEnvelope: Decodable {
+        struct Body: Decodable { let Media: DetailBody? }
+        let data: Body?
+        let errors: [ErrorBody]?
+    }
+    private struct DetailBody: Decodable {
+        struct Studios: Decodable { struct Node: Decodable { let name: String? }; let nodes: [Node]? }
+        struct Airing: Decodable { let episode: Int; let airingAt: Int }
+        struct Relations: Decodable {
+            struct Edge: Decodable { let relationType: String?; let node: Related? }
+            let edges: [Edge]?
+        }
+        let id: Int
+        let studios: Studios?
+        let nextAiringEpisode: Airing?
+        let relations: Relations?
+    }
+    /// A related entry: an anime, or the manga it came from (left out).
+    private struct Related: Decodable {
+        let type: String?
+        let media: NTVAnimeMedia
+        private enum Keys: String, CodingKey { case type }
+        init(from decoder: Decoder) throws {
+            type = try decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .type)
+            media = try NTVAnimeMedia(from: decoder)
+        }
+    }
 
     private static let session = NTVAuthenticatedSession.make(timeout: 15)
     private static func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

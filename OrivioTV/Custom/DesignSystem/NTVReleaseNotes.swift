@@ -24,6 +24,8 @@ struct NTVReleaseNotes: Sendable {
         "Animés en VOSTFR : voix originale (japonais, chinois ou coréen) et sous-titres français, si vous n’aviez pas changé ce réglage.",
         "Animés › Ma liste : Nouveaux épisodes montre en premier les animés suivis sortis dans la semaine, jusqu’à ce que vous les ouvriez.",
         "Données : une liste d’addons, de favoris TV, de collections ou de réglages illisible est mise de côté au lieu d’être remplacée par les valeurs par défaut.",
+        "Animés : la voix originale suit le pays de l’animé, chinois pour un animé chinois, coréen pour un coréen, japonais sinon.",
+        "Animés : la fiche montre le studio, la diffusion et le prochain épisode, et ouvre la saison précédente ou suivante.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
@@ -37,6 +39,7 @@ struct NTVReleaseNotes: Sendable {
         "Bibliothèque › Choisis pour moi : 12 affiches ; Retour depuis une fiche revient sur la même affiche ; un genre ne montre que ce genre.",
         "Série passée en VO à la main : l’épisode suivant reste en VO ; un animé démarre en VOSTFR.",
         "Animés › Ma liste : un animé suivi sorti cette semaine apparaît dans Nouveaux épisodes ; ouvert, il en sort.",
+        "Animés : un animé chinois ouvert depuis Animés démarre en chinois ; « Saison suivante » sur sa fiche ouvre la suite.",
         "Lecteur pendant un générique : Haut depuis la barre sélectionne Passer l’intro.",
         "Réglages : le défilement reste fluide et chaque texte se lit du canapé.",
         "Neige activée : elle reste derrière les affiches et l’Accueil reste fluide."

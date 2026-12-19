@@ -280,10 +280,12 @@ struct NTVAnimeView: View {
             } else if selectedEntryID == "featured" { featuredFocused = true }
             else { focus = selectedEntryID }
         }) { media in
-            NTVAnimeDetail(media: media) {
+            NTVAnimeDetail(media: media) { shown in
                 // Change tabs only after the cover actually closes. Otherwise
                 // tvOS can leave its focus environment attached to a stale tab.
-                pendingSearch = media.searchTitle
+                // The season on screen, which may be one reached from the page.
+                NTVAnimeLibrary.shared.noteSearch(title: shown.searchTitle, originalLanguage: shown.originalLanguage)
+                pendingSearch = shown.searchTitle
                 selection = nil
             }
         }
@@ -477,7 +479,7 @@ struct NTVAnimeView: View {
         guard !Task.isCancelled, opening?.id == media.id, profiles.activeProfileID == profile else { return }
         opening = nil
         if let item {
-            NTVAnimeLibrary.shared.remember(item, profile: profile)
+            NTVAnimeLibrary.shared.remember(item, profile: profile, originalLanguage: media.originalLanguage)
             onOpenItem(item)
         } else { selection = media }
     }
@@ -619,28 +621,56 @@ private struct NTVAnimeCard: View, Equatable {
 
 private struct NTVAnimeDetail: View {
     @Environment(\.dismiss) private var dismiss
-    let media: NTVAnimeMedia
-    let search: () -> Void
+    /// The season on screen: the one opened, or one reached from it.
+    @State private var media: NTVAnimeMedia
+    let search: (NTVAnimeMedia) -> Void
+    @State private var details: NTVAnimeDetails?
     @FocusState private var searchFocused: Bool
     @ObservedObject private var follows = NTVAnimeFollows.shared
     @EnvironmentObject private var profiles: ProfileStore
     @State private var followError = false
+
+    init(media: NTVAnimeMedia, search: @escaping (NTVAnimeMedia) -> Void) {
+        _media = State(initialValue: media)
+        self.search = search
+    }
+
+    /// What the title is, on one quiet line: the next episode is the one
+    /// fact worth full contrast.
+    private var facts: String {
+        [media.formatLabel == "Animé" ? nil : media.formatLabel, media.episodesLabel, media.statusLabel,
+         details?.studio, media.originLabel].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 60) {
             RemoteImage(url: media.artwork, maxDimension: 900)
                 .frame(width: 380, height: 570).clipShape(RoundedRectangle(cornerRadius: 24))
-            VStack(alignment: .leading, spacing: 30) {
-                Text(media.displayTitle).font(.system(size: 46, weight: .semibold)).lineLimit(3)
+                .id(media.id)
+            VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(media.displayTitle).font(.system(size: 46, weight: .semibold)).lineLimit(2)
+                        .accessibilityIdentifier("ntv.anime.detail.title")
+                    if !facts.isEmpty {
+                        Text(facts).font(.system(size: 25)).foregroundStyle(NTVDesign.textSecondary).lineLimit(1)
+                            .accessibilityIdentifier("ntv.anime.detail.facts")
+                    }
+                }
+                if let episode = details?.nextEpisode, let date = details?.nextAiringAt, date > Date() {
+                    Label(NTVAnimeDetails.nextEpisodeLabel(episode: episode, at: date), systemImage: "calendar")
+                        .font(.system(size: 27, weight: .medium))
+                        .accessibilityLabel("Prochain épisode : " + NTVAnimeDetails.nextEpisodeLabel(episode: episode, at: date))
+                        .accessibilityIdentifier("ntv.anime.detail.next")
+                }
                 // Nothing in it takes the selection, so tvOS could not scroll it:
                 // a long summary was cut mid-line. End it cleanly instead.
                 Text(verbatim: media.summary).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
-                    .lineLimit(7)
-                HStack(spacing: 24) {
-                    Button("Chercher dans mes addons", action: search)
-                        .buttonStyle(NTVActionButtonStyle(capsule: true)).focused($searchFocused)
-                        .accessibilityIdentifier("ntv.anime.searchSources")
-                    Button("Retour") { dismiss() }.buttonStyle(NTVActionButtonStyle(capsule: true))
-                }
+                    .lineLimit(details?.previous != nil || details?.next != nil ? 5 : 6)
+                // The one way on: Menu on the remote closes the page, so no
+                // « Retour » button competes with it.
+                Button("Chercher dans mes addons") { search(media) }
+                    .buttonStyle(NTVActionButtonStyle(prominent: true, capsule: true)).focused($searchFocused)
+                    .accessibilityIdentifier("ntv.anime.searchSources")
                 Button {
                     followError = !follows.toggle(media, profile: profiles.activeProfileID)
                 } label: {
@@ -653,8 +683,19 @@ private struct NTVAnimeDetail: View {
                     Text("Impossible de modifier la liste. Elle peut contenir jusqu’à 200 animés.")
                         .font(.system(size: 25)).foregroundStyle(NTVDesign.textSecondary)
                 }
+                if details?.previous != nil || details?.next != nil {
+                    HStack(spacing: 24) {
+                        if let previous = details?.previous {
+                            seasonButton(previous, label: "Saison précédente", icon: "chevron.left", id: "ntv.anime.prequel")
+                        }
+                        if let next = details?.next {
+                            seasonButton(next, label: "Saison suivante", icon: "chevron.right", id: "ntv.anime.sequel")
+                        }
+                    }
+                }
                 Text("Métadonnées AniList").font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(90)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -664,5 +705,41 @@ private struct NTVAnimeDetail: View {
         .accessibilityIdentifier("ntv.anime.detail")
         .defaultFocus($searchFocused, true)
         .onExitCommand { dismiss() }
+        .task(id: media.id) {
+            details = nil
+            let loaded = await Self.loadDetails(media)
+            guard !Task.isCancelled else { return }
+            details = loaded
+        }
+    }
+
+    /// Opens that season in place. The pressed button may not exist on the
+    /// new page (no season after the last one), so the selection moves to the
+    /// search action, which is always there.
+    private func seasonButton(_ target: NTVAnimeMedia, label: String, icon: String, id: String) -> some View {
+        Button {
+            media = target
+            followError = false
+            searchFocused = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                Text(label)
+                // Inherits the style's colour, dark once focused.
+                Text(verbatim: target.displayTitle).opacity(0.72)
+            }
+            .lineLimit(1)
+        }
+        .buttonStyle(NTVActionButtonStyle(capsule: true))
+        .accessibilityLabel("\(label) : \(target.displayTitle)")
+        .accessibilityIdentifier(id)
+    }
+
+    /// Nil when AniList cannot answer: the page keeps what the list knew.
+    private static func loadDetails(_ media: NTVAnimeMedia) async -> NTVAnimeDetails? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvAnimeFixture") { return NTVAnimeFixture.details(for: media) }
+        #endif
+        return try? await NTVAnimeService.shared.details(id: media.id)
     }
 }

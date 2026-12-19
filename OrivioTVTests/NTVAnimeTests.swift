@@ -834,6 +834,88 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertEqual(PlayerViewModel.audioPreferenceOrder(remembered: "ja", setting: "fr").first?.why,
                        "remembered for this title")
     }
+
+    // Voix originale: the anime's own country decides which voice leads.
+    func testTheOriginalVoiceFollowsTheAnimesCountry() throws {
+        func origin(_ country: String) throws -> String? {
+            try JSONDecoder().decode(NTVAnimeMedia.self, from: Data(
+                "{\"id\":1,\"title\":{\"romaji\":\"A\"},\"isAdult\":false,\"countryOfOrigin\":\"\(country)\"}".utf8)).originalLanguage
+        }
+        XCTAssertEqual(try origin("JP"), "ja")
+        XCTAssertEqual(try origin("CN"), "zh")
+        XCTAssertEqual(try origin("TW"), "zh")
+        XCTAssertEqual(try origin("KR"), "ko")
+        XCTAssertNil(try origin("US"))
+        func order(_ remembered: String?, _ setting: String, _ original: String?) -> [String] {
+            PlayerViewModel.audioPreferenceOrder(remembered: remembered, setting: setting, original: original).map(\.language)
+        }
+        XCTAssertEqual(order(nil, "orig", "zh"), ["zh", "orig"], "A donghua asks for Chinese first, any original voice after.")
+        XCTAssertEqual(order(nil, "orig", "ja"), ["ja", "orig"], "A Japanese anime with a Chinese dub stays Japanese.")
+        XCTAssertEqual(order(nil, "orig", nil), ["orig"], "Unknown country: as before.")
+        XCTAssertEqual(order("ja", "orig", "ja"), ["ja", "orig"], "One language, asked once.")
+        XCTAssertEqual(order("fr", "orig", "ko"), ["fr", "ko", "orig"], "The series' own choice still leads.")
+        XCTAssertEqual(order(nil, "fr", "zh"), ["fr"], "Only « Voix originale » follows the country.")
+        let payload = try XCTUnwrap(String(data: try NTVAnimeService.payload(for: .season(year: 2026, name: "FALL")), encoding: .utf8))
+        XCTAssertTrue(payload.contains("countryOfOrigin") && payload.contains("status"))
+    }
+
+    @MainActor
+    func testTheOriginStaysPerProfileAndFollowsTheSearchStartedFromTheAnime() throws {
+        let suite = "ntv.anime.origin.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let item = MetaItem(id: "tt123", type: "series", name: "Donghua")
+        let store = NTVAnimeLibrary(defaults: defaults)
+        XCTAssertNil(store.originalLanguage(for: item, profile: 1))
+        store.remember(item, profile: 1, originalLanguage: "zh")
+        XCTAssertEqual(store.originalLanguage(for: item, profile: 1), "zh")
+        XCTAssertEqual(NTVAnimeLibrary(defaults: defaults).originalLanguage(
+            for: MetaItem(id: "tt123", type: "tv", name: "Autre nom"), profile: 1), "zh", "Kept across launches.")
+        XCTAssertNil(store.originalLanguage(for: item, profile: 2))
+        store.remember(item, profile: 1, originalLanguage: "fr")
+        XCTAssertEqual(store.originalLanguage(for: item, profile: 1), "zh", "Only Japanese, Chinese or Korean.")
+        XCTAssertFalse(String(describing: defaults.dictionaryRepresentation()).contains("tt123"), "Digests only.")
+        store.noteSearch(title: "Link Click", originalLanguage: "zh")
+        XCTAssertEqual(store.originalLanguage(searchedFor: "Link Click"), "zh")
+        XCTAssertNil(store.originalLanguage(searchedFor: "Autre titre"))
+    }
+
+    func testTheDetailsAskTheTitlesIdAndKeepOnlyTheAnimeSeasonsAround() throws {
+        let payload = try XCTUnwrap(String(data: try NTVAnimeService.detailsPayload(id: 42), encoding: .utf8))
+        XCTAssertTrue(payload.contains("\"id\":42") && payload.contains("relations") && payload.contains("nextAiringEpisode"))
+        XCTAssertThrowsError(try NTVAnimeService.detailsPayload(id: 0))
+        func edge(_ kind: String, _ type: String, _ id: Int) -> String {
+            let node = media(id).dropLast() + ",\"type\":\"\(type)\"}"
+            return "{\"relationType\":\"\(kind)\",\"node\":\(node)}"
+        }
+        let body = "{\"data\":{\"Media\":{\"id\":42,\"studios\":{\"nodes\":[{\"name\":\" MAPPA \"}]},"
+            + "\"nextAiringEpisode\":{\"episode\":10,\"airingAt\":2000000000},\"relations\":{\"edges\":["
+            + [edge("ADAPTATION", "MANGA", 5), edge("SEQUEL", "MANGA", 6), edge("PREQUEL", "ANIME", 7),
+               edge("SEQUEL", "ANIME", 8)].joined(separator: ",") + "]}}}}"
+        let details = try NTVAnimeService.decodeDetails(Data(body.utf8), id: 42)
+        XCTAssertEqual(details.studio, "MAPPA")
+        XCTAssertEqual(details.nextEpisode, 10)
+        XCTAssertEqual(details.nextAiringAt, Date(timeIntervalSince1970: 2_000_000_000))
+        XCTAssertEqual(details.previous?.id, 7)
+        XCTAssertEqual(details.next?.id, 8, "The manga sequel is left out.")
+        XCTAssertThrowsError(try NTVAnimeService.decodeDetails(Data(body.utf8), id: 43), "Another title's answer is refused.")
+    }
+
+    func testTheNextEpisodeSaysTheShortestClearDay() throws {
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 10)))
+        func at(_ day: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 17, minute: 30)))
+        }
+        func label(_ day: Int) throws -> String {
+            NTVAnimeDetails.nextEpisodeLabel(episode: 10, at: try at(day), now: now, calendar: calendar)
+        }
+        XCTAssertEqual(try label(19), "Épisode 10 · aujourd’hui à 17:30")
+        XCTAssertEqual(try label(20), "Épisode 10 · demain à 17:30")
+        XCTAssertEqual(try label(22), "Épisode 10 · mardi à 17:30")
+        let far = try label(29)
+        XCTAssertTrue(far.hasPrefix("Épisode 10 · mardi") && far.contains("29 décembre") && far.hasSuffix("à 17:30"), far)
+    }
 }
 
 private final class NTVAnimeOversizedDefaults: UserDefaults, @unchecked Sendable {

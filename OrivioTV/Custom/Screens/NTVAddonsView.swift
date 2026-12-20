@@ -11,7 +11,7 @@ struct NTVAddonsView: View {
     @State private var pendingRemoval: InstalledAddon?
 
     private enum Presentation: String, Identifiable {
-        case phone, management
+        case phone, management, export
         var id: String { rawValue }
     }
 
@@ -41,6 +41,16 @@ struct NTVAddonsView: View {
                         .buttonStyle(NTVActionButtonStyle())
                         .focused($focusedAction, equals: "management")
                         .accessibilityIdentifier("ntv.addons.manage")
+
+                        // nTV: hands the links to another device (Fire TV) through the phone.
+                        if !NTVAddonExport.links(from: addons.addons).isEmpty {
+                            Button { open(.export) } label: {
+                                Label("Exporter mes addons", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(NTVActionButtonStyle())
+                            .focused($focusedAction, equals: "export")
+                            .accessibilityIdentifier("ntv.addons.export")
+                        }
                     }
                     .focusSection()
 
@@ -111,6 +121,8 @@ struct NTVAddonsView: View {
                         .accessibilityIdentifier("ntv.addons.manage.screen")
                 }
                 .onExitCommand { presentation = nil }
+            case .export:
+                NTVAddonExportView(addons: addons.addons) { presentation = nil }
             }
         }
         .alert("Retirer cet addon ?",

@@ -155,6 +155,7 @@ if ((test_pipeline[0] == 0 && test_pipeline[1] == 0)); then
     -only-testing:OrivioTVTests/NTVTwitchTests \
     -only-testing:OrivioTVTests/NTVSecurityTests \
     -only-testing:OrivioTVTests/NTVAddonPayloadTests \
+    -only-testing:OrivioTVTests/NTVAddonExportTests \
     -only-testing:OrivioTVTests/NTVPerformanceTests \
     -only-testing:OrivioTVTests/NTVArtworkTests \
     -only-testing:OrivioTVTests/NTVTopShelfTests \

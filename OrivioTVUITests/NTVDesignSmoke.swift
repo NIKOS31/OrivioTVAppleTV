@@ -3405,6 +3405,25 @@ final class NTVDesignSmoke: XCTestCase {
         XCTAssertTrue(app.staticTexts["ntv.addons.heading"].waitForExistence(timeout: 8))
         XCTAssertTrue(focused(management, timeout: 5))
 
+        // Export: a warning comes before the codes, which may carry service keys.
+        let export = app.buttons["ntv.addons.export"]
+        let code = app.descendants(matching: .any)["ntv.addons.export.code"].firstMatch
+        remote.press(.right)
+        XCTAssertTrue(focused(export, timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(focused(app.buttons["ntv.addons.export.reveal"], timeout: 8), "The warning comes first, its button focused.")
+        XCTAssertFalse(code.exists, "No code before the warning is accepted.")
+        capture("ntv-addons-export-warning")
+        remote.press(.select)
+        XCTAssertTrue(code.waitForExistence(timeout: 8))
+        XCTAssertTrue(focused(app.buttons["ntv.addons.export.done"], timeout: 5))
+        capture("ntv-addons-export-code")
+        remote.press(.menu)
+        XCTAssertTrue(app.staticTexts["ntv.addons.heading"].waitForExistence(timeout: 8))
+        XCTAssertTrue(focused(export, timeout: 5), "Closing the export must restore its button.")
+        remote.press(.left)
+        XCTAssertTrue(focused(management, timeout: 5))
+
         let focusedRow = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND hasFocus == true", "ntv.addon.row.")).firstMatch
         for _ in 0..<4 {

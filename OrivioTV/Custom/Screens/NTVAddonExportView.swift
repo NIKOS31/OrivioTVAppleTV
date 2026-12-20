@@ -88,9 +88,9 @@ struct NTVAddonExportView: View {
 
     private var warning: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("\(links.count) addon\(links.count > 1 ? "s" : "") à transférer vers un autre appareil, par l’appareil photo de votre téléphone.")
+            Text("\(links.count) addon\(links.count > 1 ? "s" : "") à transférer avec votre téléphone.")
                 .font(.system(size: 27))
-            Text("Ces liens peuvent contenir vos clés de service. Affichez les codes seulement quand personne d’autre ne regarde l’écran, et effacez le texte de votre téléphone une fois collé.")
+            Text("Ces liens peuvent contenir vos clés de service : affichez les codes à l’abri des regards.")
                 .font(.system(size: 25))
                 .foregroundStyle(NTVDesign.textSecondary)
                 .frame(maxWidth: 1200, alignment: .leading)
@@ -125,10 +125,7 @@ struct NTVAddonExportView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text(all.count > 1 ? "Code \(current + 1) sur \(all.count)" : "Un seul code")
                     .font(.system(size: 30, weight: .semibold))
-                Text("\(all[current].count) addon\(all[current].count > 1 ? "s" : "") dans ce code.")
-                    .font(.system(size: 25))
-                    .foregroundStyle(NTVDesign.textSecondary)
-                Text("1. Scannez le code avec l’appareil photo de votre téléphone et copiez le texte.\n2. Sur l’autre appareil, ouvrez Addons, puis « Gérer depuis le téléphone ».\n3. Collez le texte dans « Coller plusieurs addons ».")
+                Text("1. Scannez le code et copiez le texte.\n2. Sur l’autre appareil : Addons, « Gérer depuis le téléphone ».\n3. Collez dans « Coller plusieurs addons ».")
                     .font(.system(size: 25))
                     .frame(maxWidth: 760, alignment: .leading)
                 HStack(spacing: 24) {

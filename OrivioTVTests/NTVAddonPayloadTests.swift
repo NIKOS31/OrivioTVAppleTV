@@ -212,6 +212,7 @@ final class NTVAddonPayloadTests: XCTestCase {
         let saved = try XCTUnwrap(secure.data(forKey: key))
         XCTAssertEqual(AddonManager.decodeList(saved)?.count, manager.addons.count)
     }
+
     /// The Keychain can refuse a read for a moment while the list is intact.
     /// Neither the defaults nor a change made meanwhile may write over it.
     @MainActor
@@ -245,7 +246,8 @@ final class NTVAddonPayloadTests: XCTestCase {
         XCTAssertFalse(manager.listUnreadable)
         XCTAssertEqual(manager.addons.first?.manifestURL, mine)
         XCTAssertTrue(manager.addons.contains { $0.manifestURL == new })
-        let written = try XCTUnwrap(secure.data(forKey: key).flatMap(AddonManager.decodeList))
+        let stored = try XCTUnwrap(secure.data(forKey: key))
+        let written = try XCTUnwrap(AddonManager.decodeList(stored))
         XCTAssertTrue(written.contains { $0.manifestURL == mine } && written.contains { $0.manifestURL == new })
     }
 }

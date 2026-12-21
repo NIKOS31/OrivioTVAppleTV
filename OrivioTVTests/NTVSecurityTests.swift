@@ -98,6 +98,27 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertEqual(prefs.data(forKey: key), Data("new-configuration".utf8))
     }
 
+    /// Once a value lives in the Keychain no old copy is left behind, and a
+    /// failed read used to look like "nothing saved".
+    func testAFailedReadIsToldApartFromNothingSaved() {
+        let defaults = UserDefaults(suiteName: "ntv.audit." + UUID().uuidString)!
+        let secrets = MemorySecretStorage()
+        let prefs = NTVSecurePreferences(defaults: defaults, secrets: secrets)
+        let key = "orivio.addons.v1.p2", saved = Data("configured-addon-fixture".utf8)
+        XCTAssertNil(prefs.data(forKey: key))
+        XCTAssertNil(prefs.readFailure(forKey: key), "Nothing saved is not a failure.")
+        XCTAssertTrue(prefs.set(saved, forKey: key))
+        secrets.failRead = true
+        XCTAssertNil(prefs.data(forKey: key))
+        XCTAssertEqual(prefs.readFailure(forKey: key), .refused)
+        secrets.failRead = false; secrets.corruptRead = true
+        XCTAssertNil(prefs.data(forKey: key))
+        XCTAssertEqual(prefs.readFailure(forKey: key), .damaged)
+        secrets.corruptRead = false
+        XCTAssertEqual(prefs.data(forKey: key), saved)
+        XCTAssertNil(prefs.readFailure(forKey: key))
+    }
+
     func testConcurrentMigrationCannotOverwriteANewerConfiguredValue() {
         let defaults = UserDefaults(suiteName: "ntv.audit." + UUID().uuidString)!
         let storage = GatedMigrationStorage()
@@ -895,8 +916,9 @@ private final class GatedMigrationStorage: NTVSecretStorage {
 
 private final class MemorySecretStorage: NTVSecretStorage {
     var values: [String: Data] = [:]
-    var failWrite = false, failDelete = false, corruptRead = false
+    var failWrite = false, failDelete = false, corruptRead = false, failRead = false
     func read(_ key: String) throws -> Data? {
+        if failRead { throw NTVKeychainStorage.StorageError.unavailable }
         guard let data = values[key] else { return nil }
         return corruptRead ? Data("corrupted-fixture".utf8) : data
     }

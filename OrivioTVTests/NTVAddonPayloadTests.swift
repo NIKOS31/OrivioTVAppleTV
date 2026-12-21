@@ -212,4 +212,40 @@ final class NTVAddonPayloadTests: XCTestCase {
         let saved = try XCTUnwrap(secure.data(forKey: key))
         XCTAssertEqual(AddonManager.decodeList(saved)?.count, manager.addons.count)
     }
+    /// The Keychain can refuse a read for a moment while the list is intact.
+    /// Neither the defaults nor a change made meanwhile may write over it.
+    @MainActor
+    func testAListTheKeychainRefusedComesBackWithWhatWasAddedMeanwhile() async throws {
+        let profile = UserDefaults.standard.object(forKey: "orivio.profiles.active") as? Int ?? 1
+        let key = ProfileScopedDefaults.writeKey("orivio.addons.v1", feature: AddonManager.feature, profile)
+        let secure = NTVSecurePreferences.standard
+        let original = secure.object(forKey: key)
+        defer {
+            secure.refusedReadsForTests = []
+            if let original { secure.set(original, forKey: key) } else { secure.removeObject(forKey: key) }
+        }
+        let mine = "https://mine.invalid/manifest.json", new = "https://new.invalid/manifest.json"
+        let saved = try JSONEncoder().encode([
+            InstalledAddon(manifestURL: mine, manifest: AddonManifest.placeholder(manifestURL: mine))
+        ])
+        XCTAssertTrue(secure.set(saved, forKey: key))
+
+        secure.refusedReadsForTests = [key]
+        let manager = AddonManager(startRefresh: false, manifestLoader: { _ in throw URLError(.notConnectedToInternet) })
+        XCTAssertTrue(manager.listUnreadable)
+        XCTAssertFalse(manager.addons.contains { $0.manifestURL == mine })
+        let added = await manager.applyRemote(addons: [.init(manifestURL: new, enabled: true)])
+        XCTAssertEqual(added, 1)
+        XCTAssertTrue(manager.listUnreadable, "Still refused: nothing is written yet.")
+        XCTAssertFalse(manager.confirmListForPush(), "The defaults never replace the account's list.")
+
+        secure.refusedReadsForTests = []
+        XCTAssertEqual(secure.data(forKey: key), saved, "The saved list was never written over.")
+        XCTAssertTrue(manager.confirmListForPush())
+        XCTAssertFalse(manager.listUnreadable)
+        XCTAssertEqual(manager.addons.first?.manifestURL, mine)
+        XCTAssertTrue(manager.addons.contains { $0.manifestURL == new })
+        let written = try XCTUnwrap(secure.data(forKey: key).flatMap(AddonManager.decodeList))
+        XCTAssertTrue(written.contains { $0.manifestURL == mine } && written.contains { $0.manifestURL == new })
+    }
 }

@@ -750,6 +750,11 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: true), NTVSpoilerGuard.hiddenSummary)
         XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: false), "Hank tombe.")
         XCTAssertNil(NTVSpoilerGuard.summary("  ", protected: true), "No notice for an episode without a summary.")
+        let episode = MetaVideo(id: "e", title: "La mort de Hank", season: 5, episode: 14)
+        XCTAssertEqual(NTVSpoilerGuard.episodeLine(episode, protected: true), "S5:E14")
+        XCTAssertEqual(NTVSpoilerGuard.episodeLine(episode, protected: false), "S5:E14 · La mort de Hank")
+        let unnumbered = MetaVideo(id: "u", title: "Bande-annonce", season: nil, episode: nil)
+        XCTAssertEqual(NTVSpoilerGuard.episodeLine(unnumbered, protected: true), "Bande-annonce", "Never an empty line.")
         XCTAssertTrue(HomePresentationSnapshot().hideUnwatchedEpisodeText, "The anti-spoiler is on by default.")
     }
 

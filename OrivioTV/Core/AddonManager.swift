@@ -423,6 +423,7 @@ final class AddonManager: ObservableObject {
         suppressChange = false
         missedLocalChangeWhileSuppressed = false
         addons.removeAll()
+        listUnreadable = false
         NTVSecurePreferences.standard.removeObject(forKey: Self.storageKey)
         for id in 1...ProfileStore.maxProfiles {
             NTVSecurePreferences.standard.removeObject(forKey: Self.storageKey + ".p\(id)")
@@ -701,25 +702,88 @@ final class AddonManager: ObservableObject {
     /// key; a deliberate change (install, remove, reorder, toggle, an account
     /// list arriving) is real new state and does write. Same rule as
     /// `ProfileStore.listBlobUnreadable`.
+    ///
+    /// A REFUSED read is different from damaged bytes: the list is intact and
+    /// will read again, so nothing writes over it, not even a deliberate
+    /// change; `recoverSavedList` brings it back with what was added meanwhile.
     private(set) var listUnreadable = false
+
+    private enum SavedList { case none, refused, damaged(Data?), list([InstalledAddon]) }
+
+    private func savedList() -> SavedList {
+        let key = ProfileScopedDefaults.writeKey(Self.storageKey, feature: Self.feature, profileID)
+        let data = ProfileScopedDefaults.data(Self.storageKey, feature: Self.feature, profileID)
+        // Asked even when `data` is there: for the primary profile it can be
+        // the OLD device-wide list, standing in for one the Keychain refused.
+        let secure = NTVSecurePreferences.standard
+        let failure = secure.readFailure(forKey: key)
+            ?? (data == nil && profileID == 1 ? secure.readFailure(forKey: Self.storageKey) : nil)
+        switch failure {
+        case .refused: return .refused
+        case .damaged: return .damaged(nil)
+        case nil: break
+        }
+        guard let data else { return .none }
+        guard let list = Self.decodeList(data) else { return .damaged(data) }
+        return .list(list)
+    }
+
+    /// Reads a refused list again. Add-ons installed meanwhile join it; the
+    /// defaults that stood in for it do not.
+    @discardableResult
+    func recoverSavedList() -> Bool {
+        guard listUnreadable, case .list(let stored) = savedList() else { return false }
+        listUnreadable = false
+        let known = Set(stored.map(\.baseURL))
+        let added = addons.filter {
+            !known.contains($0.baseURL) && !Self.defaultManifestURLs.contains($0.manifestURL)
+        }
+        addons = stored + added
+        if !added.isEmpty { save() }
+        ensureDefaults()
+        return true
+    }
+
+    /// Both accounts REPLACE their whole list with the one sent, so the
+    /// defaults standing in for an unread list must not leave this device.
+    func confirmListForPush() -> Bool {
+        !listUnreadable || recoverSavedList()
+    }
+
+    /// The Keychain can refuse a read for a moment, right after a restart for
+    /// instance: ask again rather than show the defaults until the next launch.
+    private func retryRefusedList() {
+        let epoch = scopeEpoch
+        Task { @MainActor [weak self] in
+            for seconds: UInt64 in [1, 2, 5, 10, 30, 60] {
+                try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+                guard let self, self.scopeEpoch == epoch, self.listUnreadable else { return }
+                if self.recoverSavedList() { return }
+            }
+        }
+    }
 
     private func load() {
         // Separate mode: this profile's own list; only the PRIMARY profile
         // falls back to the legacy device-wide list (Trakt-switch semantics —
         // other profiles start fresh with the defaults). Shared mode: the
         // legacy list IS the list.
-        let key = ProfileScopedDefaults.writeKey(Self.storageKey, feature: Self.feature, profileID)
-        guard let data = ProfileScopedDefaults.data(Self.storageKey, feature: Self.feature, profileID) else {
-            listUnreadable = NTVSecurePreferences.standard.readFailed(forKey: key)
-            return
-        }
-        guard let decoded = Self.decodeList(data) else {
-            UnreadableBlobGuard.preserve(data, key: key)
+        switch savedList() {
+        case .none:
+            listUnreadable = false
+        case .refused:
             listUnreadable = true
-            return
+            retryRefusedList()
+        case .damaged(let data):
+            if let data {
+                let key = ProfileScopedDefaults.writeKey(Self.storageKey, feature: Self.feature, profileID)
+                UnreadableBlobGuard.preserve(data, key: key)
+            }
+            listUnreadable = true
+        case .list(let saved):
+            listUnreadable = false
+            addons = saved
         }
-        listUnreadable = false
-        addons = decoded
     }
 
     static func decodeList(_ stored: Data) -> [InstalledAddon]? {
@@ -728,8 +792,13 @@ final class AddonManager: ObservableObject {
 
     /// `deliberate`: the viewer's own change, or the account's list.
     private func save(deliberate: Bool = false) {
-        if deliberate { listUnreadable = false }
-        guard !listUnreadable else { return }
+        if listUnreadable {
+            guard deliberate else { return }
+            if !recoverSavedList() {
+                if case .refused = savedList() { return }
+                listUnreadable = false
+            }
+        }
         guard let data = try? JSONEncoder().encode(addons) else { return }
         NTVSecurePreferences.standard.set(
             Self.deflated(data),

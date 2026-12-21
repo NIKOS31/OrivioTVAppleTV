@@ -1411,6 +1411,8 @@ final class OrivioSyncManager: ObservableObject {
             )
             return
         }
+        // Stays dirty: the next sync sends the list once it reads again.
+        guard addonManager.confirmListForPush() else { return }
         let entries: [[String: Any]] = addonManager.addons.enumerated().map { index, addon in
             var obj: [String: Any] = [
                 "url": addon.manifestURL,

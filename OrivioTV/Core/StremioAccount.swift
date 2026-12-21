@@ -738,12 +738,13 @@ enum StremioSync {
         // which `setAddonCollection` sends as-is) and only resolved manifests
         // (placeholders are dropped from the payload). A sorted set of URLs
         // missed a reorder and a placeholder that resolved after its push.
+        let addonsConfirmed = addonManager.confirmListForPush()
         let addonSignature = addonManager.addons
             .filter { !$0.manifest.isPlaceholder }
             .map(\.manifestURL)
             .joined(separator: "\n")
         var addonsSent = false
-        if addonSignature != lastPushedAddonSignature,
+        if addonsConfirmed, addonSignature != lastPushedAddonSignature,
            mayPushAddons(addonManager.addons, pulled: pulledAddons) {
             do {
                 try await StremioAccountService.setAddonCollection(authKey: authKey, addons: addonManager.addons)

@@ -10667,14 +10667,6 @@ final class PlayerViewModel: ObservableObject {
         resetNativeDV()
     }
 
-    /// The next-episode line shown on the Up Next / Still Watching cards.
-    var upNextLine: String? {
-        guard let ep = upNextEpisode else { return nil }
-        var line = ep.seasonEpisodeCode
-        if let title = ep.properTitle { line += " · \(title)" }
-        return line
-    }
-
     // MARK: - Display helpers
 
     var displayTitle: String { meta.name }

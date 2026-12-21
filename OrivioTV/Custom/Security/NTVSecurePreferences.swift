@@ -55,6 +55,13 @@ final class NTVSecurePreferences: @unchecked Sendable {
     // Ordinary preferences never take this lock. UserDefaults is thread-safe.
     private let privateLock = NSRecursiveLock()
     private var failedLegacyKeys: Set<String> = []
+    /// Why a value could not be read, as opposed to nothing being saved.
+    enum ReadFailure { case refused, damaged }
+    private var readFailures: [String: ReadFailure] = [:]
+    #if DEBUG
+    /// Keys the tests make the Keychain refuse to read.
+    var refusedReadsForTests: Set<String> = []
+    #endif
     init(defaults: UserDefaults, secrets: any NTVSecretStorage) {
         self.defaults = defaults
         self.secrets = secrets
@@ -92,33 +99,36 @@ final class NTVSecurePreferences: @unchecked Sendable {
         privateLock.lock(); defer { privateLock.unlock() }
         guard !defaults.bool(forKey: revocationKey(key)) else { return nil }
         do {
+            #if DEBUG
+            if refusedReadsForTests.contains(key) { throw NTVKeychainStorage.StorageError.unavailable }
+            #endif
             if let data = try secrets.read(key) {
-                guard let value = try decode(data) else { markFailedLegacy(key); return nil }
+                guard let value = try? decode(data) else { markFailed(key, .damaged); return nil }
                 removeLegacyCopies(key)
-                failedLegacyKeys.remove(key)
+                clearFailure(key)
                 return value
             }
-            guard let legacy = legacyValue(key) else { return nil }
+            guard let legacy = legacyValue(key) else { clearFailure(key); return nil }
             let data = try encode(legacy)
             try secrets.write(data, key: key)
-            guard try secrets.read(key) == data else { markFailedLegacy(key); return nil }
+            guard try secrets.read(key) == data else { markFailed(key, .refused); return nil }
             removeLegacyCopies(key)
-            failedLegacyKeys.remove(key)
+            clearFailure(key)
             return legacy
         } catch {
-            markFailedLegacy(key)
+            markFailed(key, .refused)
             // Never fall back to plaintext after a secure-storage failure.
             NSLog("[nTV Security] secure storage unavailable")
             return nil
         }
     }
     func data(forKey key: String) -> Data? { object(forKey: key) as? Data }
-    /// Whether the last read of `key` failed (the Keychain refused it, or its
-    /// bytes did not decode), as opposed to finding nothing saved.
-    func readFailed(forKey key: String) -> Bool {
-        guard Self.isPrivate(key) else { return false }
+    /// Why the last read of `key` failed: the Keychain refused it, or its
+    /// bytes did not decode. nil when it was read, or when nothing is saved.
+    func readFailure(forKey key: String) -> ReadFailure? {
+        guard Self.isPrivate(key) else { return nil }
         privateLock.lock(); defer { privateLock.unlock() }
-        return failedLegacyKeys.contains(key)
+        return readFailures[key]
     }
     func string(forKey key: String) -> String? { object(forKey: key) as? String }
     func bool(forKey key: String) -> Bool { (object(forKey: key) as? Bool) ?? false }
@@ -138,6 +148,7 @@ final class NTVSecurePreferences: @unchecked Sendable {
             guard try secrets.read(key) == data else { return false }
             removeLegacyCopies(key)
             defaults.removeObject(forKey: revocationKey(key))
+            clearFailure(key)
             return true
         } catch {
             NSLog("[nTV Security] secure storage unavailable")
@@ -151,13 +162,20 @@ final class NTVSecurePreferences: @unchecked Sendable {
         // A failed Keychain deletion must never resurrect a signed-out session.
         defaults.set(true, forKey: revocationKey(key))
         removeLegacyCopies(key)
-        failedLegacyKeys.remove(key)
+        clearFailure(key)
         do { try secrets.remove(key); return true }
         catch { NSLog("[nTV Security] secure deletion pending"); return false }
     }
 
-    private func markFailedLegacy(_ key: String) {
+    /// Every failure is remembered, not only the ones with an old copy still in
+    /// the preferences: once a value lives in the Keychain, that copy is gone.
+    private func markFailed(_ key: String, _ failure: ReadFailure) {
+        readFailures[key] = failure
         if legacyValue(key) != nil { failedLegacyKeys.insert(key) }
+    }
+    private func clearFailure(_ key: String) {
+        readFailures[key] = nil
+        failedLegacyKeys.remove(key)
     }
 
     /// Include profiles that are not currently selected. The caller runs this

@@ -1624,6 +1624,8 @@ final class PlayerViewModel: ObservableObject {
             // cancels and respawns its 500ms debounce on every call — the same
             // churn the `isBuffering` didSet guards against for the same reason.
             guard oldValue != pauseIntent else { return }
+            // The play button shows the intent (see `pausesOnPress`).
+            objectWillChange.send()
             if oldValue, !pauseIntent { updateStallWatchdog() }
             // The spinner is gated on intent too (see updateBufferSpinner), and
             // `isBuffering` may not transition again to drive it: pausing must
@@ -1929,6 +1931,13 @@ final class PlayerViewModel: ObservableObject {
     /// stream is advancing or frozen — see the `onTime` handler.
     private var dvLastTickTime: Double = -1
 
+    /// Whether the film RAN between two ticks. A forward seek moves the time
+    /// while the clock is held for the refill: read as progress, that took the
+    /// spinner down and disarmed the stall watchdog over a frozen picture.
+    nonisolated static func dvClockRan(from last: Double, to now: Double, playing: Bool) -> Bool {
+        playing && now > last + 0.01
+    }
+
     /// Probe the header; if the file rides the direct sample engine, start it
     /// and skip the FFmpeg pipeline entirely. Anything else falls back to the
     /// normal engine path.
@@ -2182,7 +2191,8 @@ final class PlayerViewModel: ObservableObject {
                 // spinner, and no failover — for as long as the stream stayed
                 // dead. Only an advancing clock clears it now; the normal case
                 // clears on the very next tick exactly as before.
-                let advanced = seconds > self.dvLastTickTime + 0.01
+                let moved = seconds > self.dvLastTickTime + 0.01
+                let advanced = Self.dvClockRan(from: self.dvLastTickTime, to: seconds, playing: playing)
                 self.dvLastTickTime = seconds
                 // Guarded: @Published publishes on every assignment, so an
                 // unconditional write here re-rendered every VM observer at
@@ -2230,7 +2240,7 @@ final class PlayerViewModel: ObservableObject {
                 // "winning" against another device's real progress (the merge
                 // guard reads timestamps) and re-pushed its stale position as
                 // the account's newest every thirty seconds.
-                if advanced { self.saveProgressThrottled() }
+                if moved { self.saveProgressThrottled() }
                 self.updateSkipIntro()
                 // The Up Next card has to arm from the TICK, like the KSPlayer
                 // and VLC paths do — armed only from `onEnded`, a DV session's
@@ -6154,6 +6164,23 @@ final class PlayerViewModel: ObservableObject {
         return AVDisplayCriteria(refreshRate: rate, videoDynamicRange: r.rawValue)
     }
 
+    /// What ⏯ does now, and so what the play button must show. After a seek
+    /// the engine holds the picture for its refill: the button used to show
+    /// « Lecture » there, and pressing it paused the film for good.
+    var pausesOnPress: Bool {
+        Self.pausesOnPress(playing: isPlaying, pauseIntent: pauseIntent,
+                           started: hasStartedPlayback, stoppedForGood: stoppedForGood)
+    }
+
+    nonisolated static func pausesOnPress(playing: Bool, pauseIntent: Bool, started: Bool, stoppedForGood: Bool) -> Bool {
+        playing || (!pauseIntent && started && !stoppedForGood)
+    }
+
+    private var stoppedForGood: Bool {
+        if case .error = overlay { return true }
+        return playedToEndHandled
+    }
+
     func togglePlayPause() {
         // The triple-press display re-sync is checked FIRST, before every other
         // guard: the HDMI wedge leaves the WHOLE screen grey and this is the
@@ -6207,7 +6234,6 @@ final class PlayerViewModel: ObservableObject {
         // both sit stopped with no pause intent, and there ⏯ has always meant
         // "start again" / "retry" — reading them as a pause would turn the
         // press into a no-op on exactly the screens where it matters most.
-        let stoppedForGood = playedToEndHandled || { if case .error = overlay { return true }; return false }()
         // A finished title: ⏯ is Replay, the same action the post-play card
         // offers. Falling through to `resumePlayback` here asked the engine to
         // resume from a position that IS the end — it played the last moment
@@ -6218,8 +6244,8 @@ final class PlayerViewModel: ObservableObject {
         }
         PlayerProbe.event("transport", "⏯ playing=\(isPlaying.probe) pauseIntent=\(pauseIntent.probe)"
             + " started=\(hasStartedPlayback.probe) stoppedForGood=\(stoppedForGood.probe)"
-            + " → \(isPlaying || (!pauseIntent && hasStartedPlayback && !stoppedForGood) ? "PAUSE" : "RESUME")")
-        if isPlaying || (!pauseIntent && hasStartedPlayback && !stoppedForGood) {
+            + " → \(pausesOnPress ? "PAUSE" : "RESUME")")
+        if pausesOnPress {
             enginePause("viewer pressed play/pause")
             // Pausing is the moment a viewer is most likely to leave — by the
             // remote, by the TV button, or by pulling the plug. Publish the
@@ -6479,7 +6505,11 @@ final class PlayerViewModel: ObservableObject {
             PlayerProbe.event("seek", "WATCHDOG: still stopped after the poll window — starting playback")
             NSLog("[OrivioPlayer] seek autoplay never took (engine still buffering) — starting playback")
             Self.dvTrail("seek autoplay never took while buffering — starting playback")
-            self.enginePlay()
+            // The direct engine starts by itself once refilled, so `play` does
+            // nothing for a refill that never completes. Seeking again to the
+            // same place is what the viewer does by hand; once per seek.
+            if self.usingDVDirect { self.engineSeek(to: self.position, autoPlay: true) }
+            else { self.enginePlay() }
         }
     }
 

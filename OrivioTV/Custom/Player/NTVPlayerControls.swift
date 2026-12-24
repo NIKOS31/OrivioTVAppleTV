@@ -98,6 +98,16 @@ struct NTVPlayerControls: View {
                 HStack(spacing: 12) {
                     NTVPlayerTimeValue(viewModel: viewModel, clock: shownClock)
                     playControl
+                    // The centre spinner stands down while the bar is up.
+                    if viewModel.showBufferSpinner {
+                        HStack(spacing: 10) {
+                            ProgressView().tint(.white)
+                            Text("Chargement…").font(.system(size: 23, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.9))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("ntv.player.buffering")
+                    }
                     Spacer()
                     // Time remaining, read only (build 59): it was a focusable
                     // toggle, so Up from the rightmost tool landed on "04:03".
@@ -322,12 +332,12 @@ struct NTVPlayerControls: View {
             viewModel.togglePlayPause()
             viewModel.restartHideTimer()
         } label: {
-            NTVPlayerCircleLabel(symbol: viewModel.isPlaying ? "pause.fill" : "play.fill", size: 42, bare: true)
+            NTVPlayerCircleLabel(symbol: viewModel.pausesOnPress ? "pause.fill" : "play.fill", size: 42, bare: true)
         }
         .buttonStyle(PlainCardButtonStyle())
         .focused($focus, equals: .play)
         .prefersDefaultFocus(landingTarget == .play, in: barScope)
-        .accessibilityLabel(viewModel.isPlaying ? "Pause" : "Lecture")
+        .accessibilityLabel(viewModel.pausesOnPress ? "Pause" : "Lecture")
         .accessibilityHint("Haut pour parcourir la vidéo. Gauche ou droite pour un saut rapide.")
         .accessibilityIdentifier("ntv.player.play")
         #if DEBUG
@@ -529,6 +539,22 @@ enum NTVBufferedBand {
     }
 }
 
+/// The bar's three parts, told apart by lightness alone: played is plain
+/// white, downloaded is grey, the rest is dark. All three used to be white,
+/// more or less transparent (owner's TV, 24 Dec 2026).
+enum NTVTimelineTone {
+    static let trackShade = 0.55
+    static let trackLight = 0.12
+    static let buffered = 0.38
+
+    /// Lightness, 0…1, of the track and of the downloaded part over a picture.
+    static func levels(over picture: Double) -> (track: Double, buffered: Double) {
+        let shaded = picture * (1 - trackShade)
+        let track = shaded + (1 - shaded) * trackLight
+        return (track, track + (1 - track) * buffered)
+    }
+}
+
 private struct NTVPlayerTimeline: View {
     @ObservedObject var viewModel: PlayerViewModel
     @ObservedObject var clock: PlaybackClock
@@ -543,26 +569,26 @@ private struct NTVPlayerTimeline: View {
             let width = geometry.size.width
             let x = width * CGFloat(target / duration)
             // Build 59: one thickness in every state (it jumped from 6 to 10
-            // on focus); focus shows a small knob, scrubbing a larger one.
+            // on focus). The knob always marks the position; it grows with
+            // focus and again while scrubbing.
             let thickness: CGFloat = 8
-            let knob: CGFloat = scrubbing ? 22 : 14
+            let knob: CGFloat = scrubbing ? 26 : highlighted ? 20 : 14
             ZStack(alignment: .leading) {
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(.white.opacity(0.3))
+                    Rectangle().fill(.black.opacity(NTVTimelineTone.trackShade))
+                    Rectangle().fill(.white.opacity(NTVTimelineTone.trackLight))
                     if let end = NTVBufferedBand.end(of: clock.cachedSpans, from: clock.position / duration) {
-                        Rectangle().fill(.white.opacity(0.32))
+                        Rectangle().fill(.white.opacity(NTVTimelineTone.buffered))
                             .frame(width: max(width * CGFloat(min(end, 1)) - x, 0))
                             .offset(x: x)
                     }
                 }
                 .frame(height: thickness)
                 .clipShape(Capsule())
-                Capsule().fill(.white.opacity(highlighted ? 1 : 0.85)).frame(width: max(x, thickness), height: thickness)
-                if highlighted {
-                    Circle().fill(.white).frame(width: knob, height: knob)
-                        .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
-                        .offset(x: min(max(x - knob / 2, 0), max(width - knob, 0)))
-                }
+                Capsule().fill(.white).frame(width: max(x, thickness), height: thickness)
+                Circle().fill(.white).frame(width: knob, height: knob)
+                    .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+                    .offset(x: min(max(x - knob / 2, 0), max(width - knob, 0)))
             }
             .frame(height: 28)
             .overlay(alignment: .topLeading) {

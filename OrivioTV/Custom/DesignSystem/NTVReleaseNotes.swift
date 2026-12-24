@@ -17,6 +17,8 @@ struct NTVReleaseNotes: Sendable {
         "Depuis Catégories, Bas mène à Voir la fiche (petite pilule colorée), puis à la première rangée.",
         "Recherche : rangées Séries, Films et Animés en haut de l’écran ; les animés ne sont plus cachés.",
         "Lecteur : Passer l’intro toujours accessible, temps restant non sélectionnable, barre plus calme.",
+        "Barre de lecture : le déjà vu en blanc, le préchargé en gris, le reste en sombre ; le repère rond reste toujours visible.",
+        "Avance en Dolby Vision : « Chargement… » s’affiche pendant l’attente, et le bouton ne propose plus Lecture quand le film va repartir seul.",
         "Lecteur : Arrêt automatique en tête du panneau Infos, à la fin de l’épisode, dans 30 minutes ou dans 1 heure.",
         "Bibliothèque : Choisis pour moi ouvre 12 titres de vos catalogues que vous n’avez ni vus ni enregistrés ; Autres idées en propose d’autres, Genre les filtre.",
         "Choisis pour moi : appui long › Pas pour moi écarte un titre pour de bon ; Remettre les titres écartés les fait revenir.",

@@ -97,6 +97,32 @@ final class NTVPlayerDiagnosticsTests: XCTestCase {
         XCTAssertEqual(health.hudLine, "50 Mo/s · 3/6 · 4 refus")
     }
 
+    /// Owner's TV, 24 Dec 2026: after a skip the film looked paused.
+    func testAForwardSeekHeldForItsRefillIsNotPlayback() {
+        XCTAssertFalse(PlayerViewModel.dvClockRan(from: 600, to: 630, playing: false), "The seek moved the time, not the film.")
+        XCTAssertFalse(PlayerViewModel.dvClockRan(from: 600, to: 600, playing: true), "A starved clock keeps its rate.")
+        XCTAssertTrue(PlayerViewModel.dvClockRan(from: 630, to: 630.5, playing: true))
+    }
+
+    func testThePlayButtonShowsWhatThePressDoes() {
+        func pauses(playing: Bool = false, paused: Bool = false, started: Bool = true, over: Bool = false) -> Bool {
+            PlayerViewModel.pausesOnPress(playing: playing, pauseIntent: paused, started: started, stoppedForGood: over)
+        }
+        XCTAssertTrue(pauses(playing: true))
+        XCTAssertTrue(pauses(), "Held after a seek: the film restarts by itself.")
+        XCTAssertFalse(pauses(paused: true))
+        XCTAssertFalse(pauses(started: false))
+        XCTAssertFalse(pauses(over: true), "Finished or failed: the press starts again.")
+    }
+
+    func testTheBarTellsPlayedDownloadedAndRemainingApart() {
+        for picture in [0.0, 0.5, 1.0] {
+            let levels = NTVTimelineTone.levels(over: picture)
+            XCTAssertGreaterThan(levels.buffered - levels.track, 0.15, "Over a picture at \(picture).")
+            XCTAssertGreaterThan(1 - levels.buffered, 0.25, "Over a picture at \(picture).")
+        }
+    }
+
     /// Owner's TV, 12 Dec 2026: the bar was full of holes after a few seeks.
     func testTheBarShowsOneBufferedStretchFromThePlayhead() {
         let pieces = [0.05...0.10, 0.20...0.30, 0.50...0.60]

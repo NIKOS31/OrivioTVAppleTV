@@ -480,6 +480,8 @@ struct NTVAnimeView: View {
         opening = nil
         if let item {
             NTVAnimeLibrary.shared.remember(item, profile: profile, originalLanguage: media.originalLanguage)
+            // From the season and the calendar too, even before « Ma liste » loaded.
+            follows.markOpened(media.id, profile: profile)
             onOpenItem(item)
         } else { selection = media }
     }

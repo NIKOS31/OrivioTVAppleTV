@@ -55,39 +55,39 @@ final class NTVAnimeFollows: ObservableObject {
     }
     func forget(profile: Int) {
         defaults.removeObject(forKey: key(profile))
-        defaults.removeObject(forKey: seenKey(profile))
+        defaults.removeObject(forKey: openedKey(profile))
         cache.removeValue(forKey: profile); cachedIDs.removeValue(forKey: profile)
-        seenCache.removeValue(forKey: profile)
+        openedCache.removeValue(forKey: profile)
         revision += 1
     }
 
-    // « Nouveaux épisodes »: the episode each anime was last opened at.
-    private var seenCache: [Int: [Int: Int]] = [:]
-    private func seenKey(_ profile: Int) -> String { "ntv.anime.seenEpisodes.v1.p\(profile)" }
-    func seenEpisodes(profile: Int = ProfileScopedDefaults.activeProfileID) -> [Int: Int] {
-        if let saved = seenCache[profile] { return saved }
+    // « Nouveaux épisodes »: when each followed anime was last opened, in epoch
+    // seconds. The key once held episode numbers: read as times they are long
+    // past, so they hide nothing and leave with the next opening.
+    private static let openedKept = 8 * 86400
+    private var openedCache: [Int: [Int: Int]] = [:]
+    private func openedKey(_ profile: Int) -> String { "ntv.anime.seenEpisodes.v1.p\(profile)" }
+    func openedAt(profile: Int = ProfileScopedDefaults.activeProfileID) -> [Int: Int] {
+        if let saved = openedCache[profile] { return saved }
         var values: [Int: Int] = [:]
-        if let raw = defaults.dictionary(forKey: seenKey(profile)), raw.count <= Self.limit * 2 {
+        if let raw = defaults.dictionary(forKey: openedKey(profile)), raw.count <= Self.limit * 2 {
             for (key, value) in raw {
-                if let id = Int(key), id > 0, let episode = value as? Int, (1...100_000).contains(episode) { values[id] = episode }
+                if let id = Int(key), id > 0, let time = value as? Int, time > 0 { values[id] = time }
             }
         }
-        seenCache[profile] = values
+        openedCache[profile] = values
         return values
     }
-    func markSeen(_ mediaID: Int, episode: Int, profile: Int = ProfileScopedDefaults.activeProfileID) {
-        guard mediaID > 0, (1...100_000).contains(episode) else { return }
-        var values = seenEpisodes(profile: profile)
-        guard episode > values[mediaID] ?? 0 else { return }
-        values[mediaID] = episode
-        // Bounded: only what is still followed is kept once it grows.
-        if values.count > Self.limit * 2 {
-            let followed = ids(profile: profile)
-            values = values.filter { followed.contains($0.key) }
-        }
-        defaults.set(Dictionary(uniqueKeysWithValues: values.map { (String($0.key), $0.value) }), forKey: seenKey(profile))
-        seenCache[profile] = values
-        revision += 1
+    /// Only for what is followed. `revision` stays: the follows did not change.
+    func markOpened(_ mediaID: Int, profile: Int = ProfileScopedDefaults.activeProfileID, now: Date = Date()) {
+        guard contains(mediaID, profile: profile) else { return }
+        let time = Int(now.timeIntervalSince1970)
+        // Only the past week's episodes are ever compared: older openings go.
+        var values = openedAt(profile: profile).filter { $0.value > time - Self.openedKept }
+        values[mediaID] = time
+        objectWillChange.send()
+        defaults.set(Dictionary(uniqueKeysWithValues: values.map { (String($0.key), $0.value) }), forKey: openedKey(profile))
+        openedCache[profile] = values
     }
     private static func sanitized(_ value: NTVAnimeMedia) -> NTVAnimeMedia {
         NTVAnimeMedia(id: value.id, title: .init(romaji: value.displayTitle, english: nil, native: nil),

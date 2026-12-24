@@ -49,9 +49,12 @@ final class NTVAnimeNewEpisodes: ObservableObject {
             .filter { shown.insert($0.media.id).inserted }
     }
 
-    /// Followed, and aired past the episode last opened.
-    nonisolated static func fresh(_ aired: [NTVAnimeEntry], following: Set<Int>, seen: [Int: Int]) -> [NTVAnimeEntry] {
-        aired.filter { following.contains($0.media.id) && ($0.episode ?? 0) > (seen[$0.media.id] ?? 0) }
+    /// Followed, and aired since the anime was last opened.
+    nonisolated static func fresh(_ aired: [NTVAnimeEntry], following: Set<Int>, openedAt: [Int: Int]) -> [NTVAnimeEntry] {
+        aired.filter {
+            following.contains($0.media.id)
+                && ($0.airingAt?.timeIntervalSince1970 ?? 0) > Double(openedAt[$0.media.id] ?? 0)
+        }
     }
 
     nonisolated static func whenLabel(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
@@ -105,7 +108,7 @@ struct NTVAnimeSavedLibrary: View {
         let profile = profiles.activeProfileID
         let followed = follows.items(profile: profile)
         let fresh = NTVAnimeNewEpisodes.fresh(newEpisodes.aired, following: follows.ids(profile: profile),
-                                              seen: follows.seenEpisodes(profile: profile))
+                                              openedAt: follows.openedAt(profile: profile))
         let now = Date()
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
@@ -115,7 +118,7 @@ struct NTVAnimeSavedLibrary: View {
                         ForEach(fresh) { entry in
                             let episode = entry.episode ?? 0
                             Button {
-                                follows.markSeen(entry.media.id, episode: episode, profile: profile)
+                                follows.markOpened(entry.media.id, profile: profile)
                                 onSelectFollow(entry.media)
                             } label: {
                                 NTVAnimeNewEpisodeCard(media: entry.media, episode: episode,
@@ -134,9 +137,7 @@ struct NTVAnimeSavedLibrary: View {
                             // The season's poster: this one drew no selection at all.
                             Button {
                                 // Opening the anime counts as catching up with it.
-                                if let latest = fresh.first(where: { $0.media.id == media.id }), let episode = latest.episode {
-                                    follows.markSeen(media.id, episode: episode, profile: profile)
-                                }
+                                follows.markOpened(media.id, profile: profile)
                                 onSelectFollow(media)
                             } label: { NTVAnimePoster(media: media).equatable() }
                             .buttonStyle(PlainCardButtonStyle())

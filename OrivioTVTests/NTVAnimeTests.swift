@@ -628,16 +628,18 @@ final class NTVAnimeTests: XCTestCase {
             NTVAnimeEntry(id: "airing.\(media).\(episode)", media: try entry(media).media, episode: episode,
                           airingAt: now.addingTimeInterval(-hoursAgo * 3600))
         }
+        func opened(hoursAgo: Double) -> Int { Int(now.timeIntervalSince1970 - hoursAgo * 3600) }
         let latest = NTVAnimeNewEpisodes.latestPerAnime([
             try aired(1, 4, hoursAgo: 30), try aired(1, 5, hoursAgo: 2), try aired(2, 9, hoursAgo: 50),
             try aired(3, 2, hoursAgo: -1)
         ], now: now)
         XCTAssertEqual(latest.map(\.media.id), [1, 2], "One card per anime; not before it airs.")
         XCTAssertEqual(latest.first?.episode, 5, "The anime's latest episode.")
-        let fresh = NTVAnimeNewEpisodes.fresh(latest, following: [1, 2], seen: [2: 9])
-        XCTAssertEqual(fresh.map(\.media.id), [1], "Opened at that episode: no longer new.")
-        XCTAssertTrue(NTVAnimeNewEpisodes.fresh(latest, following: [], seen: [:]).isEmpty, "Only what is followed.")
-        XCTAssertEqual(NTVAnimeNewEpisodes.fresh(latest, following: [1], seen: [1: 4]).count, 1, "A later episode is new again.")
+        let fresh = NTVAnimeNewEpisodes.fresh(latest, following: [1, 2], openedAt: [2: opened(hoursAgo: 49)])
+        XCTAssertEqual(fresh.map(\.media.id), [1], "Opened since it aired: no longer new.")
+        XCTAssertTrue(NTVAnimeNewEpisodes.fresh(latest, following: [], openedAt: [:]).isEmpty, "Only what is followed.")
+        XCTAssertEqual(NTVAnimeNewEpisodes.fresh(latest, following: [1], openedAt: [1: opened(hoursAgo: 3)]).count, 1,
+                       "An episode aired after the opening is new again.")
     }
 
     func testNewEpisodesSayWhenTheyAired() {
@@ -650,21 +652,44 @@ final class NTVAnimeTests: XCTestCase {
     }
 
     @MainActor
-    func testOpenedEpisodesStayPerProfileAndLeaveWithTheProfile() throws {
-        let suite = "ntv.anime.seen.tests.\(UUID())"
+    func testOpeningsStayPerProfileAndLeaveWithTheProfile() throws {
+        let suite = "ntv.anime.opened.tests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 2_000_000)
         let store = NTVAnimeFollows(defaults: defaults)
-        store.markSeen(7, episode: 5, profile: 1)
-        store.markSeen(7, episode: 3, profile: 1)
-        XCTAssertEqual(store.seenEpisodes(profile: 1), [7: 5], "Never goes back.")
-        XCTAssertTrue(store.seenEpisodes(profile: 2).isEmpty)
-        XCTAssertEqual(NTVAnimeFollows(defaults: defaults).seenEpisodes(profile: 1), [7: 5])
-        store.markSeen(-1, episode: 2, profile: 1)
-        store.markSeen(8, episode: 0, profile: 1)
-        XCTAssertEqual(store.seenEpisodes(profile: 1).count, 1)
+        XCTAssertTrue(store.toggle(try entry(7).media, profile: 1))
+        XCTAssertTrue(store.toggle(try entry(8).media, profile: 1))
+        let revision = store.revision
+        store.markOpened(7, profile: 1, now: now)
+        XCTAssertEqual(store.openedAt(profile: 1), [7: 2_000_000])
+        XCTAssertEqual(store.revision, revision, "Opening does not reload the followed calendar.")
+        XCTAssertTrue(store.openedAt(profile: 2).isEmpty)
+        XCTAssertEqual(NTVAnimeFollows(defaults: defaults).openedAt(profile: 1), [7: 2_000_000])
+        store.markOpened(9, profile: 1, now: now)
+        XCTAssertNil(store.openedAt(profile: 1)[9], "Only what is followed.")
+        store.markOpened(8, profile: 1, now: now.addingTimeInterval(9 * 86400))
+        XCTAssertEqual(Set(store.openedAt(profile: 1).keys), [8], "An opening older than the week shown is dropped.")
         store.forget(profile: 1)
-        XCTAssertTrue(NTVAnimeFollows(defaults: defaults).seenEpisodes(profile: 1).isEmpty)
+        XCTAssertTrue(NTVAnimeFollows(defaults: defaults).openedAt(profile: 1).isEmpty)
+    }
+
+    @MainActor
+    func testAnAnimeOpenedBeforeTheListLoadedIsNotNew() throws {
+        let suite = "ntv.anime.opened.tests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        // What an earlier version stored: the episode last opened.
+        defaults.set(["2": 9], forKey: "ntv.anime.seenEpisodes.v1.p1")
+        let store = NTVAnimeFollows(defaults: defaults)
+        for id in [1, 2] { XCTAssertTrue(store.toggle(try entry(id).media, profile: 1)) }
+        store.markOpened(1, profile: 1, now: now)
+        let aired = try [1, 2].map {
+            NTVAnimeEntry(id: "airing.\($0)", media: try entry($0).media, episode: 10, airingAt: now.addingTimeInterval(-3600))
+        }
+        let fresh = NTVAnimeNewEpisodes.fresh(aired, following: store.ids(profile: 1), openedAt: store.openedAt(profile: 1))
+        XCTAssertEqual(fresh.map(\.media.id), [2])
     }
 
     func testCalendarDaysUseRealLocalMidnightsThroughBothDSTChanges() {

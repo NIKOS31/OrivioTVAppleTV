@@ -1329,12 +1329,19 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertNil(store.avatarURL(for: store.active))
         XCTAssertNil(store.active.accountAvatarID)
         XCTAssertEqual(pushes, 2)
-        for (sent, shown) in [("ntv.bob", NTVProfileAvatar.bob.id), ("ntv.initial", nil)] as [(String, String?)] {
+        for (sent, shown) in [("ntv.bob", NTVProfileAvatar.bob.id), ("ntv.zaza", NTVProfileAvatar.zaza.id),
+                              ("ntv.initial", nil)] as [(String, String?)] {
             store.replaceRemote([UserProfile(id: 1, name: "Nicolas", avatarColorHex: "#654321", avatarID: sent)])
             XCTAssertEqual(store.active.localAvatarID, shown, sent)
             XCTAssertNil(store.active.avatarID, sent)
         }
         XCTAssertEqual(pushes, 2, "What comes from the account is not sent back.")
+    }
+
+    func testEveryPortraitHasItsPicture() {
+        for avatar in NTVProfileAvatar.allCases {
+            XCTAssertNotNil(UIImage(named: avatar.assetName), avatar.id)
+        }
     }
 
     func testFrenchTextsCoverCountsAndTheMessagesOfTheEngine() {

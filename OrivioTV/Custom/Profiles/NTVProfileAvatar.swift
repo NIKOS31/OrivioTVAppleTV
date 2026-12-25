@@ -14,6 +14,7 @@ enum NTVProfileAvatar: String, CaseIterable, Identifiable {
     case ponytail = "ntv.ponytail"
     case shortCurls = "ntv.shortcurls"
     case roundGlasses = "ntv.roundglasses"
+    case zaza = "ntv.zaza"
 
     /// Every id starts with this, "ntv.initial" (the first letter, on Fire TV) included.
     static let idPrefix = "ntv."
@@ -33,6 +34,7 @@ enum NTVProfileAvatar: String, CaseIterable, Identifiable {
         case .ponytail: return "NTVAvatarPonytail"
         case .shortCurls: return "NTVAvatarShortCurls"
         case .roundGlasses: return "NTVAvatarRoundGlasses"
+        case .zaza: return "NTVAvatarZaza"
         }
     }
     var title: String {
@@ -49,6 +51,7 @@ enum NTVProfileAvatar: String, CaseIterable, Identifiable {
         case .ponytail: return "Emma"
         case .shortCurls: return "Sacha"
         case .roundGlasses: return "Milo"
+        case .zaza: return "Zaza"
         }
     }
 }

@@ -35,6 +35,7 @@ struct NTVReleaseNotes: Sendable {
         "Fiches : À découvrir aussi s’affiche même sans clé TMDB, avec des titres de vos catalogues aux mêmes genres, sans ceux déjà vus.",
         "Anti-spoiler : un épisode ni vu ni commencé ne montre que son numéro, sur la fiche, dans Reprendre, dans le choix des sources et dans le lecteur ; Réglages › Disposition pour le couper.",
         "Sources, Réglages, Bibliothèque et Addons : listes aérées, textes plus grands, plus de cartes grises.",
+        "Écran d’accueil de l’Apple TV : avec nTV sur la première ligne, Ma liste s’affiche sous Continuer à regarder ; rien pour un profil protégé par un code.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
         "Menu latéral : pilule flottante fermée, libellés en fondu à l’ouverture, page immobile derrière.",

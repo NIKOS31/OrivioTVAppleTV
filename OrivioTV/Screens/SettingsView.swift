@@ -1923,6 +1923,12 @@ struct AboutDetail: View {
 
             SettingsGroupCard(title: "Diagnostic", subtitle: "Informations sur l’appareil et le stockage") {
                 SettingsValueCard(title: "Système", subtitle: DiagnosticsService.deviceModel, value: DiagnosticsService.systemVersion, icon: "appletv.fill")
+                SettingsValueCard(
+                    title: "Rangées sur l’écran d’accueil",
+                    subtitle: "Continuer à regarder et Ma liste, avec nTV sur la première ligne de l’Apple TV",
+                    value: AppGroupResolver.containerURL == nil ? "Indisponibles" : "Disponibles",
+                    icon: "rectangle.stack.fill"
+                )
                 Button {
                     guard !clearing else { return }
                     clearing = true

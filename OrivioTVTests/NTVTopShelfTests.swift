@@ -37,6 +37,52 @@ final class NTVTopShelfTests: XCTestCase {
         XCTAssertEqual(DeepLinkService.parse(try XCTUnwrap(item.displayAction?.url)), .meta(type: "series", id: "tt1234567"))
     }
 
+    func testMyListFollowsContinuationAndOpensThePage() throws {
+        let directory = URL(fileURLWithPath: "/fixture")
+        let fallback = directory.appendingPathComponent("brand.png")
+        func entry(_ id: String) -> NTVTopShelfSnapshot.Entry {
+            .init(id: id, type: "movie", title: "Film " + id, subtitle: nil, imageFileName: nil, progress: nil)
+        }
+        func content(_ entries: [NTVTopShelfSnapshot.Entry], _ library: [NTVTopShelfSnapshot.Entry]?) -> TVTopShelfSectionedContent? {
+            TopShelfProvider.continuationContent(
+                NTVTopShelfSnapshot(version: 1, writtenAt: Date(), profileID: 1, entries: entries, library: library),
+                containingAppInfo: callback, artworkDirectory: directory, fallbackImage: fallback)
+        }
+        let both = try XCTUnwrap(content([entry("tt1")], [entry("tt1"), entry("tt2")]))
+        XCTAssertEqual(both.sections.map(\.title), ["Continuer à regarder", "Ma liste"])
+        XCTAssertEqual(both.sections[1].items.map(\.identifier), ["movie#tt2"], "A title shows once.")
+        let saved = try XCTUnwrap(both.sections[1].items.first)
+        XCTAssertEqual(DeepLinkService.parse(try XCTUnwrap(saved.playAction?.url)), .meta(type: "movie", id: "tt2"))
+        // Nothing to resume: the saved titles still replace the brand image.
+        XCTAssertEqual(try XCTUnwrap(content([], [entry("tt2")])).sections.map(\.title), ["Ma liste"])
+        XCTAssertNil(content([], []))
+        XCTAssertNil(content([], nil))
+    }
+
+    func testMyListExportsNewestTitlesNotAlreadyResumed() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func saved(_ id: String, type: String = "movie", poster: String? = "https://example.invalid/p", age: TimeInterval) -> SavedLibraryItem {
+            SavedLibraryItem(id: id, type: type, name: id, poster: poster, addedAt: start.addingTimeInterval(-age))
+        }
+        let rows = TopShelfExporter.entries(library: [
+            saved("old", age: 50), saved("new", age: 1), saved("channel", type: "tv", age: 0), saved("bare", poster: nil, age: 0)
+        ])
+        XCTAssertEqual(rows.map(\.id), ["new", "old"])
+        let resumed = TopShelfExporter.Entry(id: "new", type: "movie", title: "", subtitle: nil, imageURL: nil)
+        XCTAssertEqual(TopShelfExporter.library(rows, without: [resumed]).map(\.id), ["old"])
+        XCTAssertEqual(TopShelfExporter.entries(library: (0..<50).map { saved(String($0), age: Double($0)) }).count, 30)
+    }
+
+    func testSnapshotOfAnOlderBuildStillOpens() throws {
+        let now = Date()
+        let old = "{\"version\":1,\"writtenAt\":\(now.timeIntervalSinceReferenceDate),\"profileID\":1,\"entries\":[]}"
+        let snapshot = try XCTUnwrap(NTVTopShelfSnapshot.decode(Data(old.utf8), now: now))
+        XCTAssertNil(snapshot.library)
+        let item = NTVTopShelfSnapshot.Entry(id: "tt1", type: "movie", title: "Film", subtitle: nil, imageFileName: nil, progress: nil)
+        let excessive = NTVTopShelfSnapshot(version: 1, writtenAt: now, profileID: 1, entries: [], library: Array(repeating: item, count: 11))
+        XCTAssertNil(NTVTopShelfSnapshot.decode(try JSONEncoder().encode(excessive), now: now))
+    }
+
     func testContinuationRejectsTraversalDuplicateAndInvalidTypes() throws {
         let directory = URL(fileURLWithPath: "/fixture")
         let fallback = directory.appendingPathComponent("brand.png")

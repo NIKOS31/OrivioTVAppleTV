@@ -33,7 +33,7 @@ final class TopShelfProvider: TVTopShelfContentProvider {
                                     fallbackImage: URL) -> TVTopShelfSectionedContent? {
         guard let scheme = callbackScheme(containingAppInfo) else { return nil }
         var seen = Set<String>()
-        let items = snapshot.entries.prefix(10).compactMap { entry -> TVTopShelfSectionedItem? in
+        func item(_ entry: NTVTopShelfSnapshot.Entry, resumes: Bool) -> TVTopShelfSectionedItem? {
             guard ["movie", "series"].contains(entry.type), !entry.id.isEmpty,
                   entry.id.utf8.count <= 256, !entry.title.isEmpty, entry.title.utf8.count <= 512,
                   seen.insert(entry.type + "#" + entry.id).inserted else { return nil }
@@ -50,16 +50,24 @@ final class TopShelfProvider: TVTopShelfContentProvider {
             item.playbackProgress = entry.progress.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil } ?? 0
             var display = URLComponents(); display.scheme = scheme; display.host = "meta"
             display.queryItems = [URLQueryItem(name: "type", value: entry.type), URLQueryItem(name: "id", value: entry.id)]
-            var play = display; play.host = "resume"
+            var play = display; if resumes { play.host = "resume" }
             guard let displayURL = display.url, let playURL = play.url else { return nil }
             item.displayAction = TVTopShelfAction(url: displayURL)
             item.playAction = TVTopShelfAction(url: playURL)
             return item
         }
-        guard !items.isEmpty else { return nil }
-        let section = TVTopShelfItemCollection(items: items)
-        section.title = "Continuer à regarder"
-        return TVTopShelfSectionedContent(sections: [section])
+        func section(_ title: String, _ items: [TVTopShelfSectionedItem]) -> TVTopShelfItemCollection<TVTopShelfSectionedItem>? {
+            guard !items.isEmpty else { return nil }
+            let section = TVTopShelfItemCollection(items: items)
+            section.title = title
+            return section
+        }
+        let sections = [
+            section("Continuer à regarder", snapshot.entries.prefix(10).compactMap { item($0, resumes: true) }),
+            // A saved title was not started: Lecture opens its page like OK does.
+            section("Ma liste", (snapshot.library ?? []).prefix(10).compactMap { item($0, resumes: false) })
+        ].compactMap { $0 }
+        return sections.isEmpty ? nil : TVTopShelfSectionedContent(sections: sections)
     }
 
     private static func callbackScheme(_ info: [String: Any]?) -> String? {

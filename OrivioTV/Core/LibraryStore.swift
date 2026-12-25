@@ -169,6 +169,7 @@ final class LibraryStore: ObservableObject {
         suppressChange = true
         items = [:]
         tombstones = tombstonesByProfile[id] ?? [:]
+        exportShelf()   // the new profile's list, empty until its load lands
         load()
         suppressChange = false
     }
@@ -453,6 +454,7 @@ final class LibraryStore: ObservableObject {
                 }
                 if self.items.isEmpty {
                     self.items = decoded
+                    self.exportShelf()
                 } else {
                     // A write beat the decode: keep the newer in-memory rows,
                     // fold the persisted ones in underneath, re-persist.
@@ -468,7 +470,18 @@ final class LibraryStore: ObservableObject {
     /// invalidate (and drop) the departing profile's last queued write.
     private var saveSequences: [String: UInt64] = [:]
 
+    /// « Ma liste » on the tvOS home screen follows every change.
+    private func exportShelf() {
+        let rows = TopShelfExporter.entries(library: Array(items.values))
+        let profile = profileID
+        let ticket = TopShelfExporter.nextSequence()
+        Task.detached(priority: .utility) {
+            await TopShelfExporter.writeOrdered(library: rows, profile: profile, sequence: ticket)
+        }
+    }
+
     private func save() {
+        exportShelf()
         // Encode + write OFF the main actor. Every other content store grew a
         // detached persister for exactly this stall; the library kept a
         // synchronous whole-collection encode on main, paid on every sync

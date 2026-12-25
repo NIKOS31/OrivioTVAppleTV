@@ -50,6 +50,21 @@ enum TopShelfExporter {
         }
     }
 
+    /// The newest saved titles. More than the shelf shows: the ones already in
+    /// « Continuer à regarder », or whose poster is not on disk, are left out later.
+    static func entries(library items: [SavedLibraryItem]) -> [Entry] {
+        items.filter { ["movie", "series"].contains($0.type) && $0.poster != nil }
+            .sorted { $0.addedAt > $1.addedAt }
+            .prefix(30)
+            .map { Entry(id: $0.id, type: $0.type, title: $0.name, subtitle: nil, imageURL: $0.poster) }
+    }
+
+    /// A title shows once: the row that resumes it wins.
+    static func library(_ library: [Entry], without continuing: [Entry]) -> [Entry] {
+        let shown = Set(continuing.map { "\($0.type)#\($0.id)" })
+        return library.filter { !shown.contains("\($0.type)#\($0.id)") }
+    }
+
     /// Whether the profile whose data would be exported is PIN-locked.
     ///
     /// The Top Shelf draws on the tvOS home screen — OUTSIDE the app, before
@@ -87,6 +102,11 @@ enum TopShelfExporter {
         await TopShelfWriter.shared.write(entries, sequence: sequence, force: force)
     }
 
+    /// The saved titles of `profile`, ordered like the progress rows.
+    static func writeOrdered(library entries: [Entry], profile: Int, sequence: UInt64) async {
+        await TopShelfWriter.shared.write(library: entries, profile: profile, sequence: sequence)
+    }
+
 }
 
 /// Serialises Top Shelf snapshot writes and enforces their ticket order.
@@ -96,50 +116,88 @@ private actor TopShelfWriter {
     private var fingerprint: String?
     private var lastPublish = Date.distantPast
 
+    private var progress: (profile: Int, entries: [TopShelfExporter.Entry])?
+    private var library: (profile: Int, entries: [TopShelfExporter.Entry])?
+    private var lastLibrarySequence: UInt64 = 0
+    /// The newest publication wins: an older one still loading posters gives up.
+    private var generation: UInt64 = 0
+
     func write(_ entries: [TopShelfExporter.Entry], sequence: UInt64, force: Bool) async {
         guard sequence > lastSequence else { return }
         lastSequence = sequence
+        progress = (TopShelfExporter.profileScope.id, entries)
+        await publish(force: force)
+    }
+
+    func write(library entries: [TopShelfExporter.Entry], profile: Int, sequence: UInt64) async {
+        guard sequence > lastLibrarySequence else { return }
+        lastLibrarySequence = sequence
+        library = (profile, entries)
+        // Rows of two profiles never meet: after a switch, the progress write
+        // that follows it publishes both.
+        guard let progress, progress.profile == profile,
+              TopShelfExporter.profileScope.id == profile else { return }
+        await publish(force: false)
+    }
+
+    private func publish(force: Bool) async {
+        guard let entries = progress?.entries else { return }
+        generation += 1
+        let ticket = generation
         // No authorized shared container: retain the independent brand shelf.
         // No extra request or signing/account operation is attempted here.
         guard let file = AppGroupResolver.sharedFile("topshelf.json") else { return }
         let scope = TopShelfExporter.profileScope
         let input = scope.locked ? [] : Array(entries.prefix(10))
-        let identity = String(scope.id) + "#" + input.map { "\($0.type)#\($0.id)#\($0.title)#\($0.subtitle ?? "")#\($0.imageURL ?? "")" }.joined(separator: "|")
+        let saved = scope.locked || library?.profile != scope.id ? []
+            : TopShelfExporter.library(library?.entries ?? [], without: input)
+        let identity = String(scope.id) + "#" + saved.map { "\($0.type)#\($0.id)#\($0.imageURL ?? "")" }.joined(separator: "|")
+            + "##" + input.map { "\($0.type)#\($0.id)#\($0.title)#\($0.subtitle ?? "")#\($0.imageURL ?? "")" }.joined(separator: "|")
         let nextFingerprint = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
         guard force || fingerprint != nextFingerprint || Date().timeIntervalSince(lastPublish) >= 20 else { return }
         let directory = file.deletingLastPathComponent()
         var exported: [NTVTopShelfSnapshot.Entry] = []
-        for entry in input {
-            var imageFileName: String?
-            if let source = entry.imageURL {
-                let hash = SHA256.hash(data: Data((entry.id + "#" + source).utf8)).map { String(format: "%02x", $0) }.joined()
-                let name = "topshelf-artwork-\(hash).jpg"
-                let destination = directory.appendingPathComponent(name)
-                if FileManager.default.fileExists(atPath: destination.path) { imageFileName = name }
-                else if let image = await ImageCache.shared.diskImage(for: source, budget: 600),
-                        let data = image.jpegData(compressionQuality: 0.82), data.count <= 1024 * 1024 {
-                    try? data.write(to: destination, options: .atomic)
-                    if FileManager.default.fileExists(atPath: destination.path) { imageFileName = name }
-                }
-                // Reuse decoded/disk artwork only. Top Shelf adds no network
-                // requests while the app navigates or plays a film.
-            }
-            exported.append(.init(id: entry.id, type: entry.type, title: String(entry.title.prefix(160)),
-                subtitle: entry.subtitle.map { String($0.prefix(80)) }, imageFileName: imageFileName,
-                progress: entry.progress.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil }))
+        for entry in input { exported.append(await export(entry, to: directory)) }
+        var exportedLibrary: [NTVTopShelfSnapshot.Entry] = []
+        for entry in saved where exportedLibrary.count < 10 {
+            // A title whose poster was never displayed would show the nTV image: it waits.
+            let row = await export(entry, to: directory)
+            if row.imageFileName != nil { exportedLibrary.append(row) }
+            guard ticket == generation else { return }
         }
         let current = TopShelfExporter.profileScope
-        guard sequence == lastSequence, current.id == scope.id, current.locked == scope.locked else { return }
-        let snapshot = NTVTopShelfSnapshot(version: 1, writtenAt: Date(), profileID: scope.id, entries: exported)
+        guard ticket == generation, current.id == scope.id, current.locked == scope.locked else { return }
+        let snapshot = NTVTopShelfSnapshot(version: 1, writtenAt: Date(), profileID: scope.id, entries: exported,
+                                           library: exportedLibrary)
         guard let data = try? JSONEncoder().encode(snapshot), data.count <= NTVTopShelfSnapshot.maximumBytes else { return }
         do { try data.write(to: file, options: .atomic) } catch { return }
         fingerprint = nextFingerprint; lastPublish = Date()
-        let retained = Set(exported.compactMap(\.imageFileName))
+        let retained = Set((exported + exportedLibrary).compactMap(\.imageFileName))
         if let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
             for old in files where NTVTopShelfSnapshot.safeArtworkName(old.lastPathComponent) && !retained.contains(old.lastPathComponent) {
                 try? FileManager.default.removeItem(at: old)
             }
         }
         TVTopShelfContentProvider.topShelfContentDidChange()
+    }
+
+    /// Reuses decoded/disk artwork only. Top Shelf adds no network requests
+    /// while the app navigates or plays a film.
+    private func export(_ entry: TopShelfExporter.Entry, to directory: URL) async -> NTVTopShelfSnapshot.Entry {
+        var imageFileName: String?
+        if let source = entry.imageURL {
+            let hash = SHA256.hash(data: Data((entry.id + "#" + source).utf8)).map { String(format: "%02x", $0) }.joined()
+            let name = "topshelf-artwork-\(hash).jpg"
+            let destination = directory.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: destination.path) { imageFileName = name }
+            else if let image = await ImageCache.shared.diskImage(for: source, budget: 600),
+                    let data = image.jpegData(compressionQuality: 0.82), data.count <= 1024 * 1024 {
+                try? data.write(to: destination, options: .atomic)
+                if FileManager.default.fileExists(atPath: destination.path) { imageFileName = name }
+            }
+        }
+        return .init(id: entry.id, type: entry.type, title: String(entry.title.prefix(160)),
+            subtitle: entry.subtitle.map { String($0.prefix(80)) }, imageFileName: imageFileName,
+            progress: entry.progress.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil })
     }
 }

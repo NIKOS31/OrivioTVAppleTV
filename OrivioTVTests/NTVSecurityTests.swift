@@ -791,6 +791,72 @@ final class NTVSecurityTests: XCTestCase {
     }
 
     /// A failed Trakt ratings fetch looks empty: nothing may be pushed over it.
+    func testSharedNotesKeepTheLatestOfEachTitle() {
+        func note(_ ids: [String], _ rating: Int, _ at: Int64) -> NTVSharedNote { .init(ids: ids, rating: rating, type: nil, at: at) }
+        // The computer knows two ids; the later note of the Apple TV, on one of them, wins for both.
+        XCTAssertEqual(NTVSharedNote.merge([note(["imdb:tt1", "tmdb:movie:5"], 8, 10), note(["imdb:tt1"], 6, 20)]),
+                       [note(["imdb:tt1", "tmdb:movie:5"], 6, 20)])
+        // A removal is a note like another: it wins over the older rating, on every device.
+        let removed = [note(["imdb:tt1"], 0, 30)]
+        XCTAssertEqual(NTVSharedNote.merge(removed + [note(["imdb:tt1"], 6, 20)]), removed)
+        // Whatever the order, two devices end with the same list.
+        let all = [note(["imdb:tt1"], 4, 1), note(["imdb:tt1"], 9, 1), note(["imdb:tt2"], 5, 7), note([], 5, 7), note(["imdb:tt3"], 11, 7)]
+        XCTAssertEqual(NTVSharedNote.merge(all), NTVSharedNote.merge(all.reversed()))
+        XCTAssertEqual(NTVSharedNote.merge(all), [note(["imdb:tt1"], 9, 1), note(["imdb:tt2"], 5, 7)])
+        XCTAssertEqual(NTVSharedNote.merge(NTVSharedNote.merge(all)), NTVSharedNote.merge(all))
+    }
+
+    func testSharedNotesTellAnEmptyAccountFromAnUnreadableAnswer() {
+        XCTAssertEqual(NTVSharedNote.decode(rows: Data("[]".utf8)), [])
+        XCTAssertNil(NTVSharedNote.decode(rows: Data("{\"message\":\"error\"}".utf8)))
+        XCTAssertNil(NTVSharedNote.decode(rows: Data("[{\"settings_json\":{}}]".utf8)))
+        // The computer omits an unknown type.
+        let answer = "[{\"settings_json\":{\"version\":1,\"notes\":[{\"ids\":[\"imdb:tt1\"],\"rating\":8,\"at\":1766000000000}]}}]"
+        XCTAssertEqual(NTVSharedNote.decode(rows: Data(answer.utf8)), [.init(ids: ["imdb:tt1"], rating: 8, type: nil, at: 1_766_000_000_000)])
+        for (metaID, type, id) in [("tt1", "movie", "imdb:tt1"), ("tmdb:5", "movie", "tmdb:movie:5"), ("tmdb:5", "series", "tmdb:tv:5"), ("kitsu:7", "series", "kitsu:7")] {
+            XCTAssertEqual(NTVSharedNote.id(metaID: metaID, type: type), id)
+            XCTAssertEqual(NTVSharedNote.title(id: id)?.metaID, metaID)
+        }
+        XCTAssertNil(NTVSharedNote.id(metaID: "addon:private", type: "movie"))
+        XCTAssertNil(NTVSharedNote.title(id: "trakt:12"))
+    }
+
+    @MainActor func testNotesOfAnotherDeviceArriveChangeAndLeave() {
+        // A profile number no real profile uses: the test keeps its own storage.
+        let profile = 9_059
+        let keys = ["orivio.ratings.v1.p\(profile)", "ntv.ratings.shared.v1.p\(profile)"]
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        let store = RatingsStore()
+        store.setProfile(profile)
+        var unrated: [String] = []
+        store.onTrackerUnrate.append { id, _ in unrated.append(id) }
+        store.setRating(7, for: "tt1", type: "movie")
+
+        // The answer of an empty account asks for the note of this device.
+        let first = store.exchange(with: [])
+        XCTAssertEqual(first.map(\.ids), [["imdb:tt1"]])
+        XCTAssertEqual(store.exchange(with: first), first, "Nothing new: nothing to write.")
+
+        let later = first[0].at + 1_000
+        let merged = store.exchange(with: [
+            .init(ids: ["imdb:tt1", "tmdb:movie:5"], rating: 9, type: "movie", at: later),
+            .init(ids: ["imdb:tt2", "tmdb:tv:6"], rating: 4, type: "series", at: later)
+        ])
+        XCTAssertEqual(store.ratings, ["tt1": 9, "tt2": 4])
+        XCTAssertEqual(store.type(for: "tt2"), "series")
+        XCTAssertEqual(merged.count, 2)
+
+        // Removed on the computer, then on the Apple TV: neither comes back.
+        _ = store.exchange(with: [.init(ids: ["imdb:tt1"], rating: 0, type: "movie", at: later + 1)])
+        XCTAssertNil(store.rating(for: "tt1"))
+        XCTAssertEqual(unrated, ["tt1"], "A connected service must forget it too, or it would restore it.")
+        store.setRating(nil, for: "tt2", type: "series")
+        XCTAssertEqual(store.exchange(with: merged).filter { $0.rating > 0 }, [])
+        XCTAssertTrue(store.ratings.isEmpty)
+        store.setProfile(1)
+    }
+
     func testTraktRatingsArePushedOnlyForKindsThatWereRead() {
         let movie = TraktService.SyncItem(imdb: "tt1", type: "movie", title: "A", rating: 8)
         XCTAssertFalse(TraktSyncManager.ratingsWereRead([], type: "movie"))

@@ -695,6 +695,7 @@ final class OrivioSyncManager: ObservableObject {
         torrentSettings?.onLocalChange = { [weak self] in self?.scheduleAppPreferencesPush() }
         // Live TV favourites / home-pinned channels ride the same blob.
         LiveChannelFavorites.shared.onLocalChange = { [weak self] in self?.scheduleAppPreferencesPush() }
+        ratingsStore?.onSharedChange = { [weak self] in self?.scheduleRatingsSync() }
         // Trakt tokens live only in the dedicated provider_credentials table.
         traktStore?.onLocalChange = { [weak self] in self?.scheduleProviderCredentialsPush() }
         homeCatalogSettings.onPresentationChange = { [weak self] in self?.scheduleAppPreferencesPush() }
@@ -1282,6 +1283,43 @@ final class OrivioSyncManager: ObservableObject {
         // still inside its debounce is restored and then re-uploaded.
         if pluginsDirty { try? await pushPlugins(profile: profile) }
         await pullPlugins(profile: profile)   // plugin repos (Android table)
+        await syncRatings(profile: profile)   // the viewer's own notes; best-effort
+    }
+
+    /// The notes have a row of their own, shared by nTV on every device.
+    private static let ratingsPlatform = "ntv_ratings"
+    private var ratingsSyncTask: Task<Void, Never>?
+
+    private func scheduleRatingsSync() {
+        guard !isRetiringAccountState else { return }
+        ratingsSyncTask?.cancel()
+        ratingsSyncTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled, let self else { return }
+            await self.syncRatings(profile: self.pid)
+        }
+    }
+
+    /// Reads the account's notes, merges, and writes only what it lacks. A note
+    /// that cannot go up now stays in the store and goes with the next sync.
+    private func syncRatings(profile: Int) async {
+        guard account.accessToken != nil, let user = account.currentUserID, pid == profile,
+              let ratingsStore, ratingsStore.activeProfile == profile else { return }
+        guard let data = try? await authedPost(
+            RPC.url(RPC.pullProfileSettingsBlob),
+            body: ["p_profile_id": profile, "p_platform": Self.ratingsPlatform]
+        ), let remote = NTVSharedNote.decode(rows: data) else { return }
+        // The answer belongs to that user and that profile only.
+        guard account.currentUserID == user, pid == profile, ratingsStore.activeProfile == profile else { return }
+        let merged = ratingsStore.exchange(with: remote)
+        guard merged != remote, let payload = try? JSONEncoder().encode(merged),
+              let notes = try? JSONSerialization.jsonObject(with: payload) else { return }
+        _ = try? await authedPost(RPC.url(RPC.pushProfileSettingsBlob), body: [
+            "p_profile_id": profile,
+            "p_settings_json": ["version": 1, "notes": notes],
+            "p_platform": Self.ratingsPlatform,
+            "p_origin_client_id": clientID,
+        ])
     }
 
     /// Run independent chains at once and wait for ALL of them. One chain

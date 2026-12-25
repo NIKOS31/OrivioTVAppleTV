@@ -53,6 +53,25 @@ extension NTVAnimeTests {
             media: playbackMedia(), addons: [addon(types: ["series"], prefixes: ["tt"])]))
     }
 
+    @MainActor
+    func testSummaryIsReadInFrenchThroughTheMappedTMDBTitle() async throws {
+        let media = try JSONDecoder().decode(NTVAnimeMedia.self, from: Data(
+            #"{"id":987654,"title":{"romaji":"Titre test"},"description":"English text","format":"TV","isAdult":false}"#.utf8))
+        let mapped = Data(#"{"anilist":987654,"media":"TV","themoviedb":209867}"#.utf8)
+        let missing = await NTVAnimePlaybackResolver.summary(media, load: { _ in mapped }, overview: { _, _ in nil })
+        XCTAssertEqual(missing, "English text", "No French summary: AniList's own one rather than nothing.")
+        let french = await NTVAnimePlaybackResolver.summary(media, load: { _ in mapped }, overview: { id, type in
+            id == "tmdb:209867" && type == "series" ? "Texte français" : nil
+        })
+        XCTAssertEqual(french, "Texte français")
+        XCTAssertEqual(NTVAnimePlaybackResolver.knownSummary(media), "Texte français")
+
+        for json in [#"{"anilist":1,"media":"TV","themoviedb":5}"#, #"{"anilist":987654,"media":"TV","themoviedb":null}"#,
+                     #"{"anilist":987654,"media":"OTHER","themoviedb":5}"#, "invalid"] {
+            XCTAssertNil(NTVAnimePlaybackResolver.tmdbTitle(from: Data(json.utf8), media: media))
+        }
+    }
+
     func testLookupUsesOnlyThePublicAniListIDAndPropagatesCancellation() async throws {
         let value = try playbackMedia()
         let addons = [addon(types: ["series"], prefixes: ["tt"])]

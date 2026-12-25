@@ -527,7 +527,7 @@ private struct NTVAnimeFeature: View {
                     .font(.system(size: 25, weight: .medium))
                     .foregroundStyle(tint?.glow ?? NTVDesign.textSecondary).lineLimit(1)
             }
-            Text(verbatim: media.summary)
+            NTVAnimeSummaryText(media: media)
                 .font(.system(size: synopsisSize)).lineLimit(2, reservesSpace: true)
                 .foregroundStyle(NTVDesign.textSecondary)
             NTVSpotlightAction(focus: focus, index: index, count: count, title: media.displayTitle,
@@ -666,7 +666,7 @@ private struct NTVAnimeDetail: View {
                 }
                 // Nothing in it takes the selection, so tvOS could not scroll it:
                 // a long summary was cut mid-line. End it cleanly instead.
-                Text(verbatim: media.summary).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
+                NTVAnimeSummaryText(media: media).font(.system(size: 29)).foregroundStyle(NTVDesign.textSecondary)
                     .lineLimit(details?.previous != nil || details?.next != nil ? 5 : 6)
                 // The one way on: Menu on the remote closes the page, so no
                 // « Retour » button competes with it.

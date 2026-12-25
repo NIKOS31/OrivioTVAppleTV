@@ -821,6 +821,31 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertNil(NTVSharedNote.title(id: "trakt:12"))
     }
 
+    func testTheLatestChannelListWinsAndAnotherAccountNeverGetsIt() {
+        func settle(_ url: String, _ at: Int64, owner: String?, _ remote: NTVSharedPlaylist) -> NTVSharedPlaylist {
+            .settle(local: .init(url: url, at: at), owner: owner, remote: remote, account: "me")
+        }
+        XCTAssertEqual(settle("a", 10, owner: nil, .init(url: "b", at: 20)), .init(url: "b", at: 20))
+        XCTAssertEqual(settle("a", 30, owner: "me", .init(url: "b", at: 20)), .init(url: "a", at: 30))
+        XCTAssertEqual(settle("a", 30, owner: "me", .init(url: "", at: 40)), .init(url: "", at: 40), "A removal travels too.")
+        XCTAssertEqual(settle("a", 1, owner: nil, .init()), .init(url: "a", at: 1), "A list from before goes up.")
+        // The subscription of another account must not end in this one.
+        XCTAssertEqual(settle("a", 30, owner: "someone", .init()).at, 0)
+        XCTAssertEqual(settle("a", 30, owner: "someone", .init(url: "b", at: 2)).url, "b")
+    }
+
+    func testAnUnreadableChannelListIsNotAnEmptyAccount() {
+        func decode(_ text: String) -> NTVSharedPlaylist? { NTVSharedPlaylist.decode(rows: Data(text.utf8)) }
+        XCTAssertEqual(decode("[]"), NTVSharedPlaylist())
+        XCTAssertEqual(decode(#"[{"settings_json":{"version":1,"url":"https://example.com/l.m3u","at":1766000000000}}]"#),
+                       .init(url: "https://example.com/l.m3u", at: 1_766_000_000_000))
+        XCTAssertEqual(decode(#"[{"settings_json":{"url":"","at":8}}]"#), .init(url: "", at: 8))
+        for bad in [#"{"message":"error"}"#, #"[{"settings_json":{}}]"#, #"[{"settings_json":{"url":"https://example.com/l.m3u"}}]"#,
+                    #"[{"settings_json":{"url":"http://example.com/l.m3u","at":7}}]"#] {
+            XCTAssertNil(decode(bad))
+        }
+    }
+
     @MainActor func testNotesOfAnotherDeviceArriveChangeAndLeave() {
         // A profile number no real profile uses: the test keeps its own storage.
         let profile = 9_059

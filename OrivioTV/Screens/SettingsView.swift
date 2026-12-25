@@ -1260,7 +1260,7 @@ struct ContentDiscoveryDetail: View {
                     .font(.system(size: 22))
                     .foregroundStyle(theme.palette.textSecondary)
             }
-            Text("Collez le lien de votre liste M3U ou M3U8. Les filtres de pays et de langue concernent seulement la liste intégrée.")
+            Text("Collez le lien de votre liste M3U ou M3U8. Avec un compte nTV, elle suit aussi sur votre PC. Les filtres de pays et de langue concernent seulement la liste intégrée.")
                 .font(.system(size: 22))
                 .foregroundStyle(theme.palette.textTertiary)
 

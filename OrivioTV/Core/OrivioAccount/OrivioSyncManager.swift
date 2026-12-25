@@ -696,6 +696,9 @@ final class OrivioSyncManager: ObservableObject {
         // Live TV favourites / home-pinned channels ride the same blob.
         LiveChannelFavorites.shared.onLocalChange = { [weak self] in self?.scheduleAppPreferencesPush() }
         ratingsStore?.onSharedChange = { [weak self] in self?.scheduleRatingsSync() }
+        LiveTVSettingsStore.shared.onSharedChange = { [weak self] in
+            Task { await self?.syncPlaylist() }
+        }
         // Trakt tokens live only in the dedicated provider_credentials table.
         traktStore?.onLocalChange = { [weak self] in self?.scheduleProviderCredentialsPush() }
         homeCatalogSettings.onPresentationChange = { [weak self] in self?.scheduleAppPreferencesPush() }
@@ -1284,6 +1287,27 @@ final class OrivioSyncManager: ObservableObject {
         if pluginsDirty { try? await pushPlugins(profile: profile) }
         await pullPlugins(profile: profile)   // plugin repos (Android table)
         await syncRatings(profile: profile)   // the viewer's own notes; best-effort
+        await syncPlaylist()                  // the address of the channel list; best-effort
+    }
+
+    /// The address of the channel list, in the first profile's row: it is the
+    /// same for every profile. Never logged: it may hold a subscription's login.
+    private func syncPlaylist() async {
+        guard !isRetiringAccountState, account.accessToken != nil, let user = account.currentUserID,
+              let data = try? await authedPost(
+                RPC.url(RPC.pullProfileSettingsBlob),
+                body: ["p_profile_id": 1, "p_platform": NTVSharedPlaylist.platform]
+              ), let remote = NTVSharedPlaylist.decode(rows: data) else { return }
+        // The answer belongs to that user only.
+        guard !isRetiringAccountState, account.currentUserID == user else { return }
+        let settled = LiveTVSettingsStore.shared.exchange(with: remote, account: user)
+        guard settled.at > 0, settled != remote else { return }
+        _ = try? await authedPost(RPC.url(RPC.pushProfileSettingsBlob), body: [
+            "p_profile_id": 1,
+            "p_settings_json": settled.payload,
+            "p_platform": NTVSharedPlaylist.platform,
+            "p_origin_client_id": clientID,
+        ])
     }
 
     /// The notes have a row of their own, shared by nTV on every device.

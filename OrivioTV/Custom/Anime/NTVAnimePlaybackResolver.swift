@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// AniList IDs are not stream IDs; ARM is also used by AnimeSkipService.
 enum NTVAnimePlaybackResolver {
@@ -68,5 +69,69 @@ enum NTVAnimePlaybackResolver {
             return (types?.contains(type) ?? true)
                 && (prefixes.map { $0.isEmpty || $0.contains { id.hasPrefix($0) } } ?? true)
         }
+    }
+}
+
+/// AniList only writes in English: the French summary is TMDB's, read with the
+/// viewer's own key. ARM already gives the TMDB id.
+extension NTVAnimePlaybackResolver {
+    private struct SummaryMapping: Decodable {
+        let anilist: Int
+        let media: String?
+        let themoviedb: Int?
+    }
+
+    @MainActor private static var summaries: [Int: String] = [:]
+
+    /// What can be shown at once; nil while the French one is still to be read.
+    @MainActor static func knownSummary(_ media: NTVAnimeMedia) -> String? {
+        summaries[media.id] ?? (TMDBService.hasAPIKey ? nil : media.summary)
+    }
+
+    @MainActor static func summary(_ media: NTVAnimeMedia,
+                                   load: (URLRequest) async throws -> Data = { try await fetch($0) },
+                                   overview: (String, String) async -> String? = { await frenchOverview($0, $1) }) async -> String {
+        if let known = summaries[media.id] { return known }
+        var request = URLRequest(url: URL(string: "https://arm.haglund.dev/api/v2/ids?source=anilist&id=\(media.id)")!)
+        request.timeoutInterval = 8
+        guard let data = try? await load(request), let (id, type) = tmdbTitle(from: data, media: media),
+              let french = await overview("tmdb:\(id)", type) else { return media.summary }
+        if summaries.count >= 300 { summaries.removeAll() }
+        summaries[media.id] = french
+        return french
+    }
+
+    static func tmdbTitle(from data: Data, media: NTVAnimeMedia) -> (Int, String)? {
+        guard data.count <= 16 << 10, let mapping = try? JSONDecoder().decode(SummaryMapping.self, from: data),
+              mapping.anilist == media.id, let id = mapping.themoviedb, id > 0 else { return nil }
+        switch mapping.media {
+        case "TV": return (id, "series")
+        case "MOVIE": return (id, "movie")
+        default: return nil
+        }
+    }
+
+    private static func frenchOverview(_ id: String, _ type: String) async -> String? {
+        await TMDBService.overview(imdbID: id, type: type, language: "fr-FR")
+    }
+}
+
+/// The summary of an anime, in French when TMDB has it. Blank for the moment
+/// it takes to read it: English first, then French, would flicker.
+struct NTVAnimeSummaryText: View {
+    let media: NTVAnimeMedia
+    @State private var loaded: [Int: String] = [:]
+
+    var body: some View {
+        Text(verbatim: loaded[media.id] ?? NTVAnimePlaybackResolver.knownSummary(media) ?? "\u{00A0}")
+            .task(id: media.id) {
+                guard NTVAnimePlaybackResolver.knownSummary(media) == nil else { return }
+                // The selection crosses several titles: only the one it stays on is asked.
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                let text = await NTVAnimePlaybackResolver.summary(media)
+                guard !Task.isCancelled else { return }
+                loaded = [media.id: text]
+            }
     }
 }

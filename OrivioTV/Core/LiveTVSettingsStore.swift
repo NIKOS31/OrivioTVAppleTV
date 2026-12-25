@@ -1,6 +1,39 @@
 import Foundation
 import CryptoKit
 
+/// The address of the channel list as the account keeps it for every nTV: one
+/// for all profiles. The latest change wins, and an empty address is a removal.
+/// Same rules as `NtvSharedPlaylist` on the computer: change both.
+struct NTVSharedPlaylist: Equatable {
+    var url = ""
+    /// Milliseconds since 1970; 1 for a list older than this sharing, 0 when
+    /// there never was one.
+    var at: Int64 = 0
+
+    static let platform = "ntv_live"
+
+    /// What both sides should hold. `owner` is the account the local list was
+    /// last exchanged with: another account's list is never handed to this one.
+    static func settle(local: Self, owner: String?, remote: Self, account: String) -> Self {
+        let mine = owner == nil || owner == account ? local.at : 0
+        return remote.at > 0 && remote.at >= mine ? remote : Self(url: local.url, at: mine)
+    }
+
+    /// Nil when the answer cannot be read or used, which is not "no list yet".
+    static func decode(rows data: Data) -> Self? {
+        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        guard let row = rows.first else { return Self() }
+        guard let stored = row["settings_json"] as? [String: Any], let url = stored["url"] as? String,
+              let at = (stored["at"] as? NSNumber)?.int64Value, at > 0,
+              url.isEmpty || isUsable(url) else { return nil }
+        return Self(url: url, at: at)
+    }
+
+    static func isUsable(_ url: String) -> Bool { URL(string: url).map(NTVIPTVConfiguration.secure) ?? false }
+
+    var payload: [String: Any] { ["version": 1, "url": url, "at": at] }
+}
+
 /// Location + language preferences for Live TV. When set, the embedded IPTV
 /// list is loaded from iptv-org's per-country / per-language playlist instead
 /// of the giant global one, so channels that don't apply to the viewer are
@@ -27,9 +60,44 @@ final class LiveTVSettingsStore: ObservableObject {
             if oldValue != customPlaylistURL {
                 destinations = Self.readDestinations(customPlaylistURL)
                 untypedM3USection = Self.readUntyped(customPlaylistURL)
+                if !applyingShared {
+                    // Later than what it replaces, even next to a device whose clock runs ahead.
+                    sharedAt = max(Int64(Date().timeIntervalSince1970 * 1000), sharedAt + 1)
+                    sharedOwner = nil
+                    onSharedChange?()
+                }
             }
         }
     }
+    /// Fired when the viewer changes the list here, for the account.
+    var onSharedChange: (() -> Void)?
+    private var applyingShared = false
+    private var sharedAt: Int64 {
+        get { (UserDefaults.standard.object(forKey: "ntv.iptv.shared.at.v1") as? NSNumber)?.int64Value ?? 0 }
+        set { UserDefaults.standard.set(NSNumber(value: newValue), forKey: "ntv.iptv.shared.at.v1") }
+    }
+    private var sharedOwner: String? {
+        get { UserDefaults.standard.string(forKey: "ntv.iptv.shared.account.v1") }
+        set { UserDefaults.standard.set(newValue, forKey: "ntv.iptv.shared.account.v1") }
+    }
+
+    /// Takes the account's list in, and returns what the account should hold afterwards.
+    func exchange(with remote: NTVSharedPlaylist, account: String) -> NTVSharedPlaylist {
+        let url = customPlaylistURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A list from before the sharing has no date; one that is not HTTPS stays here.
+        let at = url.isEmpty ? sharedAt : NTVSharedPlaylist.isUsable(url) ? max(sharedAt, 1) : 0
+        let settled = NTVSharedPlaylist.settle(local: .init(url: url, at: at), owner: sharedOwner, remote: remote, account: account)
+        guard settled.at > 0 else { return settled }
+        if settled.url != url {
+            applyingShared = true
+            customPlaylistURL = settled.url
+            applyingShared = false
+        }
+        sharedAt = settled.at
+        sharedOwner = account
+        return settled
+    }
+
     @Published var destinations: Set<NTVIPTVSection> {
         didSet { UserDefaults.standard.set(destinations.map(\.rawValue).sorted(), forKey: Self.routingKey(customPlaylistURL)) }
     }

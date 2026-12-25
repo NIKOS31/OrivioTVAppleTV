@@ -538,7 +538,9 @@ struct ProfileEditView: View {
     @State private var editingCollection: OrivioCollection?
     private enum EditorFocus: Hashable { case avatar(String), name, done }
     @FocusState private var editorFocus: EditorFocus?
-    private let characterColumns = [GridItem(.adaptive(minimum: 184, maximum: 184), spacing: 24, alignment: .top)]
+    /// Eight by row: the initial and the fifteen characters fill two rows.
+    private static let charactersPerRow = 8
+    private let characterColumns = Array(repeating: GridItem(.fixed(184), spacing: 8, alignment: .top), count: Self.charactersPerRow)
 
     private var current: UserProfile {
         profiles.profiles.first { $0.id == profile.id } ?? profile
@@ -629,7 +631,6 @@ struct ProfileEditView: View {
                         }
                     }
                     .foregroundStyle(theme.palette.textPrimary)
-                    .frame(maxWidth: 1440, alignment: .leading)
                     // The circles, not their wider cells, start on the page margin.
                     .padding(.leading, -28)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -955,7 +956,7 @@ struct ProfileEditView: View {
     private func moveFromAvatar(_ direction: MoveCommandDirection, id: String) {
         // Horizontal moves and second-row Up retain native grid navigation.
         // From the top row, Up reaches Name, then Up reaches the pinned Done.
-        let topRow = ["initial"] + NTVProfileAvatar.allCases.prefix(6).map(\.id)
+        let topRow = ["initial"] + NTVProfileAvatar.allCases.prefix(Self.charactersPerRow - 1).map(\.id)
         if direction == .up, topRow.contains(id) { editorFocus = .name }
     }
 

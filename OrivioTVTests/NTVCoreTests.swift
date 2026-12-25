@@ -1330,6 +1330,7 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertNil(store.active.accountAvatarID)
         XCTAssertEqual(pushes, 2)
         for (sent, shown) in [("ntv.bob", NTVProfileAvatar.bob.id), ("ntv.zaza", NTVProfileAvatar.zaza.id),
+                              ("ntv.alain", NTVProfileAvatar.alain.id), ("ntv.dylan", NTVProfileAvatar.dylan.id),
                               ("ntv.initial", nil)] as [(String, String?)] {
             store.replaceRemote([UserProfile(id: 1, name: "Nicolas", avatarColorHex: "#654321", avatarID: sent)])
             XCTAssertEqual(store.active.localAvatarID, shown, sent)

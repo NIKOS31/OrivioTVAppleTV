@@ -39,7 +39,7 @@ struct NTVReleaseNotes: Sendable {
         "Notes : celles que vous donnez ici se retrouvent sur nTV pour PC, et inversement, avec le même compte et le même profil.",
         "Télé en direct : le lien de votre liste M3U suit aussi sur nTV pour PC avec le même compte ; le dernier changement l’emporte.",
         "Animés : les résumés s’affichent en français quand TMDB en a un, avec votre clé TMDB.",
-        "Profils : un portrait de plus, Zaza.",
+        "Profils : trois portraits de plus, Zaza, Alain et Dylan.",
         "Compte : écran refait ; Stremio, Trakt et SIMKL ne réécrivent rien quand le service n’a pas répondu.",
         "Accueil : Prochains épisodes annonce le jour de sortie des épisodes à venir de vos séries.",
         "Menu latéral : pilule flottante fermée, libellés en fondu à l’ouverture, page immobile derrière.",

@@ -541,11 +541,12 @@ enum NTVBufferedBand {
 
 /// The bar's three parts, told apart by lightness alone: played is plain
 /// white, downloaded is grey, the rest is dark. All three used to be white,
-/// more or less transparent (owner's TV, 24 Dec 2026).
+/// more or less transparent (owner's TV, 24 Dec 2026); the grey was then
+/// still a little too white (25 Dec).
 enum NTVTimelineTone {
-    static let trackShade = 0.55
-    static let trackLight = 0.12
-    static let buffered = 0.38
+    static let trackShade = 0.65
+    static let trackLight = 0.08
+    static let buffered = 0.28
 
     /// Lightness, 0…1, of the track and of the downloaded part over a picture.
     static func levels(over picture: Double) -> (track: Double, buffered: Double) {

@@ -119,7 +119,7 @@ final class NTVPlayerDiagnosticsTests: XCTestCase {
         for picture in [0.0, 0.5, 1.0] {
             let levels = NTVTimelineTone.levels(over: picture)
             XCTAssertGreaterThan(levels.buffered - levels.track, 0.15, "Over a picture at \(picture).")
-            XCTAssertGreaterThan(1 - levels.buffered, 0.25, "Over a picture at \(picture).")
+            XCTAssertGreaterThan(1 - levels.buffered, 0.4, "Over a picture at \(picture).")
         }
     }
 

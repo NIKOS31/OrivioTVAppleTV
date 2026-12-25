@@ -316,14 +316,14 @@ enum ThemeVariant: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .orivio: return "Orivio"
+        case .orivio: return "nTV"
         case .marquee: return "Marquee"
         case .streamline: return "Streamline"
         }
     }
     func summary(_ kind: String) -> String {
         switch self {
-        case .orivio: return "The default Orivio \(kind)."
+        case .orivio: return "The default nTV \(kind)."
         case .marquee: return "The HBO-Max-style \(kind) — pure black, white focus."
         case .streamline: return "The Hulu-style \(kind) — navy stage, accent focus."
         }
@@ -344,7 +344,7 @@ enum PlayerLayout: String, CaseIterable, Identifiable {
     }
     var summary: String {
         switch self {
-        case .classic: return "The original Orivio playback controls."
+        case .classic: return "Les commandes de lecture d’origine."
         case .fusion: return "Apple TV\u{2011}style transport \u{2014} centred glass controls, a chapter-aware scrubber."
         }
     }

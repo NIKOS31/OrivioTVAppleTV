@@ -41,7 +41,7 @@ enum DebridProvider: String, CaseIterable, Identifiable, Codable {
     /// Whether this provider supports the scan-a-QR sign-in flow (like the APK).
     /// All four do: Real-Debrid uses an OAuth device flow, AllDebrid a PIN flow,
     /// Premiumize an OAuth device flow (client_id 450935904), and TorBox its
-    /// `user/auth/device` flow (app "Orivio") — the same endpoints the Android app
+    /// `user/auth/device` flow (app "nTV") — the same endpoints the Android app
     /// uses.
     var supportsQRAuth: Bool { true }
 }
@@ -634,7 +634,7 @@ enum DebridService {
             }
         }
         var comps = URLComponents(string: "https://api.torbox.app/v1/api/user/auth/device/start")!
-        comps.queryItems = [.init(name: "app", value: "Nuvio")]
+        comps.queryItems = [.init(name: "app", value: "nTV")]
         var request = URLRequest(url: comps.url!)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let d = (try? await decode(request) as Resp)?.data,

@@ -582,7 +582,7 @@ struct RootView: View {
                     let coordinator = SyncCoordinator.shared
                     coordinator.observe(watched: watched, library: library,
                                         ratings: ratings, progress: progressStore)
-                    coordinator.addDestination("Orivio") { [weak orivioSync] in
+                    coordinator.addDestination("nTV") { [weak orivioSync] in
                         Task { @MainActor in
                             // A change made from inside the player (mark
                             // watched, remove from Continue Watching) still

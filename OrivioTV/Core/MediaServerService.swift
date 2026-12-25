@@ -135,7 +135,7 @@ final class MediaServerStore: ObservableObject {
 
 /// plex.tv PIN sign-in, server discovery, and the server's own library API.
 enum PlexService {
-    static let product = "Orivio TV"
+    static let product = "nTV"
 
     /// One stable identifier per install: plex.tv ties the PIN and the
     /// resulting token to it.
@@ -382,7 +382,7 @@ enum PlexService {
 
 /// Username/password sign-in and the per-user library API.
 enum JellyfinService {
-    static let client = "Orivio TV"
+    static let client = "nTV"
 
     static var deviceID: String {
         let key = "orivio.jellyfin.deviceId"

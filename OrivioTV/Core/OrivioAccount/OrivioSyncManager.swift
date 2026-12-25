@@ -456,7 +456,7 @@ final class OrivioSyncManager: ObservableObject {
 
         NSLog("[OrivioSync] reset per-profile content stores for the previous account")
         OrivioSyncDiagnostics.record(
-            .warning, area: "Orivio",
+            .warning, area: "nTV",
             "Un autre compte s’est connecté : reprises, bibliothèque, historique, collections et disposition "
             + "de cette TV ont été vidés. Les données du compte précédent restent sur ce compte."
         )
@@ -479,7 +479,7 @@ final class OrivioSyncManager: ObservableObject {
         fullSyncTask = nil
         NSLog("[OrivioSync] a different account signed in — retiring the previous account's sync state")
         OrivioSyncDiagnostics.record(
-            .info, area: "Orivio",
+            .info, area: "nTV",
             "Un autre compte s’est connecté : l’état de synchronisation et les clés du compte précédent sont effacés."
         )
         // Credentials FIRST, then the bookkeeping: the reset fires store
@@ -742,7 +742,7 @@ final class OrivioSyncManager: ObservableObject {
                 profileStore.accountAvailable = false
                 stopAutoSync()
                 wasSignedIn = false
-                OrivioSyncDiagnostics.record(.failure, area: "Orivio", "Synchronisation ignorée : la session du compte est incomplète.")
+                OrivioSyncDiagnostics.record(.failure, area: "nTV", "Synchronisation ignorée : la session du compte est incomplète.")
                 return
             }
             profileStore.accountAvailable = true
@@ -775,7 +775,7 @@ final class OrivioSyncManager: ObservableObject {
                 return
             }
             OrivioSyncDiagnostics.record(
-                .info, area: "Orivio", "Connecté : synchronisation du compte."
+                .info, area: "nTV", "Connecté : synchronisation du compte."
             )
             fullSyncTask?.cancel()
             fullSyncTask = Task { [weak self] in await self?.syncNow() }
@@ -889,7 +889,7 @@ final class OrivioSyncManager: ObservableObject {
                 return
             }
             OrivioSyncDiagnostics.record(
-                .info, area: "Orivio", "Synchronisation à l’ouverture de l’app."
+                .info, area: "nTV", "Synchronisation à l’ouverture de l’app."
             )
             // Same split the periodic tick and the local-change coordinator
             // make. A stream can be playing when this fires — tvOS drops the
@@ -1033,7 +1033,7 @@ final class OrivioSyncManager: ObservableObject {
         guard account.currentUserID != nil else {
             NSLog("[OrivioSync] syncNow skipped — no user id")
             lastSyncError = "La session du compte est incomplète. Reconnectez-vous."
-            OrivioSyncDiagnostics.record(.failure, area: "Orivio", lastSyncError ?? "Synchronisation ignorée.")
+            OrivioSyncDiagnostics.record(.failure, area: "nTV", lastSyncError ?? "Synchronisation ignorée.")
             return
         }
         guard !isSyncing else {
@@ -1044,7 +1044,7 @@ final class OrivioSyncManager: ObservableObject {
             return
         }
         NSLog("[OrivioSync] syncNow starting")
-        OrivioSyncDiagnostics.record(.info, area: "Orivio", "Synchronisation lancée (profil \(pid)).")
+        OrivioSyncDiagnostics.record(.info, area: "nTV", "Synchronisation lancée (profil \(pid)).")
         isSyncing = true
         lastSyncError = nil
         libraryGrewDuringSync = false
@@ -1113,7 +1113,7 @@ final class OrivioSyncManager: ObservableObject {
             let collapsed = progressStore.collapseDuplicateEpisodes()
             if !collapsed.isEmpty {
                 OrivioSyncDiagnostics.record(
-                    .info, area: "Orivio",
+                    .info, area: "nTV",
                     "Doublons regroupés dans les titres à reprendre : \(collapsed.count)."
                 )
             }
@@ -1173,7 +1173,7 @@ final class OrivioSyncManager: ObservableObject {
             NSLog("[OrivioSync] syncNow abandoned — profile switched %d -> %d mid-run",
                   change.from, change.to)
             OrivioSyncDiagnostics.record(
-                .info, area: "Orivio",
+                .info, area: "nTV",
                 "Synchronisation du profil \(change.from) arrêtée : le profil actif est devenu \(change.to)."
             )
             // The switch handler is already waiting to run a full sync for
@@ -1187,10 +1187,10 @@ final class OrivioSyncManager: ObservableObject {
             // later pull/push in this run.
             NSLog("[OrivioSync] syncNow FAILED: %@", String(describing: error))
             lastSyncError = describe(error)
-            OrivioSyncDiagnostics.record(.failure, area: "Orivio", lastSyncError ?? "Échec de la synchronisation.")
+            OrivioSyncDiagnostics.record(.failure, area: "nTV", lastSyncError ?? "Échec de la synchronisation.")
             return
         }
-        OrivioSyncDiagnostics.record(.success, area: "Orivio", "Synchronisation terminée (profil \(pid)).")
+        OrivioSyncDiagnostics.record(.success, area: "nTV", "Synchronisation terminée (profil \(pid)).")
     }
 
     // MARK: Per-store chains (run concurrently by syncNow)
@@ -1267,7 +1267,7 @@ final class OrivioSyncManager: ObservableObject {
                 // so. Still best-effort (the rest of the chain must run), but
                 // no longer silent.
                 OrivioSyncDiagnostics.record(
-                    .failure, area: "Orivio",
+                    .failure, area: "nTV",
                     "Collections de cette TV non envoyées : \(error.localizedDescription). "
                         + "En attendant, celles des autres appareils ne sont pas appliquées ici."
                 )
@@ -1369,7 +1369,7 @@ final class OrivioSyncManager: ObservableObject {
     }
 
     func pullAccountUpdates() async {
-        OrivioSyncDiagnostics.record(.info, area: "Orivio", "Réception demandée : synchronisation complète du profil \(pid).")
+        OrivioSyncDiagnostics.record(.info, area: "nTV", "Réception demandée : synchronisation complète du profil \(pid).")
         await syncNow()
     }
 
@@ -1380,7 +1380,7 @@ final class OrivioSyncManager: ObservableObject {
             await syncLight(reason: "device push during playback")
             return
         }
-        OrivioSyncDiagnostics.record(.info, area: "Orivio", "Envoi demandé : synchronisation complète du profil \(pid).")
+        OrivioSyncDiagnostics.record(.info, area: "nTV", "Envoi demandé : synchronisation complète du profil \(pid).")
         await syncNow()
     }
 
@@ -1468,7 +1468,7 @@ final class OrivioSyncManager: ObservableObject {
         // pull that precedes every push in `syncNow` marks the profile read.
         guard pulledAddonProfiles.contains(profile) || isDirty("addons", profile: profile) else {
             OrivioSyncDiagnostics.record(
-                .info, area: "Orivio",
+                .info, area: "nTV",
                 "Envoi des addons reporté : la liste du compte n’a pas encore été lue."
             )
             return
@@ -1790,7 +1790,7 @@ final class OrivioSyncManager: ObservableObject {
             savePendingDeletes(loadPendingDeletes(profile: profile).subtracting(quarantined),
                                profile: profile)
             OrivioSyncDiagnostics.record(
-                .warning, area: "Orivio",
+                .warning, area: "nTV",
                 "Retraits refusés par le serveur et abandonnés : \(quarantined.count)."
             )
         }
@@ -1822,7 +1822,7 @@ final class OrivioSyncManager: ObservableObject {
         scheduleAppPreferencesPush()
         OrivioSyncDiagnostics.record(
             .warning,
-            area: "Orivio",
+            area: "nTV",
             "Anciennes suppressions en attente effacées."
         )
     }
@@ -1841,7 +1841,7 @@ final class OrivioSyncManager: ObservableObject {
         // profile so the legacy repair can't touch what this just set up.
         UserDefaults.standard.set(true, forKey: repairedWatchHistoryClearKey(profile: profile))
         OrivioSyncDiagnostics.record(
-            .warning, area: "Orivio",
+            .warning, area: "nTV",
             "Historique effacé à votre demande (profil \(profile))."
         )
         let progressKeys = progressStore.clearAllProgress(notify: false)
@@ -1856,7 +1856,7 @@ final class OrivioSyncManager: ObservableObject {
             await drainPendingWatchedDeletes(profile: profile)
         }
         await pushAppPreferences(profile: profile)   // ship the clear point account-wide now
-        OrivioSyncDiagnostics.record(.success, area: "Orivio", "Historique effacé (profil \(profile)).")
+        OrivioSyncDiagnostics.record(.success, area: "nTV", "Historique effacé (profil \(profile)).")
     }
 
     private func pushWatchProgressAll(profile: Int) async throws {
@@ -2856,12 +2856,12 @@ final class OrivioSyncManager: ObservableObject {
             do {
                 _ = try await authedPost(RPC.url(RPC.deleteProfileData), body: ["p_profile_id": id])
                 NSLog("[OrivioSync] deleted profile %d on the account", id)
-                OrivioSyncDiagnostics.record(.info, area: "Orivio", "Profil \(id) supprimé du compte.")
+                OrivioSyncDiagnostics.record(.info, area: "nTV", "Profil \(id) supprimé du compte.")
             } catch {
                 if ignoresMissingRPC(error) {
                     profileDeleteRPCMissing = true
                     OrivioSyncDiagnostics.record(
-                        .warning, area: "Orivio",
+                        .warning, area: "nTV",
                         "Ce compte ne sait pas supprimer un profil : envoi de la liste des profils."
                     )
                     await drainProfileDeletes()
@@ -2871,7 +2871,7 @@ final class OrivioSyncManager: ObservableObject {
                 // sync retries.
                 NSLog("[OrivioSync] profile %d delete failed (retried next sync): %@", id, String(describing: error))
                 OrivioSyncDiagnostics.record(
-                    .warning, area: "Orivio",
+                    .warning, area: "nTV",
                     "Profil \(id) pas encore supprimé du compte (\(describe(error))) : nouvel essai automatique."
                 )
             }
@@ -3109,7 +3109,7 @@ final class OrivioSyncManager: ObservableObject {
         // account's older copy, which the ID-keyed merge would let win.
         guard !collectionsDirty else {
             OrivioSyncDiagnostics.record(
-                .warning, area: "Orivio",
+                .warning, area: "nTV",
                 "Collections du compte non appliquées (\(decoded.count)) : une modification de cette TV "
                     + "n’est pas encore envoyée."
             )
@@ -3259,7 +3259,7 @@ final class OrivioSyncManager: ObservableObject {
         // A wholesale miss is the shape of a key-format mismatch rather than a
         // device simply having fewer add-ons, so it is worth flagging louder.
         let level: OrivioSyncLogEntry.Level = matched.isEmpty ? .warning : .info
-        OrivioSyncDiagnostics.record(level, area: "Orivio", message)
+        OrivioSyncDiagnostics.record(level, area: "nTV", message)
     }
 
     private func fetchHomeCatalogBlob(platform: String, profile: Int) async throws -> SupabaseHomeCatalogSettingsBlob? {
@@ -3655,7 +3655,7 @@ final class OrivioSyncManager: ObservableObject {
         guard pid == profile else { return }
         guard !appPreferencesDirty, appPrefsGeneration == generationAtStart else {
             OrivioSyncDiagnostics.record(
-                .info, area: "Orivio",
+                .info, area: "nTV",
                 "Préférences du compte non appliquées : un réglage vient de changer ici."
             )
             return

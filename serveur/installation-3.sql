@@ -2155,11 +2155,6 @@ BEGIN
 END;
 $$;
 
--- Function-level settings are scoped to each invocation and restored on exit,
--- so concurrent profile creation retains the normal default-seeding behavior.
-ALTER FUNCTION public.sync_restore_account_backup(jsonb, text)
-    SET nuvio.skip_profile_defaults = 'on';
-
 INSERT INTO nuvio_migrations.schema_migrations (version)
 VALUES ('00000000000007')
 ON CONFLICT (version) DO NOTHING;

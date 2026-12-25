@@ -2269,6 +2269,53 @@ final class NTVDesignSmoke: XCTestCase {
         app.terminate()
     }
 
+    /// Watch parties, with a fixture: the player's panel, then the page that
+    /// gives the code and leads to one's own version.
+    func testWatchPartyPanelAndPage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ntvPlayerDemo", "-ntvPartyDemo"]
+        app.launchEnvironment["MTL_DEBUG_LAYER"] = "0"
+        app.launchEnvironment["MTL_SHADER_VALIDATION"] = "0"
+        app.launch()
+        let remote = XCUIRemote.shared
+        let screen = app.windows.firstMatch.frame
+        let play = app.buttons["ntv.player.play"]
+        var opened = false
+        for _ in 0..<10 {
+            remote.press(.up)
+            if play.waitForExistence(timeout: 2) { opened = true; break }
+        }
+        XCTAssertTrue(opened, "The native fixture must expose its transport.")
+        remote.press(.playPause)
+        XCTAssertTrue(focused(play, timeout: 8))
+        remote.press(.down)
+        let control = app.buttons["ntv.player.party"]
+        for _ in 0..<10 {
+            if control.hasFocus { break }
+            remote.press(.right)
+        }
+        XCTAssertTrue(focused(control, timeout: 5))
+        remote.press(.select)
+        let leave = app.buttons["ntv.player.picker.item.party.leave"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["ntv.player.picker.item.b"].exists)
+        capture("ntv-party-player")
+        remote.press(.menu)
+        XCTAssertTrue(control.waitForExistence(timeout: 5), "Back returns to the bar.")
+        app.terminate()
+
+        app.launchArguments = ["-ntvPartyScreenDemo"]
+        app.launch()
+        defer { app.terminate() }
+        let open = app.buttons["ntv.party.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 25))
+        XCTAssertTrue(focused(open, timeout: 8))
+        XCTAssertEqual(app.staticTexts["ntv.party.code"].label, "K7P Q4M")
+        XCTAssertTrue(screen.contains(open.frame))
+        capture("ntv-party-page")
+    }
+
     /// The Account screen was never captured (audit, 29 Nov 2026).
     func testAccountSectionsAreReachableAndKeepTheOpenOne() {
         continueAfterFailure = false

@@ -34,11 +34,12 @@ struct NTVPlayerControls: View {
     private struct Presentation: Equatable { let shown: Bool; let session: Int }
     private var shownClock: PlaybackClock { presented || clockLive ? viewModel.clock : viewModel.restingClock }
 
-    private enum Control: String, Hashable { case timeline, play, video, speed, audio, subtitles, sources, episodes, more, restart, info, next }
+    private enum Control: String, Hashable { case timeline, play, video, speed, audio, subtitles, sources, episodes, party, more, restart, info, next }
     private var pickingTracks: Bool { viewModel.overlay == .audio || viewModel.overlay == .subtitles }
     private var toolOrder: [Control] {
         var order: [Control] = [.video, .speed, .subtitles, .audio, .sources]
         if viewModel.currentVideo?.season != nil { order.append(.episodes) }
+        if NTVPartyCenter.isAvailable { order.append(.party) }
         order.append(.more)
         return order
     }
@@ -156,6 +157,11 @@ struct NTVPlayerControls: View {
                                 if viewModel.currentVideo?.season != nil {
                                     circleControl(.episodes, symbol: "rectangle.stack", label: "Épisodes") {
                                         openPicker(.episodes, overlay: .episodes)
+                                    }
+                                }
+                                if NTVPartyCenter.isAvailable {
+                                    circleControl(.party, symbol: "person.2", label: "Watch party") {
+                                        openPicker(.party, overlay: .party)
                                     }
                                 }
                                 circleControl(.more, symbol: "ellipsis", label: "Options de lecture") { viewModel.showInfoPanel() }

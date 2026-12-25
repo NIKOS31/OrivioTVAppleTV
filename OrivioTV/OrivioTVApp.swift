@@ -372,6 +372,11 @@ struct RootView: View {
                     && pendingAddonInstall == nil,
                 isPresented: $showReleaseNotes, onDismiss: consumePendingShelfResume))
             .onOpenURL { handleDeepLink($0) }
+            .onReceive(NTVPartyCenter.shared.openRequests) { media in
+                let title = MetaItem(id: media.metaID, type: media.metaType, name: media.title)
+                selectedTab = 0
+                DispatchQueue.main.async { homePath.append(Route.detail(title)) }
+            }
             .onChange(of: sidebarEnabled) { _, new in traceSidebarEnabled(new) }
             // If Live TV is turned off while you're on it (or via sync), drop
             // back to Home so you're not stranded on a now-hidden tab.
@@ -637,7 +642,7 @@ struct RootView: View {
                         UserDefaults.standard.removeObject(forKey: NTVReleaseNotes.seenBuildKey)
                     }
                     #endif
-                    let demoArgs = ["-detailDemo", "-detailDemoSeries", "-homeDemo", "-settingsDemo", "-liveTVDemo", "-searchDemo", "-libraryDemo", "-discoverDemo", "-traktQRDemo", "-simklQRDemo", "-accountDemo", "-settingsTabDemo", "-ntvTopMenuDemo", "-ntvSeanimeDemo", "-ntvProfileDemo", "-ntvPlayerDemo", "-ntvTwitchDemo", "-ntvCatalogCategoriesDemo"]
+                    let demoArgs = ["-detailDemo", "-detailDemoSeries", "-homeDemo", "-settingsDemo", "-liveTVDemo", "-searchDemo", "-libraryDemo", "-discoverDemo", "-traktQRDemo", "-simklQRDemo", "-accountDemo", "-ntvPartyScreenDemo", "-settingsTabDemo", "-ntvTopMenuDemo", "-ntvSeanimeDemo", "-ntvProfileDemo", "-ntvPlayerDemo", "-ntvTwitchDemo", "-ntvCatalogCategoriesDemo"]
                     let demoMode = demoArgs.contains { args.contains($0) }
                     #if DEBUG
                     if demoMode {
@@ -1085,6 +1090,9 @@ struct RootView: View {
         // second demo session would tear the parked one down.
         guard !Self.playerDemoStarted else { return }
         Self.playerDemoStarted = true
+        #if DEBUG
+        if args.contains("-ntvPartyDemo") { NTVPartyCenter.shared.showDemo() }
+        #endif
         let meta = MetaItem(
             id: "ntv-player-test", type: "movie", name: wantsNTV ? "Validation nTV" : wantsMKV ? "Demo Stream (MKV)" : "Demo Stream (HLS)"
         )
@@ -1154,6 +1162,14 @@ struct RootView: View {
                 }
             )
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ntvPartyScreenDemo") {
+            return AnyView(
+                ZStack { theme.palette.background.ignoresSafeArea(); NTVPartyView(onOpen: { _ in }, onClose: {}) }
+                    .onAppear { NTVPartyCenter.shared.showDemo() }
+            )
+        }
+        #endif
         if ProcessInfo.processInfo.arguments.contains("-accountDemo") {
             return AnyView(
                 ZStack { theme.palette.background.ignoresSafeArea(); AccountView() }
@@ -1619,13 +1635,17 @@ struct RootView: View {
                     }
             }
         }
-        .onAppear { ntvCanvas.activate(ntvBackdropID) }
+        .onAppear {
+            ntvCanvas.activate(ntvBackdropID)
+            NTVPartyCenter.shared.configure(account: account, profiles: profiles)
+        }
         .onChange(of: ntvBackdropID) { _, id in ntvCanvas.activate(id) }
         .onChange(of: profiles.activeProfileID) { _, _ in
             ntvCanvas.clear()
             clearPrivateSearchState()
         }
-        .onChange(of: account.currentUserID) { _, _ in
+        .onChange(of: account.currentUserID) { _, user in
+            if user == nil { NTVPartyCenter.shared.signedOut() }
             ntvCanvas.clear()
             clearPrivateSearchState()
         }

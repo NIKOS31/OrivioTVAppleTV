@@ -102,6 +102,7 @@ enum PlayerOverlay: Equatable {
     case postPlay        // end-of-content overlay (replay / close)
     case info            // Infuse-style pull-down file/media info panel
     case engine          // playback-engine picker (Auto/Native/FFmpeg/VLC)
+    case party           // watch party: start one, or who is in it
     case error(String)
 
     /// Short name for the live probe (`:8123/live`) — the associated value on
@@ -1673,6 +1674,9 @@ final class PlayerViewModel: ObservableObject {
         else if let vlcEngine { vlcEngine.pause() } else { playerLayer?.pause() }
         atmosTick()   // stop the Atmos audio with the picture, not a tick later
     }
+    /// A watch party follows the viewer's own seeks, whatever control made them.
+    var onViewerSeek: ((Double) -> Void)?
+
     private func engineSeek(to seconds: Double, autoPlay: Bool) {
         let issuedAt = Date()
         let from = position
@@ -6430,6 +6434,7 @@ final class PlayerViewModel: ObservableObject {
         // seek would be read as "still paused".
         if play { pauseIntent = false }
         engineSeek(to: target, autoPlay: play)
+        onViewerSeek?(target)
         if play { armSeekPlayWatchdog() }
     }
 
@@ -7436,7 +7441,7 @@ final class PlayerViewModel: ObservableObject {
             return true
         }
         switch overlay {
-        case .episodes, .sources, .audio, .subtitles, .speed, .engine:
+        case .episodes, .sources, .audio, .subtitles, .speed, .engine, .party:
             if (overlay == .audio || overlay == .subtitles), trackPickerLanguage != nil {
                 trackPickerLanguage = nil
                 return true
@@ -7696,11 +7701,20 @@ final class PlayerViewModel: ObservableObject {
     }
 
     func setSpeed(_ speed: Float) {
-        playbackSpeed = speed
         PlaybackMemory.update(meta.id) { $0.speed = speed == 1 ? nil : speed }
+        applySpeed(speed)
+        showToast("Vitesse \(speed == 1 ? "normale" : String(format: "%g×", speed).replacingOccurrences(of: ".", with: ","))")
+    }
+
+    private func setEngineRate(_ speed: Float) {
         if let dvDirectEngine { dvDirectEngine.rate = speed }
         else if let vlcEngine { vlcEngine.rate = speed }
         else { playerLayer?.player.playbackRate = speed }
+    }
+
+    private func applySpeed(_ speed: Float) {
+        playbackSpeed = speed
+        setEngineRate(speed)
         // Atmos passthrough is 1x only (a bitstream can't be time-stretched):
         // the engine has the audio at any other speed, and a return to normal
         // speed hands it back to a fresh remux from here.
@@ -7710,7 +7724,6 @@ final class PlayerViewModel: ObservableObject {
             startAtmosPassthroughIfEligible(engine: engine, entry: entry,
                                             resume: engine.currentClockSeconds)
         }
-        showToast("Vitesse \(speed == 1 ? "normale" : String(format: "%g×", speed).replacingOccurrences(of: ".", with: ","))")
     }
 
     // MARK: Audio sync (lip-sync offset)
@@ -12433,3 +12446,55 @@ final class DVEmbeddedSubtitleInfo: SubtitleInfo {
     }
 }
 
+// MARK: - Watch party
+
+/// What NTVPartyPlayerSync reads and drives. In this file for the engine's
+/// private controls only; the rules live in Custom/Party.
+extension PlayerViewModel {
+    enum PartyActivity { case away, loading, buffering, playing, ended }
+
+    var partyActivity: PartyActivity {
+        if case .error = overlay { return .away }
+        if isExiting || UIApplication.shared.applicationState != .active { return .away }
+        if playedToEndHandled { return .ended }
+        if isSwitchingSource || !hasStartedPlayback { return .loading }
+        return isBuffering ? .buffering : .playing
+    }
+
+    /// What the viewer asked for, not what the engine manages at this instant.
+    var partyWantsPlaying: Bool { !pauseIntent }
+    /// The position is being chosen or restored: nothing to compare yet.
+    var partyPositionUnsettled: Bool { isScrubbing || pendingSeekDelta != 0 || isResyncing || pendingResume != nil }
+    /// A bitstream cannot be sped up: with Atmos passthrough, only seeks correct.
+    var partyCanNudge: Bool { atmosPassthrough == nil }
+
+    var partyMedia: NTVPartyMedia {
+        let shown = displayMeta
+        return NTVPartyMedia(type: meta.type, metaID: meta.id, metaType: meta.type, videoID: currentVideo?.id,
+                             season: currentVideo?.season, episode: currentVideo?.episode, title: shown.name,
+                             episodeTitle: currentVideo?.title, poster: shown.poster, background: shown.background)
+    }
+
+    func partySetPlaying(_ playing: Bool) {
+        guard playing == pauseIntent else { return }
+        if playing {
+            enginePlay()
+            if overlay == .pauseInfo { overlay = .none }
+            restartHideTimer()
+        } else {
+            enginePause("watch party")
+        }
+    }
+
+    func partySeek(toMs ms: Int64) {
+        let hook = onViewerSeek
+        onViewerSeek = nil
+        defer { onViewerSeek = hook }
+        seek(to: Double(ms) / 1000)
+    }
+
+    /// A few percent, for a few seconds: neither shown nor remembered.
+    func partyNudge(_ rate: Float) { setEngineRate(rate) }
+    func partySetSpeed(_ speed: Float) { if playbackSpeed != speed { applySpeed(speed) } }
+    func partyToast(_ text: String) { showToast(text) }
+}

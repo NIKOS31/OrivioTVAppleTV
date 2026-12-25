@@ -343,6 +343,7 @@ struct PlayerScreen: View {
         .task { await viewModel.showEndCardFixtureIfRequested() }
         #endif
         .onChange(of: usesNTVControls) { _, enabled in viewModel.usesNTVControls = enabled }
+        .task { if NTVPartyCenter.isAvailable { await NTVPartyPlayerSync().run(viewModel) } }
         .onPlayPauseCommand {
             if viewModel.isScrubbing {
                 viewModel.commitScrub(resume: true)
@@ -800,6 +801,11 @@ struct PlayerScreen: View {
                     }
                 })
             )) {}
+            .transition(.opacity)
+        case .party:
+            NTVPartyPicker(viewModel: viewModel, anchoredToTransport: usesNTVControls) {
+                if viewModel.overlay == .party { viewModel.overlay = .controls }
+            }
             .transition(.opacity)
         default:
             EmptyView()

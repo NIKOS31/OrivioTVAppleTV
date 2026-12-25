@@ -903,6 +903,8 @@ struct AccountSettingsDetail: View {
     @EnvironmentObject private var streamBadges: StreamBadgeStore
     @State private var showAccount = false
     @State private var showProfiles = false
+    @State private var showParty = false
+    @State private var partyTitle: NTVPartyMedia?
 
     var body: some View {
         DetailScaffold(title: SettingsCategory.account.title, subtitle: SettingsCategory.account.subtitle) {
@@ -927,6 +929,18 @@ struct AccountSettingsDetail: View {
                     )
                 }
                 .buttonStyle(PlainCardButtonStyle())
+
+                if NTVPartyCenter.isAvailable {
+                    Button { showParty = true } label: {
+                        SettingsActionRow(
+                            title: "Watch party",
+                            subtitle: "Regarder à plusieurs, chacun chez soi et dans sa qualité",
+                            leadingIcon: "tv.fill"
+                        )
+                    }
+                    .buttonStyle(PlainCardButtonStyle())
+                    .accessibilityIdentifier("ntv.settings.party")
+                }
 
             }
 
@@ -963,6 +977,14 @@ struct AccountSettingsDetail: View {
             .environmentObject(debrid)
             .environmentObject(plugins)
             .onExitCommand { showAccount = false }
+        }
+        // The title opens once this cover is gone: a push under it is lost.
+        .fullScreenCover(isPresented: $showParty, onDismiss: {
+            if let partyTitle { NTVPartyCenter.shared.openRequests.send(partyTitle) }
+            partyTitle = nil
+        }) {
+            NTVPartyView(onOpen: { partyTitle = $0; showParty = false }, onClose: { showParty = false })
+                .environmentObject(theme)
         }
         .fullScreenCover(isPresented: $showProfiles) {
             ProfileManageView { showProfiles = false }

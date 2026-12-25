@@ -448,7 +448,7 @@ final class NTVPartyCenter: ObservableObject {
     }
 
     private func identity() -> [String: Any] {
-        let profile = profiles?.activeProfile
+        let profile = profiles?.active
         let name = (profile?.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var body: [String: Any] = ["p_device_id": Self.deviceID, "p_display_name": name.isEmpty ? "nTV" : String(name.prefix(40))]
         if let profile { body["p_profile_index"] = profile.id }

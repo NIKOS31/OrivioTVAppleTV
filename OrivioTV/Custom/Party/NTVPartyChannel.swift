@@ -84,7 +84,7 @@ final class NTVPartyChannel {
         ref += 1
         joinRef = String(ref)
         write(topic: topic, event: "phx_join", payload: [
-            "config": ["broadcast": ["ack": false, "self": false], "presence": ["key": memberID, "enabled": true],
+            "config": ["broadcast": ["ack": false, "self": false], "presence": ["key": memberID, "enabled": true] as [String: Any],
                        "postgres_changes": [Any](), "private": true] as [String: Any],
             "access_token": token
         ], ref: joinRef)

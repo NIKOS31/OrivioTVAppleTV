@@ -308,7 +308,7 @@ final class StreamBadgeStore: ObservableObject {
         UserDefaults.standard.set(payload, forKey: scopedPayloadKey)
         sourceURL = remoteURL
         compileFilters(from: payload)
-        lastStatus = "\(filterCount) filtres de badges reçus de votre compte nTV"
+        lastStatus = "Synced \(filterCount) badge filters from your Orivio account"
         suppressChange = false
     }
 

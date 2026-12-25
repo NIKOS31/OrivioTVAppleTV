@@ -38,6 +38,17 @@ extension NTVAnimeTests {
         XCTAssertNil(try NTVAnimePlaybackResolver.item(from: data, media: playbackMedia("MOVIE"), addons: [addon(types: ["series"], prefixes: ["tt"])]))
     }
 
+    func testAWebSeriesOpensAsASeriesButASpecialDoesNot() throws {
+        let addons = [addon(types: ["series"], prefixes: ["tt"])]
+        let web = Data(#"{"anilist":1,"imdb":"tt12590266","media":"ONA","themoviedb":105248,"themoviedb-season":1}"#.utf8)
+        let item = try NTVAnimePlaybackResolver.item(from: web, media: playbackMedia(), addons: addons)
+        XCTAssertEqual(item?.id, "tt12590266")
+        XCTAssertEqual(item?.type, "series")
+        XCTAssertEqual(NTVAnimePlaybackResolver.tmdbTitle(from: web, media: try playbackMedia())?.1, "series")
+        let special = Data(#"{"anilist":1,"imdb":"tt12590266","media":"OVA","themoviedb":5,"themoviedb-season":0}"#.utf8)
+        XCTAssertNil(try NTVAnimePlaybackResolver.item(from: special, media: playbackMedia(), addons: addons))
+    }
+
     func testUnmappedMismatchedAndMalformedIDsFallBackWithoutTitleGuessing() throws {
         for json in [#"{"anilist":2,"imdb":"tt0213338","media":"TV"}"#,
                      #"{"anilist":1,"imdb":"tt1:1:2","kitsu":-1,"media":"TV"}"#,

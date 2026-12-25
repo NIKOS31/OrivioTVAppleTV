@@ -8,6 +8,18 @@ enum NTVAnimePlaybackResolver {
         let imdb: String?
         let kitsu: Int?
         let media: String?
+        let season: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case anilist, imdb, kitsu, media
+            case season = "themoviedb-season"
+        }
+    }
+
+    /// A series made for the web ("ONA") is a series like another one, once it has a real season.
+    private static func kind(_ media: String?, season: Int?) -> String? {
+        if media == "TV" || media == "MOVIE" { return media }
+        return (season ?? 0) > 0 ? "TV" : nil
     }
 
     static func resolve(_ media: NTVAnimeMedia, addons: [InstalledAddon],
@@ -29,8 +41,8 @@ enum NTVAnimePlaybackResolver {
     static func item(from data: Data, media: NTVAnimeMedia, addons: [InstalledAddon]) throws -> MetaItem? {
         guard data.count <= 16 << 10, media.canDisplay else { return nil }
         let mapping = try JSONDecoder().decode(Mapping.self, from: data)
-        guard mapping.anilist == media.id, let kind = mapping.media,
-              kind == "TV" || kind == "MOVIE" else { return nil }
+        guard mapping.anilist == media.id,
+              let kind = kind(mapping.media, season: mapping.season) else { return nil }
         let type = kind == "MOVIE" ? "movie" : "series"
         var candidates: [(String, String)] = []
         if let imdb = mapping.imdb, imdb.range(of: #"^tt[0-9]{7,10}$"#, options: .regularExpression) != nil {
@@ -79,6 +91,12 @@ extension NTVAnimePlaybackResolver {
         let anilist: Int
         let media: String?
         let themoviedb: Int?
+        let season: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case anilist, media, themoviedb
+            case season = "themoviedb-season"
+        }
     }
 
     @MainActor private static var summaries: [Int: String] = [:]
@@ -104,7 +122,7 @@ extension NTVAnimePlaybackResolver {
     static func tmdbTitle(from data: Data, media: NTVAnimeMedia) -> (Int, String)? {
         guard data.count <= 16 << 10, let mapping = try? JSONDecoder().decode(SummaryMapping.self, from: data),
               mapping.anilist == media.id, let id = mapping.themoviedb, id > 0 else { return nil }
-        switch mapping.media {
+        switch kind(mapping.media, season: mapping.season) {
         case "TV": return (id, "series")
         case "MOVIE": return (id, "movie")
         default: return nil

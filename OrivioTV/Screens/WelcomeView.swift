@@ -69,7 +69,7 @@ struct WelcomeView: View {
             onFinished()
         }
         .onAppear {
-            if OrivioConfig.isConfigured, account.qrLogin == nil { account.startQRLogin() }
+            if OrivioConfig.offersQRLogin, account.qrLogin == nil { account.startQRLogin() }
         }
         .onDisappear { account.cancelQRLogin() }
     }
@@ -105,11 +105,10 @@ struct WelcomeView: View {
                 Text(qr.statusText)
                     .font(.system(size: 23))
                     .foregroundStyle(theme.palette.textTertiary)
-            } else if OrivioConfig.isConfigured {
+            } else if OrivioConfig.offersQRLogin {
                 OrivioLoadingView(label: "Préparation de la connexion").frame(height: 300)
             } else {
-                // No backend configured in this build — say so instead of
-                // showing a QR that can never complete.
+                // No QR page: say so instead of showing one that can never complete.
                 Text("Vous pouvez utiliser \(NTVBrand.name) sans compte.")
                     .font(FusionType.bodyText(theme.font))
                     .foregroundStyle(theme.palette.textSecondary)

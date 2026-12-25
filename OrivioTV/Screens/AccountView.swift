@@ -44,7 +44,7 @@ struct AccountView: View {
 
         var title: String {
             switch self {
-            case .orivio: return "Orivio"
+            case .orivio: return NTVBrand.name
             case .stremio: return "Stremio"
             case .sync: return "Synchronisation"
             case .backups: return "Sauvegardes"
@@ -99,7 +99,7 @@ struct AccountView: View {
             }
             .fullScreenCover(isPresented: $showOrivioEmailSignIn) {
                 EmailSignInView(
-                    service: "Orivio",
+                    service: NTVBrand.name,
                     email: $orivioEmailField,
                     password: $orivioPasswordField,
                     status: account.errorMessage,
@@ -288,8 +288,10 @@ struct AccountView: View {
                     confirmSignOut = true
                 }
             } else {
-                actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", focus: .orivioSignIn) {
-                    account.startQRLogin()
+                if OrivioConfig.offersQRLogin {
+                    actionRow("Connexion par code QR", subtitle: "À scanner avec votre téléphone", focus: .orivioSignIn) {
+                        account.startQRLogin()
+                    }
                 }
                 actionRow("Connexion par e-mail", focus: .orivioEmailSignIn) {
                     beginOrivioEmailSignIn()
@@ -562,7 +564,8 @@ struct AccountView: View {
 
     private var firstAction: AccountFocus {
         switch selectedSection {
-        case .orivio: return account.authState.isSignedIn ? .signOut : .orivioSignIn
+        case .orivio: return account.authState.isSignedIn ? .signOut
+            : (OrivioConfig.offersQRLogin ? .orivioSignIn : .orivioEmailSignIn)
         case .stremio: return stremio.isSignedIn ? .stremioSync : .stremioSignIn
         case .sync: return .mergeSync
         case .backups: return .exportBackup

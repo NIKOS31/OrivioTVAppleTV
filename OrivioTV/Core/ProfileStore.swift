@@ -58,7 +58,7 @@ struct UserProfile: Codable, Identifiable, Hashable {
     var usesPrimaryPlugins: Bool
     var avatarID: String?
     var avatarURL: String?
-    /// Device-local artwork; does not depend on the shared account avatar catalog.
+    /// Bundled portrait: needs no server image. The account carries its id, which every nTV app knows.
     var localAvatarID: String?
     var pinEnabled: Bool
     /// SHA-256 of the PIN, cached on successful set/verify so a locked profile
@@ -118,6 +118,9 @@ struct UserProfile: Codable, Identifiable, Hashable {
         pinHash = try? c.decodeIfPresent(String.self, forKey: .pinHash)
         autoLink = try? c.decodeIfPresent(AutoLinkPreferences.self, forKey: .autoLink)
     }
+
+    /// What the account holds for the picture: nTV's portrait when there is one.
+    var accountAvatarID: String? { localAvatarID ?? avatarID }
 
     /// First letter shown on the avatar circle.
     var initial: String { String(name.first ?? "?").uppercased() }
@@ -470,6 +473,7 @@ final class ProfileStore: ObservableObject {
         guard let idx = profiles.firstIndex(where: { $0.id == id }) else { return }
         profiles[idx].localAvatarID = avatar.id
         saveList()
+        notifyChange()
     }
 
     /// The active profile's Auto Link Selector settings (defaults if unset).
@@ -603,7 +607,14 @@ final class ProfileStore: ObservableObject {
             var merged = p
             merged.pinHash = merged.pinHash ?? localHashes[p.id]
             merged.autoLink = merged.autoLink ?? localAutoLink[p.id]
-            merged.localAvatarID = localAvatars[p.id]
+            // An nTV portrait chosen on another device replaces this one's; an account
+            // with no picture at all leaves it alone.
+            if let id = p.avatarID, id.hasPrefix(NTVProfileAvatar.idPrefix) {
+                merged.localAvatarID = NTVProfileAvatar(rawValue: id)?.id
+                merged.avatarID = nil
+            } else {
+                merged.localAvatarID = localAvatars[p.id]
+            }
             merged.pinEnabled = localPinEnabled[p.id] ?? merged.pinEnabled
             return merged
         }

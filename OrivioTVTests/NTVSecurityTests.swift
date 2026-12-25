@@ -450,6 +450,27 @@ final class NTVSecurityTests: XCTestCase {
         XCTAssertEqual(manager.authState, .signedOut)
     }
 
+    func testAccountBaseAcceptsOnlyAnHTTPSHostWithAClientKey() {
+        func parse(_ url: String, _ key: String) -> OrivioConfig.Base? {
+            OrivioConfig.Base.parse(try? JSONSerialization.data(withJSONObject: ["url": url, "key": key]))
+        }
+        func token(role: String) -> String {
+            let body = Data(#"{"role":"\#(role)"}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
+            return "e30.\(body).x"
+        }
+        let host = "https://base.invalid"
+        XCTAssertEqual(parse(host, "sb_publishable_test")?.url, host)
+        XCTAssertNotNil(parse(host + "/", token(role: "anon")))
+        XCTAssertNil(parse("http://base.invalid", "sb_publishable_test"))
+        XCTAssertNil(parse("https://user:pass@base.invalid", "sb_publishable_test"))
+        XCTAssertNil(parse(host + "/rest/v1", "sb_publishable_test"))
+        for refused in ["", "sb_secret_test", "a.b", token(role: "service_role")] {
+            XCTAssertNil(parse(host, refused), refused)
+        }
+        XCTAssertNil(OrivioConfig.Base.parse(nil))
+        XCTAssertFalse(OrivioConfig.isConfigured, "The public package must name no server.")
+    }
+
     func testAddonDiagnosticsNeverEchoPrivateURLsOrErrorContents() {
         let sentinel = "PRIVATE-ADDON-SENTINEL"
         for raw in ["https://user:\(sentinel)@private.invalid/\(sentinel)/manifest.json?key=\(sentinel)",

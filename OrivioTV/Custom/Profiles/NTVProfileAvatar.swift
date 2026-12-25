@@ -15,6 +15,9 @@ enum NTVProfileAvatar: String, CaseIterable, Identifiable {
     case shortCurls = "ntv.shortcurls"
     case roundGlasses = "ntv.roundglasses"
 
+    /// Every id starts with this, "ntv.initial" (the first letter, on Fire TV) included.
+    static let idPrefix = "ntv."
+
     var id: String { rawValue }
     var assetName: String {
         switch self {

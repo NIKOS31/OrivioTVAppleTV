@@ -2740,8 +2740,10 @@ final class OrivioSyncManager: ObservableObject {
                 "uses_primary_addons": p.usesPrimaryAddons,
                 "uses_primary_plugins": p.usesPrimaryPlugins
             ]
-            obj["avatar_id"] = p.avatarID ?? NSNull()
-            obj["avatar_url"] = p.avatarURL ?? NSNull()
+            obj["avatar_id"] = p.accountAvatarID ?? NSNull()
+            // The server prefers an address to an id: a portrait must go alone.
+            let address = p.localAvatarID == nil ? p.avatarURL : nil
+            obj["avatar_url"] = address ?? NSNull()
             return obj
         }
         var body: [String: Any] = [

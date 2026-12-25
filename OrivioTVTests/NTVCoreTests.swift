@@ -1316,7 +1316,8 @@ final class NTVCoreTests: XCTestCase {
         var pushes = 0
         store.onLocalChange = { pushes += 1 }
         store.setLocalAvatar(id: 1, avatar: .curls)
-        XCTAssertEqual(pushes, 0, "A bundled avatar should not alter the account's remote avatar.")
+        XCTAssertEqual(pushes, 1, "The portrait follows the profile to the other devices.")
+        XCTAssertEqual(store.active.accountAvatarID, NTVProfileAvatar.curls.id)
         XCTAssertEqual(ProfileStore().active.localAvatarID, NTVProfileAvatar.curls.id)
         store.replaceRemote([UserProfile(id: 1, name: "Nicolas", avatarColorHex: "#654321")])
         XCTAssertEqual(store.active.localAvatarID, NTVProfileAvatar.curls.id)
@@ -1326,7 +1327,14 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertNil(ProfileStore().active.localAvatarID)
         XCTAssertNil(store.active.avatarURL)
         XCTAssertNil(store.avatarURL(for: store.active))
-        XCTAssertEqual(pushes, 1)
+        XCTAssertNil(store.active.accountAvatarID)
+        XCTAssertEqual(pushes, 2)
+        for (sent, shown) in [("ntv.bob", NTVProfileAvatar.bob.id), ("ntv.initial", nil)] as [(String, String?)] {
+            store.replaceRemote([UserProfile(id: 1, name: "Nicolas", avatarColorHex: "#654321", avatarID: sent)])
+            XCTAssertEqual(store.active.localAvatarID, shown, sent)
+            XCTAssertNil(store.active.avatarID, sent)
+        }
+        XCTAssertEqual(pushes, 2, "What comes from the account is not sent back.")
     }
 
     func testFrenchTextsCoverCountsAndTheMessagesOfTheEngine() {

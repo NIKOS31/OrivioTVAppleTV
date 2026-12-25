@@ -2280,7 +2280,7 @@ final class NTVDesignSmoke: XCTestCase {
         defer { app.terminate() }
         let remote = XCUIRemote.shared
         let screen = app.windows.firstMatch.frame
-        let sections = [("orivio", "orivioSignIn"), ("stremio", "stremioSignIn"), ("sync", "mergeSync"), ("backups", "exportBackup")]
+        let sections = [("orivio", "orivioEmailSignIn"), ("stremio", "stremioSignIn"), ("sync", "mergeSync"), ("backups", "exportBackup")]
         for (index, (name, first)) in sections.enumerated() {
             let section = app.buttons["ntv.account.section." + name]
             XCTAssertTrue(section.waitForExistence(timeout: 25), name)

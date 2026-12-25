@@ -1,0 +1,14 @@
+name: nTV base
+on:
+  push:
+    branches: [ci/ntv-base]
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the parts on a bare PostgreSQL shaped like a hosted project, then use them
+        run: bash essai/lancer.sh

@@ -1983,7 +1983,7 @@ CREATE FUNCTION public.watch_party_enabled() RETURNS boolean
   LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT true $$;
 
 CREATE FUNCTION public.watch_party_clock() RETURNS bigint
-  LANGUAGE sql VOLATILE SET search_path TO '' AS $$ SELECT public.watch_party_ms(clock_timestamp()) $$;
+  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path TO '' AS $$ SELECT public.watch_party_ms(clock_timestamp()) $$;
 
 CREATE FUNCTION public.watch_party_join(p_code text, p_device_id text, p_display_name text, p_avatar_url text DEFAULT NULL,
     p_avatar_color text DEFAULT NULL, p_profile_index integer DEFAULT NULL) RETURNS jsonb

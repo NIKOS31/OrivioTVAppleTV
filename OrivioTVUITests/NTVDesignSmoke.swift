@@ -2502,21 +2502,42 @@ final class NTVDesignSmoke: XCTestCase {
         remote.press(.select)
         let dayButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "ntv.anime.day."))
         XCTAssertEqual(dayButtons.count, 7, "The calendar must display a complete local week.")
-        for id in ["previousWeek", "currentWeek", "nextWeek", "followingOnly"] {
+        for id in ["previousWeek", "nextWeek", "followingOnly", "weekView"] {
             let control = app.buttons["ntv.anime.\(id)"]
             XCTAssertTrue(control.exists)
             XCTAssertTrue(screen.contains(control.frame), "Calendar controls must fit inside the screen.")
         }
         let card = app.buttons["ntv.anime.card.airing.195516"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        XCTAssertTrue(screen.contains(card.frame))
+        // The row opens on the next release, whatever the hour of the run.
+        let dayCards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "ntv.anime.card.airing."))
+        XCTAssertTrue(dayCards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(dayCards.allElementsBoundByIndex.contains { screen.contains($0.frame) }, "A whole poster of the day is on screen.")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "La diffusion ne garantit pas")).firstMatch.exists)
         capture("ntv-anime-planning")
         let focusedDay = dayButtons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        for _ in 0..<3 {
+        // The week is one press away, and Back returns to the day.
+        let weekView = app.buttons["ntv.anime.weekView"]
+        remote.press(.down)
+        for _ in 0..<10 {
+            if weekView.hasFocus { break }
+            remote.press(.right)
+        }
+        XCTAssertTrue(focused(weekView, timeout: 5))
+        remote.press(.select)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Jour"), object: weekView)], timeout: 5), .completed)
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertEqual(dayButtons.count, 7, "Every day of the week has its column.")
+        XCTAssertTrue(screen.contains(card.frame))
+        capture("ntv-anime-planning-week")
+        remote.press(.menu)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Semaine"), object: weekView)], timeout: 5), .completed)
+        XCTAssertTrue(focused(weekView, timeout: 5))
+        for _ in 0..<10 {
             if focusedDay.exists { break }
-            remote.press(.down)
-            if focusedDay.waitForExistence(timeout: 2) { break }
+            remote.press(.left)
+            if focusedDay.waitForExistence(timeout: 1) { break }
         }
         XCTAssertTrue(focusedDay.waitForExistence(timeout: 5))
         remote.press(.select)

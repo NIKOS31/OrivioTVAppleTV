@@ -22,6 +22,16 @@ struct NTVAnimeMedia: Codable, Identifiable, Equatable, Sendable {
     var countryOfOrigin: String? = nil
     /// RELEASING, FINISHED, NOT_YET_RELEASED, CANCELLED, HIATUS.
     var status: String? = nil
+    /// Asked for by the calendar only: where the title is streamed.
+    var externalLinks: [Link]? = nil
+    struct Link: Codable, Equatable, Sendable { let site: String?; let type: String?; let isDisabled: Bool? }
+
+    var platforms: [NTVAnimePlatform] {
+        let sites = Set((externalLinks ?? []).prefix(60).compactMap { link in
+            link.type == "STREAMING" && link.isDisabled != true ? link.site.flatMap(NTVAnimePlatform.init(site:)) : nil
+        })
+        return NTVAnimePlatform.allCases.filter(sites.contains)
+    }
 
     /// The language of the original voice, when the country says it: a
     /// Chinese donghua is voiced in Chinese, a Korean one in Korean.
@@ -138,6 +148,10 @@ struct NTVAnimeEntry: Identifiable, Equatable, Sendable {
     let media: NTVAnimeMedia
     let episode: Int?
     let airingAt: Date?
+    /// What a French calendar says, when there is one: it replaces AniList's
+    /// worldwide list.
+    var french: [NTVAnimePlatform]? = nil
+    var platforms: [NTVAnimePlatform] { french ?? media.platforms }
 }
 
 struct NTVAnimeDay: Identifiable, Hashable, Sendable {
@@ -168,6 +182,7 @@ struct NTVAnimeDay: Identifiable, Hashable, Sendable {
 enum NTVAnimeRequest: Hashable, Sendable {
     case season(year: Int, name: String)
     case day(start: Int, end: Int)
+    case week(start: Int, end: Int)
     /// Every episode aired in the window, newest first: the public schedule.
     /// The followed list is matched on the device, never sent.
     case recent(from: Int, to: Int)
@@ -192,10 +207,15 @@ enum NTVAnimeRequest: Hashable, Sendable {
     static func day(_ value: NTVAnimeDay) -> Self {
         .day(start: value.id, end: Int(value.end.timeIntervalSince1970))
     }
+    static func week(_ days: [NTVAnimeDay]) -> Self? {
+        guard let first = days.first, let last = days.last else { return nil }
+        return .week(start: first.id, end: Int(last.end.timeIntervalSince1970))
+    }
     var cacheKey: String {
         switch self {
         case let .season(year, name): return "season.\(year).\(name)"
         case let .day(start, end): return "day.\(start).\(end)"
+        case let .week(start, end): return "week.\(start).\(end)"
         case let .recent(from, to): return "recent.\(from).\(to)"
         }
     }
@@ -290,10 +310,12 @@ actor NTVAnimeService {
             guard (1900...2200).contains(year), ["WINTER", "SPRING", "SUMMER", "FALL"].contains(name) else { throw NTVAnimeError.invalidResponse }
             query = "query($year: Int!, $season: MediaSeason!, $page: Int!) { Page(page: $page, perPage: 24) { pageInfo { hasNextPage } media(type: ANIME, seasonYear: $year, season: $season, isAdult: false, sort: POPULARITY_DESC) { \(fields) } } }"
             variables = ["year": year, "season": name, "page": page]
-        case let .day(start, end):
-            guard start > 0, end > start, end <= Int(Int32.max), end - start <= 26 * 3600 else { throw NTVAnimeError.invalidResponse }
+        case let .day(start, end), let .week(start, end):
+            var longest = 26 * 3600
+            if case .week = selection { longest = 7 * 86400 + 2 * 3600 }
+            guard start > 0, end > start, end <= Int(Int32.max), end - start <= longest else { throw NTVAnimeError.invalidResponse }
             // Strict GraphQL comparisons become a half-open calendar day.
-            query = "query($from: Int!, $to: Int!, $page: Int!) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { id episode airingAt media { \(fields) } } } }"
+            query = "query($from: Int!, $to: Int!, $page: Int!) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { id episode airingAt media { \(fields) externalLinks { site type isDisabled } } } } }"
             variables = ["from": start - 1, "to": end, "page": page]
         case let .recent(from, to):
             guard from > 0, to > from, to <= Int(Int32.max), to - from <= 8 * 86400 else { throw NTVAnimeError.invalidResponse }
@@ -351,7 +373,7 @@ actor NTVAnimeService {
                 guard item.canDisplay, seen.insert(id).inserted else { return nil }
                 return NTVAnimeEntry(id: id, media: item, episode: nil, airingAt: nil)
             }
-        case let .day(start, end), let .recent(start, end):
+        case let .day(start, end), let .week(start, end), let .recent(start, end):
             guard let schedules = page.airingSchedules, schedules.count <= 50 else { throw NTVAnimeError.invalidResponse }
             entries = schedules.compactMap { item in
                 let id = "airing.\(item.id)"

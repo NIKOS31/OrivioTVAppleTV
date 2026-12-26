@@ -713,6 +713,94 @@ final class NTVAnimeTests: XCTestCase {
             XCTAssertEqual(NTVAnimeRequest.season(at: date, calendar: calendar), .season(year: 2026, name: season))
         }
     }
+    private func airing(_ id: Int, _ title: String, english: String? = nil, episode: Int, at time: Double, sites: [String] = []) -> NTVAnimeEntry {
+        let media = NTVAnimeMedia(id: id, title: .init(romaji: title, english: english, native: nil), coverImage: nil, bannerImage: nil,
+            description: nil, episodes: nil, format: "TV", isAdult: false,
+            externalLinks: sites.map { NTVAnimeMedia.Link(site: $0, type: "STREAMING", isDisabled: false) })
+        return NTVAnimeEntry(id: "airing.\(id).\(episode)", media: media, episode: episode, airingAt: Date(timeIntervalSince1970: time))
+    }
+    func testPlanningShowsKnownPlatformsOnly() throws {
+        let data = Data(#"{"id":1,"title":{"romaji":"T"},"isAdult":false,"externalLinks":[{"site":"Netflix","type":"STREAMING","isDisabled":false},{"site":"Crunchyroll","type":"STREAMING"},{"site":"Disney Plus","type":"INFO"},{"site":"Prime Video","type":"STREAMING","isDisabled":true},{"site":"Bilibili TV","type":"STREAMING"}]}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(NTVAnimeMedia.self, from: data).platforms, [.crunchyroll, .netflix])
+        for platform in NTVAnimePlatform.allCases {
+            XCTAssertNotNil(UIImage(named: platform.asset), "\(platform.title) needs its logo.")
+        }
+        let query = try XCTUnwrap(String(data: NTVAnimeService.payload(for: .day(start: 100_000, end: 186_400)), encoding: .utf8))
+        XCTAssertTrue(query.contains("externalLinks"))
+    }
+    func testPlanningTakesTheFrenchHourAndLogoOfTheSameEpisodeOnly() {
+        let noon = 1_798_000_000.0
+        let entries = [
+            airing(1, "Kanojo no Tomodachi Mini Anime Gekijou", episode: 12, at: noon),
+            airing(2, "Kanojo no Tomodachi", episode: 12, at: noon, sites: ["Crunchyroll"]),
+            airing(3, "Gensou Suikoden", english: "Suikoden: The Anime", episode: 12, at: noon),
+            airing(4, "Black Clover 2nd Season", episode: 13, at: noon, sites: ["Crunchyroll"]),
+        ]
+        func french(_ titles: [String], _ episode: Int, _ hours: Double) -> NTVAnimeFrenchSchedule.Release {
+            .init(titles: titles, episode: episode, date: Date(timeIntervalSince1970: noon + hours * 3600))
+        }
+        let merged = NTVAnimePlanning.merged(entries, [
+            french(["My Girlfriend's Friend", "Kanojo no Tomodachi"], 12, 2), french(["Suikoden", "Gensô Suikoden"], 12, 1.5),
+            french(["Black Clover"], 12, 0), french(["Black Clover"], 13, 60)])
+        XCTAssertEqual(merged.map(\.platforms), [[], [.adn], [.adn], [.crunchyroll]],
+                       "Not the spin-off, another episode, nor another week.")
+        XCTAssertEqual(merged[1].airingAt?.timeIntervalSince1970, noon + 7200)
+        XCTAssertEqual(merged[3].airingAt?.timeIntervalSince1970, noon)
+        XCTAssertEqual(merged.map(\.id), entries.map(\.id))
+    }
+    func testFrenchCalendarKeepsFrenchEpisodesAndAsksOnlyForDates() async throws {
+        actor Seen { var urls: [URL] = []; func add(_ url: URL?) { if let url { urls.append(url) } } }
+        let seen = Seen()
+        let body = Data(#"{"videos":[{"shortNumber":"12","releaseDate":"2026-12-26T17:00:00Z","languages":["vostf"],"show":{"title":"A","originalTitle":"B"}},{"shortNumber":"12","releaseDate":"2026-12-26T17:00:00Z","languages":["vostpl"],"show":{"title":"C"}},{"shortNumber":"OAV","releaseDate":"2026-12-26T17:00:00Z","languages":["vf"],"show":{"title":"D"}}]}"#.utf8)
+        let schedule = NTVAnimeFrenchSchedule { request in
+            await seen.add(request.url)
+            return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        // 26 December 2026, midnight to midnight in Paris.
+        let start = 1_798_239_600
+        let releases = await schedule.releases(from: start, to: start + 86_400)
+        XCTAssertEqual(releases.map(\.titles), [["A", "B"]])
+        _ = await schedule.releases(from: start, to: start + 86_400)
+        let urls = await seen.urls
+        XCTAssertEqual(urls.map(\.query), ["date=2026-12-26"], "One request a day, kept for the next visit.")
+        XCTAssertEqual(NTVAnimeFrenchSchedule.dates(from: start, to: start + 7 * 86_400).count, 7)
+        XCTAssertTrue(NTVAnimeFrenchSchedule.decode(Data("<html>".utf8)).isEmpty)
+    }
+    func testPlanningGroupsAWholeSeasonOutAtOnceAndSaysWhatComesNext() {
+        let noon = 1_798_000_000.0
+        let releases = NTVAnimePlanning.releases([
+            airing(1, "Spirit Circle", episode: 2, at: noon), airing(1, "Spirit Circle", episode: 1, at: noon),
+            airing(1, "Spirit Circle", episode: 3, at: noon), airing(2, "Autre", episode: 5, at: noon - 3600)])
+        XCTAssertEqual(releases.map(\.episodeLabel), ["Épisode 5", "Épisodes 1 à 3"])
+        XCTAssertEqual(NTVAnimePlanning.featured(releases, now: Date(timeIntervalSince1970: noon - 60))?.media.id, 1)
+        XCTAssertEqual(NTVAnimePlanning.featured(releases, now: Date(timeIntervalSince1970: noon + 60))?.media.id, 2)
+        let calendar = calendar()
+        let now = Date(timeIntervalSince1970: 1_798_282_800) // 26 December 2026, 12:00 in Paris.
+        func said(_ hours: Double) -> String? { NTVAnimePlanning.countdown(to: now.addingTimeInterval(hours * 3600), now: now, calendar: calendar) }
+        XCTAssertEqual([said(-1), said(0.4), said(3), said(24), said(72)], ["Sorti", "dans 24 min", "dans 3 h", "demain", nil])
+    }
+    func testWeekIsOneBoundedRequest() throws {
+        let days = NTVAnimeDay.week(containing: Date(timeIntervalSince1970: 1_798_282_800), calendar: calendar())
+        let week = try XCTUnwrap(NTVAnimeRequest.week(days))
+        XCTAssertNoThrow(try NTVAnimeService.payload(for: week))
+        XCTAssertNil(NTVAnimeRequest.week([]))
+        XCTAssertThrowsError(try NTVAnimeService.payload(for: .week(start: 100_000, end: 100_000 + 8 * 86_400)))
+    }
+    @MainActor func testCalendarLoadsItsFollowingPagesByItselfAndStopsOnAnError() async throws {
+        let pages = [try entry(1), try entry(2), try entry(3)]
+        let model = NTVAnimeModel { _, page in NTVAnimeFeed(entries: [pages[page - 1]], hasMore: page < 3) }
+        await model.load(.week(start: 100_000, end: 200_000))
+        await model.loadRemaining()
+        XCTAssertEqual(model.feed.entries.count, 3)
+        let failing = NTVAnimeModel { _, page in
+            if page > 1 { throw NTVAnimeError.unavailable }
+            return NTVAnimeFeed(entries: [pages[0]], hasMore: true)
+        }
+        await failing.load(.week(start: 100_000, end: 200_000))
+        await failing.loadRemaining()
+        XCTAssertEqual(failing.feed.entries.count, 1)
+        XCTAssertNotNil(failing.snapshot.paginationError)
+    }
     func testSeasonRejectsAdultOrUnspecifiedRatingAndDeduplicatesMedia() throws {
         let json = "{\"data\":{\"Page\":{\"media\":[\(media()),\(media()),\(media(2, adult: "true")),\(media(3, adult: "null"))]}}}"
         let feed = try NTVAnimeService.decode(Data(json.utf8), for: .season(year: 2026, name: "FALL"))

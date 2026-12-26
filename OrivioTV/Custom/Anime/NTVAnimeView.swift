@@ -17,7 +17,7 @@ final class NTVAnimeModel: ObservableObject {
     var loading: Bool { snapshot.loading }
     var errorMessage: String? { snapshot.errorMessage }
     private let loader: Loader
-    private var selection: NTVAnimeRequest?
+    private(set) var selection: NTVAnimeRequest?
     private(set) var page = 0
     private var following: Set<Int>?
     private var paginationTask: Task<Void, Never>?
@@ -30,7 +30,7 @@ final class NTVAnimeModel: ObservableObject {
             return NTVAnimeFixture.feed(for: request, page: page)
         }
         #endif
-        return try await NTVAnimeService.shared.load(request, page: page)
+        return try await NTVAnimeFrenchSchedule.feed(for: request, page: page)
     }) { self.loader = loader }
 
     func filterFollowing(_ ids: Set<Int>?) {
@@ -78,6 +78,14 @@ final class NTVAnimeModel: ObservableObject {
             if self.revision == current { self.paginationTask = nil }
         }
     }
+    /// The calendar shows its whole day or week: the pages follow each other.
+    func loadRemaining(limit: Int = 5) async {
+        while !Task.isCancelled, page > 0, page < limit, snapshot.feed.hasMore {
+            let before = page
+            await loadMore()
+            guard page > before else { return }
+        }
+    }
     func loadMore() async {
         guard let selection, page > 0, page < NTVAnimeService.maximumPages,
               !snapshot.loading, !snapshot.loadingMore, snapshot.feed.hasMore else { return }
@@ -120,6 +128,12 @@ struct NTVAnimeView: View {
     @State private var followsCurrentSeason = true
     @State private var followsCurrentWeek = true
     @State private var followingOnly = false
+    /// The calendar always opens on its day.
+    @State private var showsWeek = false
+    @State private var dayEntryID: String?
+    /// The day whose row was placed: coming back from a page keeps the row still.
+    @State private var placedDay: Date?
+    @State private var now = Date()
     @State private var selection: NTVAnimeMedia?
     @State private var opening: NTVAnimeMedia?
     @State private var selectedEntryID: String?
@@ -140,6 +154,7 @@ struct NTVAnimeView: View {
     let onBackAtRoot: () -> Void
 
     private var request: NTVAnimeRequest {
+        if section == .calendar, showsWeek, let week = NTVAnimeRequest.week(days) { return week }
         if section == .calendar, let day = days.first(where: { $0.contains(selectedDay) }) { return .day(day) }
         return seasonRequest
     }
@@ -157,9 +172,18 @@ struct NTVAnimeView: View {
             && !model.loading && selection == nil && opening == nil && featuredEntries.count > 1
             && (focus == nil || focus == Section.season.rawValue)
     }
+    private var releases: [NTVAnimeRelease] { NTVAnimePlanning.releases(model.snapshot.visibleEntries) }
+    private var dayRelease: NTVAnimeRelease? {
+        guard section == .calendar, !showsWeek else { return nil }
+        let releases = self.releases
+        return releases.first { $0.id == dayEntryID } ?? NTVAnimePlanning.featured(releases, now: now)
+    }
+    private var backdrop: String? {
+        section == .season ? featuredEntry?.media.backdrop : dayRelease.flatMap { $0.media.backdrop ?? $0.media.artwork }
+    }
     private func reportFeaturedBackdrop() {
         guard usesSharedBackdrop else { return }
-        canvas?.update("ntv.anime.backdrop", url: section == .season ? featuredEntry?.media.backdrop : nil)
+        canvas?.update("ntv.anime.backdrop", url: backdrop)
     }
     private func stepFeatured(_ delta: Int) {
         guard !featuredEntries.isEmpty else { return }
@@ -193,28 +217,6 @@ struct NTVAnimeView: View {
 
             if section == .calendar {
                 calendarControls
-                HStack(spacing: 14) {
-                    ForEach(days) { day in
-                        Button { selectedDay = day.start } label: {
-                            VStack(spacing: 5) {
-                                Text(day.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).weekday(.abbreviated)))
-                                Text(day.start.formatted(.dateTime.day())).fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(NTVActionButtonStyle(capsule: true))
-                        .focused($focus, equals: "day.\(day.id)")
-                        .accessibilityLabel(day.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).weekday(.wide).day().month(.wide)))
-                        .accessibilityValue(day.contains(selectedDay) ? "Sélectionné" : "")
-                        .accessibilityIdentifier("ntv.anime.day.\(day.id)")
-                        .overlay(alignment: .bottom) {
-                            if day.contains(selectedDay) { Capsule().fill(NTVDesign.textPrimary).frame(width: 24, height: 3).padding(.bottom, 4) }
-                        }
-                    }
-                }
-                .focusSection()
-                Text("À l’heure de votre Apple TV. La diffusion ne garantit pas une source disponible.")
-                    .font(.system(size: 24)).foregroundStyle(NTVDesign.textSecondary)
             } else if section == .season {
                 seasonControls
             }
@@ -231,9 +233,8 @@ struct NTVAnimeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background((usesSharedBackdrop ? Color.clear : NTVDesign.background).ignoresSafeArea())
         .onAppear { reportFeaturedBackdrop() }
-        .onChange(of: featuredEntry?.id) { _, _ in reportFeaturedBackdrop() }
-        .onChange(of: featuredEntry?.media.backdrop) { _, _ in reportFeaturedBackdrop() }
-        .onChange(of: section) { _, _ in reportFeaturedBackdrop() }
+        .onChange(of: backdrop) { _, _ in reportFeaturedBackdrop() }
+        .onChange(of: section) { _, _ in showsWeek = false; reportFeaturedBackdrop() }
         .task(id: canRotateFeatured) {
             guard canRotateFeatured else { return }
             while !Task.isCancelled {
@@ -247,6 +248,7 @@ struct NTVAnimeView: View {
             guard section != .library else { return }
             model.filterFollowing(profileFollowing)
             await model.load(request, refresh: refresh)
+            if section == .calendar { await model.loadRemaining() }
         }
         .onChange(of: followingRevision) { _, _ in model.filterFollowing(profileFollowing) }
         .onDisappear { opening = nil; model.suspend() }
@@ -271,6 +273,7 @@ struct NTVAnimeView: View {
         .defaultFocus($focus, Section.season.rawValue)
         .onExitCommand {
             if opening != nil { opening = nil }
+            else if section == .calendar, showsWeek { showsWeek = false; focus = "week" }
             else { onBackAtRoot() }
         }
         .fullScreenCover(item: $selection, onDismiss: {
@@ -323,32 +326,211 @@ struct NTVAnimeView: View {
         }.focusSection()
     }
 
+    private var showsCurrentWeek: Bool { days.contains { $0.contains(now) } }
+
+    private var weekLabel: String {
+        guard let first = days.first?.start, let last = days.last?.start else { return "" }
+        let style = Date.FormatStyle.dateTime.locale(NTVAnimePlanning.french).day().month(.wide)
+        return "Du \(first.formatted(style)) au \(last.formatted(style))"
+    }
+    private func dayLabel(_ day: NTVAnimeDay, numbered: Bool) -> String {
+        if day.contains(now) { return "Aujourd’hui" }
+        let style = Date.FormatStyle.dateTime.locale(NTVAnimePlanning.french).weekday(.abbreviated)
+        return day.start.formatted(numbered ? style.day() : style).capitalized
+    }
+
     private var calendarControls: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 8) {
             Button { changeWeek(-1) } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(NTVActionButtonStyle(capsule: true)).accessibilityLabel("Semaine précédente")
+                .accessibilityLabel("Semaine précédente")
                 .accessibilityIdentifier("ntv.anime.previousWeek")
-            Button("Cette semaine") {
-                followsCurrentWeek = true
-                selectedDay = Calendar.current.startOfDay(for: Date())
-                days = NTVAnimeDay.week(containing: selectedDay)
+            if showsWeek {
+                Text(weekLabel)
+                    .font(.system(size: 27, weight: .semibold)).padding(.horizontal, 12)
+            } else {
+                ForEach(days) { day in
+                    dayButton(day) {
+                        Text(dayLabel(day, numbered: true))
+                    }
+                    .overlay(alignment: .bottom) {
+                        if day.contains(selectedDay) { Capsule().fill(NTVDesign.textPrimary).frame(width: 24, height: 3).padding(.bottom, 4) }
+                    }
+                }
             }
-            .buttonStyle(NTVActionButtonStyle(capsule: true)).accessibilityIdentifier("ntv.anime.currentWeek")
             Button { changeWeek(1) } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(NTVActionButtonStyle(capsule: true)).accessibilityLabel("Semaine suivante")
+                .accessibilityLabel("Semaine suivante")
                 .accessibilityIdentifier("ntv.anime.nextWeek")
-            Spacer(minLength: 10)
-            if let first = days.first, let last = days.last {
-                Text(first.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).day().month(.abbreviated)) + " – " + last.start.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).day().month(.abbreviated).year()))
-                    .font(.system(size: 25)).foregroundStyle(NTVDesign.textSecondary)
+            if !showsCurrentWeek {
+                Button {
+                    followsCurrentWeek = true
+                    selectedDay = Calendar.current.startOfDay(for: Date())
+                    days = NTVAnimeDay.week(containing: selectedDay)
+                } label: { Image(systemName: "arrow.uturn.backward") }
+                    .accessibilityLabel("Revenir à cette semaine")
+                    .accessibilityIdentifier("ntv.anime.currentWeek")
             }
-            Button { followingOnly.toggle() } label: {
-                Label(followingOnly ? "Mes animés suivis" : "Tous les animés", systemImage: followingOnly ? "bookmark.fill" : "calendar")
+            Spacer(minLength: 0)
+            Button { followingOnly.toggle() } label: { Image(systemName: followingOnly ? "bookmark.fill" : "bookmark") }
+                .accessibilityLabel("Mes animés suivis seulement")
+                .accessibilityValue(followingOnly ? "Filtre personnel activé" : "Toutes les diffusions")
+                .accessibilityIdentifier("ntv.anime.followingOnly")
+            Button { placedDay = nil; showsWeek.toggle() } label: {
+                Label(showsWeek ? "Jour" : "Semaine", systemImage: showsWeek ? "rectangle.split.1x2" : "rectangle.split.3x1")
             }
+            .focused($focus, equals: "week")
+            .accessibilityHint(showsWeek ? "Revient à une seule journée" : "Montre les sept jours ensemble")
+            .accessibilityIdentifier("ntv.anime.weekView")
+        }
+        .buttonStyle(NTVActionButtonStyle(capsule: true))
+        .lineLimit(1)
+        .focusSection()
+        .onChange(of: focus) { _, id in
+            if !showsWeek, let id, id.hasPrefix("airing.") { dayEntryID = id }
+        }
+        // « Sorti » and « dans 25 min » follow the clock while the page is up.
+        .task(id: scenePhase) {
+            while scenePhase == .active, !Task.isCancelled {
+                now = Date()
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+    }
+
+    /// The day in the strip, and the head of its column in the week.
+    private func dayButton<Content: View>(_ day: NTVAnimeDay, @ViewBuilder label: () -> Content) -> some View {
+        Button {
+            selectedDay = day.start
+            if showsWeek { showsWeek = false; focus = "day.\(day.id)" }
+        } label: { label() }
             .buttonStyle(NTVActionButtonStyle(capsule: true))
-            .accessibilityValue(followingOnly ? "Filtre personnel activé" : "Toutes les diffusions")
-            .accessibilityIdentifier("ntv.anime.followingOnly")
-        }.focusSection()
+            .focused($focus, equals: "day.\(day.id)")
+            .accessibilityLabel(day.start.formatted(.dateTime.locale(NTVAnimePlanning.french).weekday(.wide).day().month(.wide)))
+            .accessibilityValue(day.contains(selectedDay) ? "Sélectionné" : "")
+            .accessibilityIdentifier("ntv.anime.day.\(day.id)")
+    }
+
+    private func isPast(_ release: NTVAnimeRelease) -> Bool { (release.entry.airingAt ?? .distantFuture) <= now }
+
+    private func releaseButton<Content: View>(_ release: NTVAnimeRelease, @ViewBuilder label: () -> Content) -> some View {
+        Button { open(release.media, focusID: release.id) } label: { label() }
+            .buttonStyle(PlainCardButtonStyle())
+            .focused($focus, equals: release.id)
+            .accessibilityLabel(release.accessibilityLabel)
+            .accessibilityIdentifier("ntv.anime.card.\(release.id)")
+            .contextMenu { Button("Fiche et suivi") { showInfo(release.media, focusID: release.id) } }
+    }
+
+    private var dayPlanning: some View {
+        let releases = self.releases
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let shown = dayRelease {
+                    NTVAnimeDayHero(release: shown, now: now,
+                        followed: follows.contains(shown.media.id, profile: profiles.activeProfileID),
+                        onOpen: { open(shown.media, focusID: shown.id) },
+                        onFollow: { follows.toggle(shown.media, profile: profiles.activeProfileID) })
+                        .focusSection()
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 26) {
+                                ForEach(releases) { release in
+                                    releaseButton(release) { NTVAnimeDayCard(release: release, past: isPast(release)).equatable() }
+                                }
+                            }
+                            .padding(.vertical, 14)
+                        }
+                        .scrollClipDisabled()
+                        .focusSection()
+                        // Once per day shown: today opens on what comes next.
+                        .task(id: selectedDay) {
+                            guard placedDay != selectedDay else { return }
+                            placedDay = selectedDay
+                            if let first = NTVAnimePlanning.featured(releases, now: Date()) { proxy.scrollTo(first.id, anchor: .leading) }
+                        }
+                    }
+                }
+                planningFooter(empty: releases.isEmpty)
+            }
+            .padding(.horizontal, 12).padding(.bottom, 40)
+        }
+        .padding(.horizontal, -12)
+    }
+
+    private var weekPlanning: some View {
+        let releases = self.releases
+        let columns = days.map { day in releases.filter { day.contains($0.entry.airingAt ?? .distantPast) } }
+        let rows = columns.map(\.count).max() ?? 0
+        return VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                ForEach(days) { day in
+                    dayButton(day) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(day.start.formatted(.dateTime.day())).font(.system(size: 34, weight: .bold))
+                            Text(dayLabel(day, numbered: false))
+                                .font(.system(size: 22, weight: .medium))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .focusSection()
+            ScrollView {
+                // By rows, so only what is on screen is built and one press
+                // down is always the next picture of the same day.
+                LazyVStack(spacing: 12) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        HStack(spacing: 14) {
+                            ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                                if row < column.count {
+                                    let release = column[row]
+                                    releaseButton(release) { NTVAnimeWeekCard(release: release, past: isPast(release)).equatable() }
+                                        .frame(maxWidth: .infinity)
+                                } else {
+                                    Color.clear.frame(maxWidth: .infinity).frame(height: NTVAnimeWeekCard.height)
+                                }
+                            }
+                        }
+                    }
+                    planningFooter(empty: rows == 0)
+                }
+                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 60)
+            }
+            .padding(.horizontal, -12)
+        }
+        .background {
+            HStack(spacing: 14) {
+                ForEach(days) { day in
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(Color.white.opacity(day.contains(now) ? 0.08 : 0))
+                        .padding(.horizontal, -7)
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private func planningFooter(empty: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if empty, !model.snapshot.loadingMore {
+                Text(followingOnly ? "Aucun animé suivi à ces dates" : "Aucune diffusion renseignée")
+                    .font(.system(size: 30, weight: .semibold))
+                Text(followingOnly ? "Ajoutez des animés à suivre depuis leur fiche, ou affichez toutes les diffusions."
+                     : "Changez de date. Le planning peut encore évoluer.")
+                    .font(.system(size: 26)).foregroundStyle(NTVDesign.textSecondary)
+            }
+            if let error = model.snapshot.paginationError {
+                Text(error).font(.system(size: 26)).foregroundStyle(NTVDesign.textSecondary)
+                Button("Réessayer la suite") { model.requestMore() }
+                    .buttonStyle(NTVActionButtonStyle(capsule: true))
+                    .accessibilityIdentifier("ntv.anime.loadMore")
+            } else if model.snapshot.loadingMore {
+                HStack(spacing: 14) { ProgressView(); Text("Chargement de la suite…").font(.system(size: 24)) }
+            }
+            Text("À l’heure de votre Apple TV, d’après AniList et ADN. La diffusion ne garantit pas une source disponible.")
+                .font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func changeWeek(_ offset: Int) {
         guard let shifted = Calendar.current.date(byAdding: .weekOfYear, value: offset, to: selectedDay),
@@ -359,7 +541,8 @@ struct NTVAnimeView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.loading {
+        // The week's entries never show as a day's, not even for one frame.
+        if model.loading || (section == .calendar && model.selection != request) {
             VStack(spacing: 20) { ProgressView(); Text("Chargement des animés…") }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let message = model.errorMessage {
@@ -368,6 +551,8 @@ struct NTVAnimeView: View {
                 Button("Réessayer") { refresh += 1 }.buttonStyle(NTVActionButtonStyle(capsule: true))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if section == .calendar {
+            if showsWeek { weekPlanning } else { dayPlanning }
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -390,34 +575,23 @@ struct NTVAnimeView: View {
                     }
                     .padding(.bottom, 22)
                 }
-                if section == .calendar {
-                    Text(selectedDay.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).weekday(.wide).day().month(.wide)))
-                        .font(.system(size: 30, weight: .semibold))
-                        .padding(.bottom, 22)
-                }
-                LazyVGrid(columns: section == .calendar
-                          ? [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)]
-                          : [GridItem(.adaptive(minimum: 238), spacing: 28)], spacing: 28) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 238), spacing: 28)], spacing: 28) {
                     ForEach(model.snapshot.visibleEntries) { entry in
                         Button { open(entry.media, focusID: entry.id) } label: {
-                            if section == .calendar { NTVAnimeCard(entry: entry).equatable() }
-                            else { NTVAnimePoster(media: entry.media).equatable() }
+                            NTVAnimePoster(media: entry.media).equatable()
                         }
                             .buttonStyle(PlainCardButtonStyle())
                             .focused($focus, equals: entry.id)
-                            .accessibilityLabel(entry.media.displayTitle + (entry.episode.map { ", épisode \($0)" } ?? "")
-                                + (entry.airingAt.map { ", " + $0.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).hour().minute()) } ?? ""))
+                            .accessibilityLabel(entry.media.displayTitle)
                             .accessibilityIdentifier("ntv.anime.card.\(entry.id)")
                             .contextMenu { Button("Fiche et suivi") { showInfo(entry.media, focusID: entry.id) } }
                     }
                 }
                 if model.snapshot.visibleEntries.isEmpty {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(followingOnly && section == .calendar ? "Aucun animé suivi dans les pages chargées" : section == .calendar ? "Aucune diffusion renseignée" : "Aucun animé dans cette sélection")
+                        Text("Aucun animé dans cette sélection")
                             .font(.system(size: 30, weight: .semibold))
-                        Text(followingOnly && section == .calendar
-                             ? "Ajoutez des animés à suivre depuis leur fiche, ou affichez toutes les diffusions."
-                             : "Changez de date ou de saison. Le planning peut encore évoluer.")
+                        Text("Changez de saison ou d’année.")
                             .font(.system(size: 26)).foregroundStyle(NTVDesign.textSecondary)
                     }.padding(.vertical, 28)
                 }
@@ -573,51 +747,6 @@ struct NTVAnimePoster: View, Equatable {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .scaleEffect(focused ? 1.06 : 1)
-    }
-}
-
-private struct NTVAnimeCard: View, Equatable {
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.entry == rhs.entry }
-
-    @Environment(\.isFocused) private var focused
-    let entry: NTVAnimeEntry
-    private var secondary: Color { focused ? NTVDesign.background.opacity(0.68) : NTVDesign.textSecondary }
-    var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            RemoteImage(url: entry.media.artwork, maxDimension: 126)
-                .frame(width: 84, height: 126)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    if let date = entry.airingAt {
-                        Text(date.formatted(.dateTime.locale(Locale(identifier: "fr_FR")).hour().minute()))
-                            .font(.system(size: 24, weight: .bold).monospacedDigit())
-                    }
-                    if entry.media.formatLabel != "Série" {
-                        Text(entry.media.formatLabel)
-                            .font(.system(size: 21)).foregroundStyle(secondary)
-                    }
-                }
-                Text(entry.media.displayTitle)
-                    .font(.system(size: 27, weight: .semibold))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 12) {
-                    if let episode = entry.episode { Text("Épisode \(episode)") }
-                    else if let label = entry.media.episodesLabel { Text(label) }
-                }
-                .font(.system(size: 23)).foregroundStyle(secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 126, alignment: .topLeading)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // Build 59 audit: no grey card or white frame. A quiet line at rest,
-        // the solid off-white surface with dark text in focus, no scale.
-        .foregroundStyle(focused ? NTVDesign.background : NTVDesign.textPrimary)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .fill(focused ? NTVDesign.textPrimary : Color.white.opacity(0.05))
-            .shadow(color: .black.opacity(focused ? 0.45 : 0), radius: 16, y: 8))
     }
 }
 

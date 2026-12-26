@@ -44,6 +44,8 @@ enum NTVAnimeFixture {
             (160275, "Made in Abyss: Mezameru Shinpi", "bx160275-cBOWJpcCGeMq.jpg")
         ]
         let entries = examples.enumerated().map { index, example in
+            let sites = ["Crunchyroll", "Prime Video", "Netflix", "ADN", "Disney Plus", "YouTube"]
+            let link = NTVAnimeMedia.Link(site: sites[index], type: "STREAMING", isDisabled: false)
             let media = NTVAnimeMedia(id: example.0 + (page - 1) * 1_000_000,
                 title: .init(romaji: example.1, english: nil, native: nil),
                 coverImage: .init(
@@ -52,20 +54,25 @@ enum NTVAnimeFixture {
                 bannerImage: index == 0 ? "https://s4.anilist.co/file/anilistcdn/media/anime/banner/195516-B5M0cPaQbQXI.jpg" : nil,
                 description: "Fiche de démonstration du parcours Animés. La disponibilité se vérifie dans les addons.",
                 episodes: nil, format: directPlayback && index == 1 ? "MOVIE" : "TV", isAdult: false,
-                countryOfOrigin: "JP", status: "RELEASING")
+                countryOfOrigin: "JP", status: "RELEASING",
+                externalLinks: [link])
             switch request {
             case .season:
                 return NTVAnimeEntry(id: "media.\(media.id)", media: media, episode: nil, airingAt: nil)
             case let .day(start, _):
                 return NTVAnimeEntry(id: "airing.\(media.id)", media: media, episode: index + 2,
                     airingAt: Date(timeIntervalSince1970: Double(start + (12 + index) * 3600)))
+            case let .week(start, _):
+                // One each evening, the last one left on its own day.
+                return NTVAnimeEntry(id: "airing.\(media.id)", media: media, episode: index + 2,
+                    airingAt: Date(timeIntervalSince1970: Double(start + index * 86400 + (12 + index) * 3600)))
             case let .recent(_, to):
                 // Aired over the past days, newest first.
                 return NTVAnimeEntry(id: "airing.recent.\(media.id)", media: media, episode: index + 8,
                     airingAt: Date(timeIntervalSince1970: Double(to - 3600 - index * 20 * 3600)))
             }
         }
-        if case .recent = request { return NTVAnimeFeed(entries: page == 1 ? entries : [], hasMore: false) }
+        guard case .season = request else { return NTVAnimeFeed(entries: page == 1 ? entries : [], hasMore: false) }
         return NTVAnimeFeed(entries: entries, hasMore: page == 1)
     }
 }

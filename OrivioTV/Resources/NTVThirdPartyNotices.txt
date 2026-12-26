@@ -18,5 +18,8 @@ The full GPLv3 license is included as NTV-GPL-3.0.txt.
 Anime metadata and imagery: AniList, https://anilist.co/
 API documentation and terms: https://docs.anilist.co/
 AniList metadata does not imply stream availability or playback rights.
+French release times: ADN's public calendar. The Crunchyroll, ADN, Prime Video,
+Netflix and Disney+ names and logos belong to their owners; they only say where
+an anime is streamed. nTV is not affiliated with these services.
 
 Other existing components retain their own licenses and notices.

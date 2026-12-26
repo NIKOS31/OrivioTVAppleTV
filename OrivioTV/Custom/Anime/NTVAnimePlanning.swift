@@ -302,7 +302,7 @@ struct NTVAnimeDayCard: View, Equatable {
             RemoteImage(url: release.media.artwork, maxDimension: 300)
                 .frame(width: Self.width, height: 300)
                 .overlay { Color.black.opacity(past && !focused ? 0.45 : 0) }
-                .overlay(alignment: .bottomLeading) {
+                .overlay(alignment: .bottomTrailing) {
                     NTVPlatformLogos(platforms: release.entry.platforms, size: 38).padding(12)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16))

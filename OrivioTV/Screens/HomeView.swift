@@ -1041,9 +1041,16 @@ enum NTVRailActivity {
 final class HeroFocus: ObservableObject {
     @Published var item: MetaItem? { didSet { localizeIfNeeded() } }
     /// The summary in the viewer's TMDB language, when TMDB is set up — set by
-    /// HomeView. Catalogue items carry Cinemeta's English text (audit, 5 Dec
+    /// HomeView, Films and Séries. Catalogue items carry Cinemeta's English text (audit, 5 Dec
     /// 2026); the detail page already switched, the spotlight did not.
-    var localize: (@MainActor (MetaItem) async -> String?)?
+    var localize: (@MainActor (MetaItem) async -> String?)? { didSet { localizeIfNeeded() } }
+    func localizeSummaries(with store: TMDBSettingsStore) {
+        localize = { item in
+            let settings = store.settings
+            guard settings.isUsable, settings.useDetails else { return nil }
+            return await TMDBService.overview(imdbID: item.id, type: item.type, language: settings.language)
+        }
+    }
     private var localized: [String: String] = [:]
     private var localizing: Set<String> = []
     /// Continue-Watching context for the committed item (episode line,
@@ -1992,11 +1999,7 @@ struct HomeView: View {
                 genres: full.genres, cast: full.cast, videos: full.videos, castDetails: full.castDetails
             )
         }
-        hero.localize = { [tmdbSettings] item in
-            let settings = tmdbSettings.settings
-            guard settings.isUsable, settings.useDetails else { return nil }
-            return await TMDBService.overview(imdbID: item.id, type: item.type, language: settings.language)
-        }
+        hero.localizeSummaries(with: tmdbSettings)
         await reload()
     }
 

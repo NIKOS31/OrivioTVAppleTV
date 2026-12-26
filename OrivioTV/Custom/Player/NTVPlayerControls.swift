@@ -669,8 +669,16 @@ struct NTVTrackLanguageGroup: Identifiable {
             return a < b
         }.map { code in
             Self(id: code, title: code == "und" ? "Langue non précisée" :
-                (AudioLanguageMatch.displayName(for: code) ?? code), options: grouped[code] ?? [])
+                (AudioLanguageMatch.frenchName(for: code) ?? code), options: grouped[code] ?? [])
         }
+    }
+
+    /// The label of one track, its leading English language name put in French.
+    func shownLabel(_ option: TrackOption) -> String {
+        guard id != "und", let english = Locale(identifier: "en_US").localizedString(forLanguageCode: id),
+              let range = option.displayName.range(of: english, options: [.anchored, .caseInsensitive])
+        else { return option.displayName }
+        return title + option.displayName[range.upperBound...]
     }
 }
 
@@ -794,7 +802,7 @@ private struct NTVTrackPickerContent: View {
     private func trackButton(_ option: TrackOption) -> some View {
         Button { onSelect(option) } label: {
             NTVTransportLabel(symbol: option.id == current ? "checkmark.circle.fill" : "circle",
-                title: option.id == "sub-off" ? "Désactivés" : option.displayName)
+                title: option.id == "sub-off" ? "Désactivés" : group?.shownLabel(option) ?? option.displayName)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(PlainCardButtonStyle()).focused($selected, equals: option.id)

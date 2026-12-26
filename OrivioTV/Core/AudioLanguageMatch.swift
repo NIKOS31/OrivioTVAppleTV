@@ -136,6 +136,16 @@ enum AudioLanguageMatch {
         return code
     }
 
+    /// The language as shown on screen, always in French. `displayName` stays in
+    /// the system's words: track labels built from it are matched again later.
+    static func frenchName(for code: String?) -> String? {
+        guard let code, !code.isEmpty else { return nil }
+        if code.lowercased() == originalVoice { return "Voix originale" }
+        guard let name = Locale(identifier: "fr_FR").localizedString(forLanguageCode: normalizedCode(code)),
+              !name.isEmpty else { return displayName(for: code) }
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
     /// Does this track carry the preferred language?
     ///
     /// - Parameters:

@@ -165,6 +165,7 @@ struct NTVCatalogView: View {
     @Environment(\.navigationIsTop) private var navigationIsTop
     @EnvironmentObject private var addons: AddonManager
     @EnvironmentObject private var profiles: ProfileStore
+    @EnvironmentObject private var tmdbSettings: TMDBSettingsStore
     @ObservedObject private var iptv = LiveTVSettingsStore.shared
     @ObservedObject var viewModel: NTVCatalogBrowserModel
     let mediaType: String
@@ -359,6 +360,7 @@ struct NTVCatalogView: View {
         .foregroundStyle(theme.palette.textPrimary)
         .ignoresSafeArea(edges: .horizontal)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { hero.localizeSummaries(with: tmdbSettings) }
         .task(id: loadKey) {
             hero.layout = .hybrid
             // A fresh tab waits for its first real poster; any intervening

@@ -1798,6 +1798,25 @@ final class NTVPlayerComfortTests: XCTestCase {
         XCTAssertEqual(groups.first?.options.map(\.id), ["fr", "fr-sdh"])
         XCTAssertEqual(groups.last?.options.map(\.id), ["unknown"])
     }
+    /// Owner's TV, 26 Dec 2026: the picker read "Arabic · 6 pistes".
+    func testTrackLanguagesReadInFrenchWithoutTouchingTheTracks() {
+        let arabic = TrackOption(id: "ar", displayName: "Arabic · OpenSubtitles", payload: .off)
+        let sdh = TrackOption(id: "fr", displayName: "French (SDH) · Provider", payload: .off)
+        let groups = NTVTrackLanguageGroup.build([arabic, sdh])
+        XCTAssertEqual(groups.map(\.title), ["Arabe", "Français"])
+        XCTAssertEqual(groups.first?.shownLabel(arabic), "Arabe · OpenSubtitles")
+        XCTAssertEqual(groups.last?.shownLabel(sdh), "Français (SDH) · Provider")
+        XCTAssertEqual(groups.first?.options.first?.displayName, "Arabic · OpenSubtitles", "Labels are matched again later.")
+        XCTAssertEqual(AudioLanguageMatch.frenchName(for: "bul"), "Bulgare")
+        XCTAssertEqual(AudioLanguageMatch.frenchName(for: "orig"), "Voix originale")
+    }
+    @MainActor func testSpotlightTranslatesATitleShownBeforeTheTranslatorArrives() async {
+        let hero = HeroFocus()
+        hero.item = MetaItem(id: "tt1", type: "movie", name: "Dune", description: "English")
+        hero.localize = { _ in "Français" }
+        for _ in 0..<50 where hero.item?.description != "Français" { try? await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(hero.item?.description, "Français")
+    }
     func testArrivingTracksRetainLanguageAndTrackIdentities() {
         let french = TrackOption(id: "fr", displayName: "French", payload: .off)
         let before = NTVTrackLanguageGroup.build([french])

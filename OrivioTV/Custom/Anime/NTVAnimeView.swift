@@ -331,7 +331,9 @@ struct NTVAnimeView: View {
     private var weekLabel: String {
         guard let first = days.first?.start, let last = days.last?.start else { return "" }
         let style = Date.FormatStyle.dateTime.locale(NTVAnimePlanning.french).day().month(.wide)
-        return "Du \(first.formatted(style)) au \(last.formatted(style))"
+        let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
+        let start = sameMonth ? first.formatted(.dateTime.day()) : first.formatted(style)
+        return "Du \(start) au \(last.formatted(style))"
     }
     private func dayLabel(_ day: NTVAnimeDay, numbered: Bool) -> String {
         if day.contains(now) { return "Aujourd’hui" }
@@ -465,13 +467,16 @@ struct NTVAnimeView: View {
                 ForEach(days) { day in
                     dayButton(day) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(day.start.formatted(.dateTime.day())).font(.system(size: 34, weight: .bold))
+                            Text(day.start.formatted(.dateTime.day())).font(.system(size: 40, weight: .bold))
                             Text(dayLabel(day, numbered: false))
                                 .font(.system(size: 22, weight: .medium))
                         }
                         .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // On the same edge as the hours below.
+                        .padding(.horizontal, -12)
                     }
-                    .frame(maxWidth: .infinity)
+                    .modifier(NTVAnimeWeekColumn(today: day.contains(now)))
                 }
             }
             .focusSection()
@@ -481,13 +486,14 @@ struct NTVAnimeView: View {
                 LazyVStack(spacing: 12) {
                     ForEach(0..<rows, id: \.self) { row in
                         HStack(spacing: 14) {
-                            ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                            ForEach(Array(zip(days, columns)), id: \.0.id) { day, column in
                                 if row < column.count {
                                     let release = column[row]
                                     releaseButton(release) { NTVAnimeWeekCard(release: release, past: isPast(release)).equatable() }
-                                        .frame(maxWidth: .infinity)
+                                        .modifier(NTVAnimeWeekColumn(today: day.contains(now)))
                                 } else {
-                                    Color.clear.frame(maxWidth: .infinity).frame(height: NTVAnimeWeekCard.height)
+                                    Color.clear.frame(height: NTVAnimeWeekCard.height)
+                                        .modifier(NTVAnimeWeekColumn(today: day.contains(now)))
                                 }
                             }
                         }
@@ -504,6 +510,7 @@ struct NTVAnimeView: View {
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .fill(Color.white.opacity(day.contains(now) ? 0.08 : 0))
                         .padding(.horizontal, -7)
+                        .modifier(NTVAnimeWeekColumn(today: day.contains(now)))
                 }
             }
             .ignoresSafeArea(edges: .bottom)

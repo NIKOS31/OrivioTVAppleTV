@@ -317,9 +317,17 @@ struct NTVAnimeDayCard: View, Equatable {
     }
 }
 
+/// Today's column is wider; the other days share what is left.
+struct NTVAnimeWeekColumn: ViewModifier {
+    let today: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if today { content.frame(width: 284) } else { content.frame(maxWidth: .infinity) }
+    }
+}
+
 /// One release of the week: a small picture carrying its hour and title.
 struct NTVAnimeWeekCard: View, Equatable {
-    static let height: CGFloat = 178
+    static let height: CGFloat = 190
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.release == rhs.release && lhs.past == rhs.past }
 
     @Environment(\.isFocused) private var focused

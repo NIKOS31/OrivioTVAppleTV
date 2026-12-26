@@ -128,6 +128,8 @@ struct NTVAnimeView: View {
     @State private var followsCurrentSeason = true
     @State private var followsCurrentWeek = true
     @State private var followingOnly = false
+    /// The calendar with its web series and shorts too.
+    @State private var everything = false
     /// The calendar always opens on its day.
     @State private var showsWeek = false
     @State private var dayEntryID: String?
@@ -172,7 +174,11 @@ struct NTVAnimeView: View {
             && !model.loading && selection == nil && opening == nil && featuredEntries.count > 1
             && (focus == nil || focus == Section.season.rawValue)
     }
-    private var releases: [NTVAnimeRelease] { NTVAnimePlanning.releases(model.snapshot.visibleEntries) }
+    private var releases: [NTVAnimeRelease] {
+        let entries = model.snapshot.visibleEntries
+        return NTVAnimePlanning.releases(everything ? entries
+            : NTVAnimePlanning.streamed(entries, followed: follows.ids(profile: profiles.activeProfileID)))
+    }
     private var dayRelease: NTVAnimeRelease? {
         guard section == .calendar, !showsWeek else { return nil }
         let releases = self.releases
@@ -451,7 +457,7 @@ struct NTVAnimeView: View {
                         }
                     }
                 }
-                planningFooter(empty: releases.isEmpty)
+                planningFooter(shown: releases.count)
             }
             .padding(.horizontal, 12).padding(.bottom, 40)
         }
@@ -498,7 +504,7 @@ struct NTVAnimeView: View {
                             }
                         }
                     }
-                    planningFooter(empty: rows == 0)
+                    planningFooter(shown: releases.count)
                 }
                 .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 60)
             }
@@ -517,10 +523,12 @@ struct NTVAnimeView: View {
         }
     }
 
-    private func planningFooter(empty: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if empty, !model.snapshot.loadingMore {
-                Text(followingOnly ? "Aucun animé suivi à ces dates" : "Aucune diffusion renseignée")
+    private func planningFooter(shown: Int) -> some View {
+        let hidden = NTVAnimePlanning.releases(model.snapshot.visibleEntries).count - shown
+        return VStack(alignment: .leading, spacing: 14) {
+            if shown == 0, !model.snapshot.loadingMore {
+                Text(followingOnly ? "Aucun animé suivi à ces dates" : hidden > 0 ? "Aucune sortie principale"
+                     : "Aucune diffusion renseignée")
                     .font(.system(size: 30, weight: .semibold))
                 Text(followingOnly ? "Ajoutez des animés à suivre depuis leur fiche, ou affichez toutes les diffusions."
                      : "Changez de date. Le planning peut encore évoluer.")
@@ -534,10 +542,19 @@ struct NTVAnimeView: View {
             } else if model.snapshot.loadingMore {
                 HStack(spacing: 14) { ProgressView(); Text("Chargement de la suite…").font(.system(size: 24)) }
             }
+            if hidden > 0 || everything {
+                Button(everything ? "Masquer les autres sorties" : "Voir aussi les autres sorties (\(hidden))") {
+                    everything.toggle()
+                }
+                .buttonStyle(NTVActionButtonStyle(capsule: true))
+                .accessibilityIdentifier("ntv.anime.everything")
+            }
             Text("À l’heure de votre Apple TV, d’après AniList et ADN. La diffusion ne garantit pas une source disponible.")
                 .font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Down from any column reaches the button on the left.
+        .focusSection()
     }
     private func changeWeek(_ offset: Int) {
         guard let shifted = Calendar.current.date(byAdding: .weekOfYear, value: offset, to: selectedDay),

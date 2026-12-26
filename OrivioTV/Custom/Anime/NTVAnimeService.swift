@@ -27,10 +27,9 @@ struct NTVAnimeMedia: Codable, Identifiable, Equatable, Sendable {
     struct Link: Codable, Equatable, Sendable { let site: String?; let type: String?; let isDisabled: Bool? }
 
     var platforms: [NTVAnimePlatform] {
-        let sites = Set((externalLinks ?? []).prefix(60).compactMap { link in
-            link.type == "STREAMING" && link.isDisabled != true ? link.site.flatMap(NTVAnimePlatform.init(site:)) : nil
-        })
-        return NTVAnimePlatform.allCases.filter(sites.contains)
+        NTVAnimePlatform.all(Set((externalLinks ?? []).prefix(60).compactMap { link in
+            link.type == "STREAMING" && link.isDisabled != true ? link.site : nil
+        }))
     }
 
     /// The language of the original voice, when the country says it: a

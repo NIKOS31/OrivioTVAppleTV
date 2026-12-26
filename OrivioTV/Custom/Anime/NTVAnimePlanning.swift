@@ -16,6 +16,13 @@ enum NTVAnimePlatform: String, CaseIterable, Sendable {
         default: return nil
         }
     }
+    /// A title's services. Hulu is American: what AniList has there and on no other known service
+    /// comes out on Disney+ in France, unless it is one of Max's.
+    static func all(_ sites: Set<String>) -> [NTVAnimePlatform] {
+        let known = Set(sites.compactMap(NTVAnimePlatform.init(site:)))
+        if known.isEmpty, sites.contains("Hulu"), sites.isDisjoint(with: ["Max", "HBO Max"]) { return [.disney] }
+        return allCases.filter(known.contains)
+    }
     var title: String {
         switch self {
         case .adn: return "ADN"
@@ -52,9 +59,10 @@ actor NTVAnimeFrenchSchedule {
         switch request {
         case let .day(start, end), let .week(start, end):
             async let french = shared.releases(from: start, to: end)
+            async let lastWeek = shared.releases(from: start - 7 * 86_400, to: end - 7 * 86_400)
             let feed = try await NTVAnimeService.shared.load(request, page: page)
-            let hours = await french
-            return NTVAnimeFeed(entries: NTVAnimePlanning.merged(feed.entries, hours), hasMore: feed.hasMore)
+            let (hours, before) = await (french, lastWeek)
+            return NTVAnimeFeed(entries: NTVAnimePlanning.merged(feed.entries, hours, lastWeek: before), hasMore: feed.hasMore)
         case .season, .recent:
             return try await NTVAnimeService.shared.load(request, page: page)
         }
@@ -147,6 +155,17 @@ struct NTVAnimeRelease: Identifiable, Equatable {
 
 enum NTVAnimePlanning {
     static let french = Locale(identifier: "fr_FR")
+    /// What is already out steps back a little, no more: its poster must still be recognized.
+    static let pastVeil = 0.2
+
+    /// What is worth a card here: the titles on a service nTV shows, Japan's regular series, and the
+    /// followed ones whatever they are. AniList's calendar is worldwide: the rest is web series and
+    /// shorts nobody streams in France.
+    static func streamed(_ entries: [NTVAnimeEntry], followed: Set<Int>) -> [NTVAnimeEntry] {
+        entries.filter {
+            !$0.platforms.isEmpty || followed.contains($0.media.id) || ($0.media.format == "TV" && $0.media.countryOfOrigin == "JP")
+        }
+    }
 
     /// In order of release, a whole season out at once being one line.
     static func releases(_ entries: [NTVAnimeEntry]) -> [NTVAnimeRelease] {
@@ -188,8 +207,12 @@ enum NTVAnimePlanning {
     /// AniList's airings, those ADN streams taking its hour and its logo. The
     /// same episode, within a day and a half, and the same title; a title that
     /// only starts the same comes second, so a spin-off does not take the place.
-    static func merged(_ entries: [NTVAnimeEntry], _ french: [NTVAnimeFrenchSchedule.Release]) -> [NTVAnimeEntry] {
-        guard !french.isEmpty else { return entries }
+    /// A title without any service that ADN streamed this week or the one before, under another
+    /// episode number or not announced yet, takes the logo only.
+    static func merged(_ entries: [NTVAnimeEntry], _ french: [NTVAnimeFrenchSchedule.Release],
+                       lastWeek: [NTVAnimeFrenchSchedule.Release] = []) -> [NTVAnimeEntry] {
+        guard !french.isEmpty || !lastWeek.isEmpty else { return entries }
+        let streamed = Set((french + lastWeek).flatMap { $0.titles.map(titleKey) })
         let known = entries.map { entry in
             [entry.media.title.romaji, entry.media.title.english, entry.media.title.native].compactMap { $0 }.map(titleKey)
         }
@@ -210,9 +233,13 @@ enum NTVAnimePlanning {
                 }
             }
         }
-        guard !found.isEmpty else { return entries }
         return entries.enumerated().map { position, entry in
-            guard let date = found[position] else { return entry }
+            guard let date = found[position] else {
+                guard entry.platforms.isEmpty, known[position].contains(where: { !$0.isEmpty && streamed.contains($0) }) else { return entry }
+                var shown = entry
+                shown.french = [.adn]
+                return shown
+            }
             return NTVAnimeEntry(id: entry.id, media: entry.media, episode: entry.episode, airingAt: date, french: [.adn])
         }
     }
@@ -297,11 +324,12 @@ struct NTVAnimeDayCard: View, Equatable {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(release.time).font(.system(size: 29, weight: .bold).monospacedDigit())
+                    .foregroundStyle(past && !focused ? NTVDesign.textSecondary : NTVDesign.textPrimary)
                 if past { Text("Sorti").font(.system(size: 22)).foregroundStyle(NTVDesign.textSecondary) }
             }
             RemoteImage(url: release.media.artwork, maxDimension: 300)
                 .frame(width: Self.width, height: 300)
-                .overlay { Color.black.opacity(past && !focused ? 0.45 : 0) }
+                .overlay { Color.black.opacity(past && !focused ? NTVAnimePlanning.pastVeil : 0) }
                 .overlay(alignment: .bottomTrailing) {
                     NTVPlatformLogos(platforms: release.entry.platforms, size: 38).padding(12)
                 }
@@ -311,7 +339,7 @@ struct NTVAnimeDayCard: View, Equatable {
                                  shadow: 0.55, radius: 22, y: 12)
             Text(release.media.displayTitle).font(.system(size: 24, weight: .semibold)).lineLimit(1)
         }
-        .foregroundStyle(past && !focused ? NTVDesign.textSecondary : NTVDesign.textPrimary)
+        .foregroundStyle(NTVDesign.textPrimary)
         .frame(width: Self.width, alignment: .leading)
         .scaleEffect(focused ? 1.06 : 1)
     }
@@ -327,7 +355,7 @@ struct NTVAnimeWeekColumn: ViewModifier {
 
 /// One release of the week: a small picture carrying its hour and title.
 struct NTVAnimeWeekCard: View, Equatable {
-    static let height: CGFloat = 190
+    static let height: CGFloat = 222
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.release == rhs.release && lhs.past == rhs.past }
 
     @Environment(\.isFocused) private var focused
@@ -342,17 +370,19 @@ struct NTVAnimeWeekCard: View, Equatable {
                     .aspectRatio(2.0 / 3.0, contentMode: .fill)
             }
             .overlay {
-                LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.55), .black.opacity(0.92)],
+                // Dark under the hour and the title only: the picture is what one recognizes.
+                LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black.opacity(0.6), location: 0.7),
+                                       .init(color: .black.opacity(0.88), location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
-            .overlay { Color.black.opacity(past && !focused ? 0.45 : 0) }
+            .overlay { Color.black.opacity(past && !focused ? NTVAnimePlanning.pastVeil : 0) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.time).font(.system(size: 27, weight: .bold).monospacedDigit())
                     Text(release.media.displayTitle).font(.system(size: 21, weight: .medium))
-                        .lineLimit(2, reservesSpace: true)
+                        .lineLimit(focused ? 2 : 1)
                 }
-                .foregroundStyle(past && !focused ? NTVDesign.textSecondary : NTVDesign.textPrimary)
+                .foregroundStyle(NTVDesign.textPrimary)
                 .padding(12)
             }
             .overlay(alignment: .topTrailing) {

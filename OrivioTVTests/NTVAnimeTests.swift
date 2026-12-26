@@ -766,6 +766,35 @@ final class NTVAnimeTests: XCTestCase {
         XCTAssertEqual(NTVAnimeFrenchSchedule.dates(from: start, to: start + 7 * 86_400).count, 7)
         XCTAssertTrue(NTVAnimeFrenchSchedule.decode(Data("<html>".utf8)).isEmpty)
     }
+    func testPlanningLeavesOutWebSeriesAndShortsWithoutAServiceUnlessFollowed() {
+        func entry(_ id: Int, _ format: String, _ country: String, _ site: String) -> NTVAnimeEntry {
+            NTVAnimeEntry(id: "airing.\(id)", media: NTVAnimeMedia(id: id, title: .init(romaji: "T", english: nil, native: nil),
+                coverImage: nil, bannerImage: nil, description: nil, episodes: nil, format: format, isAdult: false, countryOfOrigin: country,
+                externalLinks: [.init(site: site, type: "STREAMING", isDisabled: false)]), episode: 1, airingAt: nil)
+        }
+        var french = entry(7, "ONA", "JP", "YouTube")
+        french.french = [.adn]
+        let entries = [entry(1, "ONA", "CN", "Crunchyroll"), entry(2, "ONA", "CN", "YouTube"), entry(3, "ONA", "CN", "YouTube"),
+                       entry(4, "TV", "JP", "YouTube"), entry(5, "TV_SHORT", "JP", "YouTube"), entry(6, "TV", "CN", "YouTube"), french]
+        XCTAssertEqual(NTVAnimePlanning.streamed(entries, followed: [3]).map(\.media.id), [1, 3, 4, 7])
+    }
+    func testATitleOnlyOnHuluIsOnDisneyInFrance() {
+        XCTAssertEqual(NTVAnimePlatform.all(["Hulu", "YouTube"]), [.disney])
+        XCTAssertEqual(NTVAnimePlatform.all(["Hulu", "Netflix"]), [.netflix])
+        XCTAssertEqual(NTVAnimePlatform.all(["Hulu", "Max"]), [])
+    }
+    func testADNGivesItsLogoToATitleItStreamedLastWeek() {
+        let noon = 1_798_000_000.0
+        let entries = [airing(1, "Seitokai", english: "Even the Student Council Has Its Holes!", episode: 12, at: noon),
+                       airing(2, "Even the Student Council Has Its Holes! Mini", episode: 1, at: noon),
+                       airing(3, "Autre", episode: 1, at: noon, sites: ["Crunchyroll"])]
+        let before = ["Even the Student Council Has Its Holes!", "Autre"].map {
+            NTVAnimeFrenchSchedule.Release(titles: [$0], episode: 11, date: Date(timeIntervalSince1970: noon - 7 * 86_400))
+        }
+        let merged = NTVAnimePlanning.merged(entries, [], lastWeek: before)
+        XCTAssertEqual(merged.map(\.platforms), [[.adn], [], [.crunchyroll]])
+        XCTAssertEqual(merged[0].airingAt?.timeIntervalSince1970, noon)
+    }
     func testPlanningGroupsAWholeSeasonOutAtOnceAndSaysWhatComesNext() {
         let noon = 1_798_000_000.0
         let releases = NTVAnimePlanning.releases([

@@ -6,7 +6,8 @@ Première étape de présentation native sur la branche `ci/ntv-seanime`. La ré
 
 - Rail gauche compact, libellés déployés quand la télécommande entre dans le menu. Le panneau se superpose au contenu ; sa largeur ne redimensionne pas les affiches.
 - Fonds charbon, surfaces sobres et accent lavande discret ; logo nTV conservé.
-- Accueil avec affiche portrait, titre, métadonnées, résumé et action existante. Les recommandations restent exclusivement issues de XPERIENCE ; aucun catalogue d’addon n’est ajouté par la variante.
+- Accueil avec affiche portrait, titre, métadonnées, résumé et action existante. Seuls les addons activés XPERIENCE et Recommendr alimentent les recommandations. nTV reconnaît les identifiants de manifeste `app.xperience` et `tv.recommendr`, avec ou sans suffixe précédé d’un point, sans tenir compte de la casse. Le lien du manifeste suffit, sans compte Nuvio ou Stremio.
+- Au retour dans l’application hors lecture vidéo, nTV relit les manifestes si la dernière actualisation remonte à plus d’une heure. Les changements de catalogues sont pris en compte sans réinstallation. L’ordre choisi, les rangées masquées et les titres personnalisés restent prioritaires.
 - Films et séries : même modèle de catalogues, résumé avec affiche et panneau de catégories borné en hauteur.
 - Dans la disposition avec rail gauche, un bouton Catégories explicite en haut du catalogue évite de donner deux destinations au même geste. Haut depuis la première rangée rejoint ce bouton ; gauche au bord rejoint le menu principal. La disposition avec menu supérieur garde son accès latéral aux catégories.
 - Fiche de contenu : affiche à gauche, informations et actions existantes à droite. L’affiche d’ouverture reste fixe lorsque les métadonnées sont enrichies.

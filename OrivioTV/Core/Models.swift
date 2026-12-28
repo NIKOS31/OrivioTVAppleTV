@@ -76,6 +76,12 @@ enum StoreBlob {
 // MARK: - Stremio addon manifest
 
 struct AddonManifest: Codable, Identifiable, Hashable {
+    static func isRecommendationProviderID(_ value: String) -> Bool {
+        let id = value.lowercased()
+        return id == "app.xperience" || id.hasPrefix("app.xperience.")
+            || id == "tv.recommendr" || id.hasPrefix("tv.recommendr.")
+    }
+
     let id: String
     let name: String
     let version: String?
@@ -99,7 +105,8 @@ struct AddonManifest: Codable, Identifiable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let rawID = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? nil
         let rawName = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? nil
-        id = rawID ?? rawName ?? "addon"
+        // A synthesized ID must never qualify an unnamed provider for Home.
+        id = rawID ?? rawName.map { Self.isRecommendationProviderID($0) ? "name:\($0)" : $0 } ?? "addon"
         name = rawName ?? rawID ?? "Add-on"
         // NB: no non-nil fallback here — version's nil-ness participates in
         // isPlaceholder, and persisted placeholders must round-trip as such.

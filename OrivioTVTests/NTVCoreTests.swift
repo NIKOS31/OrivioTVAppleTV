@@ -961,11 +961,107 @@ final class NTVCoreTests: XCTestCase {
         let sameName = try addon("unrelated.provider", name: "XPERIENCE")
         let similarPrefix = try addon("app.xperience-other")
         let disabled = try addon("app.xperience.disabled", enabled: false)
-        let available = [cinemeta, configured, sameName, another, disabled, similarPrefix]
-        XCTAssertEqual(NTVHomeSources.recommendations(from: available), [configured, another])
-        XCTAssertEqual(available.count, 6, "Home selection must not remove providers used by other sections.")
-        XCTAssertTrue(NTVHomeSources.recommendations(from: [cinemeta, sameName]).isEmpty,
-                      "A missing XPERIENCE must not silently fall back to another provider.")
+        let recommendr = try addon("tv.recommendr")
+        let personal = try addon("TV.Recommendr.fixture")
+        let noID = try JSONDecoder().decode(AddonManifest.self, from: Data(
+            #"{"name":"tv.recommendr","catalogs":[{"type":"movie","id":"one"}]}"#.utf8))
+        let onlyName = InstalledAddon(manifestURL: "https://example.invalid/no-id/manifest.json", manifest: noID)
+        let excluded = try [cinemeta, sameName, disabled, similarPrefix,
+                            onlyName, addon("tv.recommendr.disabled", enabled: false),
+                            addon("tv.recommendr-other"), addon("other.provider", name: "Recommendr")]
+        let available = excluded + [configured, recommendr, another, personal]
+        XCTAssertEqual(NTVHomeSources.recommendations(from: available), [configured, recommendr, another, personal])
+        XCTAssertEqual(available.count, 12, "Home selection must not remove providers used by other sections.")
+        XCTAssertTrue(NTVHomeSources.recommendations(from: excluded).isEmpty,
+                      "Home must not silently fall back to another provider.")
+    }
+
+    @MainActor
+    func testHomeFingerprintTracksOrderedCatalogsWithoutChangingRowIdentity() throws {
+        func rail(_ id: String, _ name: String, type: String = "movie", required: Bool = false) -> ManifestCatalog {
+            ManifestCatalog(type: type, id: id, name: name, extra: nil,
+                            extraRequired: required ? ["search"] : nil, extraSupported: nil)
+        }
+        func addon(_ catalogs: [ManifestCatalog], name: String = "Recommendr") -> InstalledAddon {
+            let manifest = AddonManifest(id: "tv.recommendr", name: name, version: "1", description: nil,
+                                         logo: nil, types: nil, idPrefixes: nil, catalogs: catalogs, resources: nil)
+            return InstalledAddon(manifestURL: "https://example.invalid/fixture/manifest.json", manifest: manifest)
+        }
+        let first = rail("one", "First"), second = rail("two", "Second")
+        let renamed = rail("one", "Renamed")
+        let original = addon([first, second])
+        let fingerprint = NTVHomeSources.fingerprint(for: original)
+        XCTAssertEqual(fingerprint, NTVHomeSources.fingerprint(for: addon([first, second])))
+        XCTAssertNotEqual(fingerprint, NTVHomeSources.fingerprint(for: addon([first, second], name: "Changed")))
+        for catalogs in [[renamed, second], [second, first], [rail("new", "First"), second],
+                         [rail("one", "First", type: "series"), second],
+                         [rail("one", "First", required: true), second]] {
+            XCTAssertNotEqual(fingerprint, NTVHomeSources.fingerprint(for: addon(catalogs)))
+        }
+        let rowID = HomeViewModel.rowID((original, first))
+        XCTAssertEqual(rowID, HomeViewModel.rowID((addon([second, renamed]), renamed)))
+        XCTAssertFalse(rowID.contains(original.manifestURL))
+    }
+
+    @MainActor
+    func testHomeManifestRefreshWaitsAnHourSkipsPlaybackAndDoesNotOverlap() async throws {
+        let defaults = UserDefaults.standard
+        let key = "orivio.addons.lastRefresh.v1"
+        let previous = defaults.object(forKey: key)
+        let playing = OrivioSyncManager.playbackActive
+        defer {
+            defaults.set(previous, forKey: key)
+            OrivioSyncManager.playbackActive = playing
+        }
+        let url = "https://example.invalid/recommendr/manifest.json"
+        let original = try JSONDecoder().decode(AddonManifest.self, from: Data(
+            #"{"id":"tv.recommendr","catalogs":[{"type":"movie","id":"one","name":"First"}]}"#.utf8))
+        let updated = try JSONDecoder().decode(AddonManifest.self, from: Data(
+            #"{"id":"tv.recommendr","catalogs":[{"type":"movie","id":"one","name":"Renamed"}]}"#.utf8))
+        let started = expectation(description: "Refresh started")
+        let gate = TVSlowCatalogGate()
+        actor Requests {
+            var count = 0
+            func record() -> Int { count += 1; return count }
+        }
+        let requests = Requests()
+        let manager = AddonManager(startRefresh: false) { request in
+            guard request == url else { throw URLError(.notConnectedToInternet) }
+            switch await requests.record() {
+            case 1: return original
+            case 2:
+                started.fulfill()
+                await gate.wait()
+                return updated
+            default: throw URLError(.notConnectedToInternet)
+            }
+        }
+        try await manager.install(manifestURL: url)
+        defer { if let addon = manager.addons.first(where: { $0.id == url }) { manager.remove(addon) } }
+        let due = Date()
+        defaults.set(due.addingTimeInterval(-3601).timeIntervalSince1970, forKey: key)
+        OrivioSyncManager.playbackActive = false
+        let refresh = Task { @MainActor in
+            await manager.refreshManifestsIfNeeded(now: due.addingTimeInterval(-2))
+            OrivioSyncManager.playbackActive = true
+            await manager.refreshManifestsIfNeeded(now: due)
+            OrivioSyncManager.playbackActive = false
+            let before = await requests.count
+            XCTAssertEqual(before, 1, "Only installation before the deadline or during playback")
+            await manager.refreshManifestsIfNeeded(now: due)
+        }
+        await fulfillment(of: [started], timeout: 2)
+        await manager.refreshManifestsIfNeeded(now: due)
+        await gate.open()
+        await refresh.value
+        await manager.refreshManifestsIfNeeded(now: due)
+        let count = await requests.count
+        XCTAssertEqual(count, 2, "One installation and one refresh")
+        XCTAssertEqual(manager.addons.first { $0.id == url }?.manifest, updated)
+        await manager.refreshManifestsIfNeeded(now: Date().addingTimeInterval(3601))
+        let afterFailure = await requests.count
+        XCTAssertEqual(afterFailure, 3)
+        XCTAssertEqual(manager.addons.first { $0.id == url }?.manifest, updated, "Keep the last good manifest offline")
     }
 
     @MainActor

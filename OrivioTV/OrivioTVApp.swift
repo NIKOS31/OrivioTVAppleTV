@@ -963,15 +963,8 @@ struct RootView: View {
                     sync?.refreshContinueWatching()
                     traktSync?.syncNow()
                     stremioSync?.syncNow(reason: "Foreground Stremio sync")
-                    // An add-on left as a stub — its manifest fetch answered
-                    // during a wake, before the network was really back — has
-                    // no catalogs and serves no streams, and NOTHING else
-                    // re-fetches manifests until the next launch. That is why a
-                    // missing add-on came back only after closing the app.
-                    // Same repair the Sources screen already runs, and it does
-                    // nothing when there is no stub to fix.
-                    if addonManager.addons.contains(where: { $0.enabled && $0.manifest.isPlaceholder }) {
-                        Task { _ = await addonManager.resolvePlaceholders() }
+                    if playback == nil {
+                        Task { await addonManager.refreshManifestsIfNeeded() }
                     }
                 }
             }

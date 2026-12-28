@@ -15,6 +15,7 @@ final class AddonManager: ObservableObject {
     var onSyncRequested: (() async throws -> Void)?
     private var suppressChange = false
     private var scopeEpoch = 0
+    private var refreshingManifests = false
     private let manifestLoader: @Sendable (String) async throws -> AddonManifest
 
     /// The LEGACY device-wide list. Never deleted (except on account switch):
@@ -286,14 +287,20 @@ final class AddonManager: ObservableObject {
 
     @discardableResult
     func resolvePlaceholders() async -> Bool {
+        guard !refreshingManifests, !OrivioSyncManager.playbackActive else { return false }
         let epoch = scopeEpoch
         let loader = manifestLoader
         let stuck = addons.filter { $0.enabled && $0.manifest.isPlaceholder }
         guard !stuck.isEmpty else { return false }
+        refreshingManifests = true
+        defer { refreshingManifests = false }
         let timeout = Self.placeholderResolveTimeout
         let resolved = await boundedConcurrentMap(stuck, limit: AddonSweepLimits.manifests) { addon in
             let manifest: AddonManifest? = await withTaskGroup(of: AddonManifest?.self) { group in
-                group.addTask { try? await loader(addon.manifestURL) }
+                group.addTask {
+                    guard !(await OrivioSyncManager.playbackActive) else { return nil }
+                    return try? await loader(addon.manifestURL)
+                }
                 group.addTask {
                     try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                     return nil
@@ -304,7 +311,7 @@ final class AddonManager: ObservableObject {
             }
             return (url: addon.manifestURL, manifest: manifest, enabled: addon.enabled)
         }
-        guard epoch == scopeEpoch, !Task.isCancelled else { return false }
+        guard epoch == scopeEpoch, !Task.isCancelled, !OrivioSyncManager.playbackActive else { return false }
         var resolvedAny = false
         for entry in resolved {
             // Same rule as the refresh: an empty manifest is not a resolution.
@@ -321,6 +328,18 @@ final class AddonManager: ObservableObject {
 
     private static let lastRefreshKey = "orivio.addons.lastRefresh.v1"
 
+    private static func refreshDue(at now: Date) -> Bool {
+        now.timeIntervalSince1970 - UserDefaults.standard.double(forKey: lastRefreshKey) > 3600
+    }
+
+    func refreshManifestsIfNeeded(now: Date = Date()) async {
+        if Self.refreshDue(at: now) {
+            await refreshManifests()
+        } else {
+            await resolvePlaceholders()
+        }
+    }
+
     init(startRefresh: Bool = true,
          manifestLoader: @escaping @Sendable (String) async throws -> AddonManifest = { try await StremioAPI.manifest(url: $0) }) {
         self.manifestLoader = manifestLoader
@@ -330,11 +349,10 @@ final class AddonManager: ObservableObject {
         // Manifests barely ever change — skip the launch refresh when the last
         // one is under an hour old (faster cold start, less addon traffic).
         // The manual "Refresh Add-ons" button always forces it.
-        let last = UserDefaults.standard.double(forKey: Self.lastRefreshKey)
-        if startRefresh, Date().timeIntervalSince1970 - last > 3600 {
+        if startRefresh, Self.refreshDue(at: Date()) {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, Self.refreshDue(at: Date()) else { return }
                 await refreshManifests()
             }
         }
@@ -654,6 +672,9 @@ final class AddonManager: ObservableObject {
     }
 
     private func refreshManifests() async {
+        guard !refreshingManifests, !OrivioSyncManager.playbackActive else { return }
+        refreshingManifests = true
+        defer { refreshingManifests = false }
         let epoch = scopeEpoch
         let loader = manifestLoader
         // Snapshot the current list, re-fetch the manifests a few at a time,
@@ -661,7 +682,8 @@ final class AddonManager: ObservableObject {
         let current = addons
         guard !current.isEmpty else { return }
         let refreshed = await boundedConcurrentMap(current, limit: AddonSweepLimits.manifests) { addon -> (InstalledAddon, Bool) in
-            guard let manifest = try? await loader(addon.manifestURL) else {
+            guard !(await OrivioSyncManager.playbackActive),
+                  let manifest = try? await loader(addon.manifestURL) else {
                 return (addon, false)
             }
             // A 200 THAT ISN'T A MANIFEST decodes to an EMPTY one: the decoder
@@ -680,10 +702,13 @@ final class AddonManager: ObservableObject {
         }
         // Bail if the installed set changed while we were fetching (e.g. the
         // user added/removed an addon), so we don't clobber their edit.
-        guard epoch == scopeEpoch, !Task.isCancelled,
-              addons.map(\.manifestURL) == current.map(\.manifestURL) else { return }
-        addons = refreshed.map { $0.0 }
-        save()
+        guard epoch == scopeEpoch, !Task.isCancelled, !OrivioSyncManager.playbackActive,
+              addons == current else { return }
+        let updated = refreshed.map { $0.0 }
+        if updated != current {
+            addons = updated
+            save()
+        }
         // Only a sweep that actually reached an add-on counts as "done for the
         // hour". Stamping it after a sweep where every fetch failed burned the
         // whole window, so the relaunch right after — the one the viewer makes

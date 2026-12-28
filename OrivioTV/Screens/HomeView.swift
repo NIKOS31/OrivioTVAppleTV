@@ -14,7 +14,7 @@ struct HomeRow: Identifiable {
     /// This row's key in `HomeCatalogSettingsStore` terms, so a setting that
     /// NAMES a catalog can be matched back to the row it produced.
     ///
-    /// Not `id`: that is built from `addon.id`, which is the manifest URL,
+    /// The row ID distinguishes installations using a digest of the manifest URL,
     /// while the settings keys use `manifest.id`. Two different strings for
     /// the same addon — matching one against the other would never hit.
     var catalogKey: String? {
@@ -44,21 +44,27 @@ enum HomeEntry: Identifiable {
     }
 }
 
-/// Persists the last-rendered Home catalog rows (their items) to disk, keyed by
-/// catalog key, so the screen paints instantly on a cold start and then
-/// refreshes in the background (stale-while-revalidate).
 enum NTVHomeSources {
-    /// Provider selection only, not a security/trust decision. XPERIENCE's
-    /// configured manifests use a different suffix for each configuration.
+    static func fingerprint(for addon: InstalledAddon) -> [String] {
+        let catalogs = addon.manifest.catalogs ?? []
+        var fields = [addon.id, addon.manifest.id, addon.manifest.name, String(catalogs.count)]
+        for catalog in catalogs {
+            fields += [catalog.type, catalog.id, catalog.name.map { "name=\($0)" } ?? "", String(catalog.requiresExtra)]
+        }
+        return fields
+    }
+
+    /// Configured manifests can append a dot-separated suffix to the provider ID.
     static func recommendations(from addons: [InstalledAddon]) -> [InstalledAddon] {
         addons.filter {
-            let id = $0.manifest.id.lowercased()
-            return $0.enabled && $0.manifest.providesCatalogs
-                && (id == "app.xperience" || id.hasPrefix("app.xperience."))
+            $0.enabled && $0.manifest.providesCatalogs && AddonManifest.isRecommendationProviderID($0.manifest.id)
         }
     }
 }
 
+/// Persists the last-rendered Home catalog rows (their items) to disk, keyed by
+/// catalog key, so the screen paints instantly on a cold start and then
+/// refreshes in the background (stale-while-revalidate).
 enum HomeCatalogCache {
     private static let writes = DispatchQueue(label: "ntv.home.catalog-cache", qos: .utility)
     private static let fileURL: URL = {
@@ -282,14 +288,8 @@ final class HomeViewModel: ObservableObject {
             isLoading = false; return
         }
         #endif
-        // Fingerprint includes catalog counts (so rows refresh when the live
-        // manifests replace the bundled seed) plus the layout customization
-        // state and collection list, so edits re-render immediately. viewMode +
-        // pinToTop are included so changing a collection's Home layout or its
-        // pin re-renders without a relaunch.
-        var fingerprint = recommendationAddons(addonManager, xperienceOnly: xperienceOnly).map {
-            "\($0.id)#\(($0.manifest.catalogs ?? []).count)"
-        }
+        var fingerprint = recommendationAddons(addonManager, xperienceOnly: xperienceOnly)
+            .flatMap(NTVHomeSources.fingerprint(for:))
         fingerprint.append("xperienceOnly=\(xperienceOnly)/profile=\(addonManager.profileID)")
         fingerprint.append(settings.orderKeys.joined(separator: ","))
         fingerprint.append(settings.disabledKeys.sorted().joined(separator: ","))
@@ -481,8 +481,11 @@ final class HomeViewModel: ObservableObject {
                 if let request = catalogByKey[key] { keyByRowID[Self.rowID(request)] = key }
             }
             for entry in entries {
-                if case .catalog(let row) = entry, let key = keyByRowID[row.id] {
-                    staleByKey[key] = entry
+                if case .catalog(let row) = entry, let key = keyByRowID[row.id], let request = catalogByKey[key] {
+                    staleByKey[key] = .catalog(HomeRow(
+                        id: row.id, title: Self.rowTitle(key: key, request: request, settings: settings),
+                        items: row.items, addon: request.addon, catalog: request.catalog
+                    ))
                 }
             }
         }
@@ -601,11 +604,9 @@ final class HomeViewModel: ObservableObject {
                     do {
                         items = try await StremioAPI.catalog(addon: request.addon, catalog: request.catalog)
                     } catch {
-                        NSLog("[OrivioHome] row dropped — fetch failed: %@ (%@): %@",
-                              title, key, error.localizedDescription)
-                        // An empty Home is nearly always a pile of these. Each
-                        // one names the row that will simply not be there.
-                        AppProbe.warn("home row", "\(title) [\(key)] — \(error.localizedDescription)")
+                        let reason = NTVAddonDiagnostics.failure(error)
+                        NSLog("[OrivioHome] row %d dropped: %@", index, reason)
+                        AppProbe.warn("home row", "\(index) — \(reason)")
                         return (index, key, nil)
                     }
                     let fetched = items.count
@@ -724,7 +725,7 @@ final class HomeViewModel: ObservableObject {
     // MARK: Row builders (shared between the cache-paint and live-fetch paths)
 
     static func rowID(_ request: (addon: InstalledAddon, catalog: ManifestCatalog)) -> String {
-        "\(request.addon.id)|\(request.catalog.type)|\(request.catalog.id)"
+        NTVIPTVConfiguration.digest("\(request.addon.id)|\(request.catalog.type)|\(request.catalog.id)")
     }
 
     static func rowTitle(
@@ -1416,7 +1417,7 @@ struct HomeView: View {
     var onOpenSettings: () -> Void = {}
 
     private var usesNTVLayout: Bool { theme.palette.id == NTVDesign.palette.id }
-    private var activeXperienceIsMissing: Bool {
+    private var recommendationSourceIsMissing: Bool {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-ntvXperienceHomeFixture") { return false }
         #endif
@@ -1854,7 +1855,7 @@ struct HomeView: View {
                         if !continued.isEmpty { continueRow(continued) }
                         upcomingRow
                         NTVEmptyCatalog(
-                            message: activeXperienceIsMissing ? "Ajoutez XPERIENCE pour afficher vos recommandations."
+                            message: recommendationSourceIsMissing ? "Ajoutez XPERIENCE ou Recommendr pour afficher vos recommandations."
                                 : viewModel.loadError ?? "Vos recommandations apparaîtront ici dès qu’elles seront disponibles.",
                             onOpenSettings: onOpenSettings,
                             onRetry: { Task { await reload() } }

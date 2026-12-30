@@ -1492,8 +1492,8 @@ struct DetailView: View {
         return all.first
     }
 
-    /// Anti-spoiler text: the episode keeps its number only while it is neither
-    /// watched nor started.
+    /// Anti-spoiler text: the summary waits until the episode is watched or
+    /// started.
     private func hidesEpisodeText(_ episode: MetaVideo, season: Int) -> Bool {
         NTVSpoilerGuard.isProtected(
             enabled: layout.hideUnwatchedEpisodeText,
@@ -1584,7 +1584,7 @@ struct DetailView: View {
                             EpisodeCell(
                                 imageURL: episode.thumbnail ?? extra?.still
                                     ?? viewModel.meta.background ?? viewModel.meta.poster,
-                                title: NTVSpoilerGuard.listedTitle(episode.title, episode: episode.episode, protected: hidesText),
+                                title: EpisodeName.listed(episode.title, episode: episode.episode),
                                 airDateText: DateFormat.airDate(extra?.airDate ?? episode.released),
                                 subtitle: episodeSubtitle(episode, extra: extra, hidesText: hidesText),
                                 progress: progressStore.progress(for: episode.id)?.fraction,

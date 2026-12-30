@@ -172,7 +172,7 @@ struct HomePresentationSnapshot: Codable, Equatable {
     var showUnairedNextUp = true
     var useEpisodeThumbnailsInCw = true
     var blurUnwatchedEpisodes = false
-    /// Anti-spoiler: episodes neither watched nor started show their number only.
+    /// Anti-spoiler: episodes neither watched nor started do not show their summary.
     var hideUnwatchedEpisodeText = true
     var blurContinueWatchingNextUp = false
     var posterCornerRadius = 12

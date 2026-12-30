@@ -1050,7 +1050,7 @@ struct UpNextOverlay: View {
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(NTVDesign.textSecondary)
                     if let episode = viewModel.upNextEpisode {
-                        NTVEpisodeLine(metaID: viewModel.meta.id, video: episode)
+                        NTVEpisodeLine(video: episode)
                             .font(.system(size: 30, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
@@ -1154,7 +1154,7 @@ struct StillWatchingOverlay: View {
                     .font(.system(size: 46, weight: .semibold))
                     .foregroundStyle(.white)
                 if let episode = viewModel.upNextEpisode {
-                    NTVEpisodeLine(metaID: viewModel.meta.id, video: episode, prefix: "À suivre : ")
+                    NTVEpisodeLine(video: episode, prefix: "À suivre : ")
                         .accessibilityIdentifier("ntv.player.stillWatching.next")
                         .font(.system(size: 24))
                         .foregroundStyle(.white.opacity(0.8))

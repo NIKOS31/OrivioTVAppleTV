@@ -1852,7 +1852,7 @@ struct StreamsView: View {
                 .foregroundStyle(theme.palette.textPrimary)
                 .lineLimit(1)
             if let video = viewModel.video {
-                NTVEpisodeLine(metaID: viewModel.meta.id, video: video)
+                NTVEpisodeLine(video: video)
                     .font(.system(size: 27, weight: .medium))
                     .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(1)
@@ -2033,7 +2033,7 @@ private struct NTVSourceContext: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 if let video {
-                    NTVEpisodeLine(metaID: meta.id, video: video)
+                    NTVEpisodeLine(video: video)
                         .font(.body.weight(.medium))
                         .foregroundStyle(NTVDesign.textSecondary)
                         .lineLimit(2)

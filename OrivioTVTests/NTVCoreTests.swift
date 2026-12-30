@@ -743,18 +743,13 @@ final class NTVCoreTests: XCTestCase {
         XCTAssertFalse(NTVSpoilerGuard.isProtected(enabled: true, watched: true, progress: nil))
         XCTAssertFalse(NTVSpoilerGuard.isProtected(enabled: false, watched: false, progress: nil))
 
-        XCTAssertEqual(NTVSpoilerGuard.listedTitle("La mort de Hank", episode: 14, protected: true), "Épisode 14")
-        XCTAssertEqual(NTVSpoilerGuard.listedTitle("La mort de Hank", episode: 14, protected: false), "14. La mort de Hank")
-        XCTAssertNil(NTVSpoilerGuard.properTitle("La mort de Hank", episode: 14, protected: true))
-        XCTAssertEqual(NTVSpoilerGuard.properTitle("La mort de Hank", episode: 14, protected: false), "La mort de Hank")
         XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: true), NTVSpoilerGuard.hiddenSummary)
         XCTAssertEqual(NTVSpoilerGuard.summary(" Hank tombe. ", protected: false), "Hank tombe.")
         XCTAssertNil(NTVSpoilerGuard.summary("  ", protected: true), "No notice for an episode without a summary.")
         let episode = MetaVideo(id: "e", title: "La mort de Hank", season: 5, episode: 14)
-        XCTAssertEqual(NTVSpoilerGuard.episodeLine(episode, protected: true), "S5:E14")
-        XCTAssertEqual(NTVSpoilerGuard.episodeLine(episode, protected: false), "S5:E14 · La mort de Hank")
+        XCTAssertEqual(NTVSpoilerGuard.episodeLine(episode), "S5:E14 · La mort de Hank", "The title always shows.")
         let unnumbered = MetaVideo(id: "u", title: "Bande-annonce", season: nil, episode: nil)
-        XCTAssertEqual(NTVSpoilerGuard.episodeLine(unnumbered, protected: true), "Bande-annonce", "Never an empty line.")
+        XCTAssertEqual(NTVSpoilerGuard.episodeLine(unnumbered), "Bande-annonce", "Never an empty line.")
         XCTAssertTrue(HomePresentationSnapshot().hideUnwatchedEpisodeText, "The anti-spoiler is on by default.")
     }
 

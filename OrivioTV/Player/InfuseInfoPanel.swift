@@ -1139,7 +1139,7 @@ struct InfusePickerScreen: View {
                     progress: progressStore.progress(for: episode.id)?.fraction)
                 return InfusePickerItem(
                     id: episode.id,
-                    title: NTVSpoilerGuard.listedTitle(episode.title, episode: episode.episode, protected: protected),
+                    title: EpisodeName.listed(episode.title, episode: episode.episode),
                     subtitle: NTVSpoilerGuard.summary(episode.overview, protected: protected),
                     selected: episode.id == viewModel.currentVideo?.id
                 ) {

@@ -3442,7 +3442,8 @@ private struct HomePosterCell: View {
                     width: captionWidth,
                     lowered: focused,
                     // Half the 1.1 lift's growth plus breathing room.
-                    dropDistance: useLandscape ? 16 : captionWidth * 1.5 * 0.05 + 8
+                    dropDistance: useLandscape ? 16 : captionWidth * 1.5 * 0.05 + 8,
+                    work: (item.id, item.type)
                 )
             }
         }
@@ -3809,7 +3810,8 @@ private struct ContinueWatchingCell: View {
                 width: 380,
                 lowered: focused,
                 dropDistance: 13,
-                showsAtRest: true
+                showsAtRest: true,
+                work: (progress.metaID, progress.type)
             )
         }
     }

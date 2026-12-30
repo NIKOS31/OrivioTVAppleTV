@@ -789,7 +789,7 @@ private struct NTVCatalogBandSelection: View {
         let item = hero.item
         let visible = state.collapsed && item != nil
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(item?.name ?? "")
+            NTVLocalizedTitle(id: item?.id ?? "", type: item?.type ?? "", name: item?.name ?? "")
                 .font(.system(size: titleSize, weight: .semibold))
                 .foregroundStyle(NTVDesign.textPrimary)
                 .lineLimit(1)

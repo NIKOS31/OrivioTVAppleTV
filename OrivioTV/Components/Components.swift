@@ -1389,12 +1389,16 @@ struct ATVCardCaption: View {
     /// Keep the caption, quieter, on the cards that are not selected. For
     /// artwork that does not name its title: an episode still, not a poster.
     var showsAtRest = false
+    /// The id and type of the film or series behind `title`, to show its translated name.
+    var work: (id: String, type: String)? = nil
 
     private var isNTV: Bool { theme.palette.id == NTVDesign.palette.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title)
+            Group {
+                if let work { NTVLocalizedTitle(id: work.id, type: work.type, name: title, active: lowered || !isNTV || showsAtRest) } else { Text(title) }
+            }
                 .font(FusionType.cardTitle(theme.font))
                 .foregroundStyle(isNTV && !lowered ? theme.palette.textSecondary : theme.palette.textPrimary)
                 .lineLimit(1)
@@ -1450,7 +1454,8 @@ struct GridPosterCell: View {
                     title: item.name,
                     subtitle: item.year,
                     width: captionWidth,
-                    lowered: focused
+                    lowered: focused,
+                    work: (item.id, item.type)
                 )
             }
         }

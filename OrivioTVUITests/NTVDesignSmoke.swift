@@ -1255,8 +1255,8 @@ final class NTVDesignSmoke: XCTestCase {
             XCTAssertTrue(focused(action, timeout: 8), "The \(kind) card must never leave the remote without focus.")
             XCTAssertTrue(app.windows.firstMatch.frame.contains(action.frame), kind)
             if kind == "stillWatching" {
-                XCTAssertEqual(app.staticTexts["ntv.player.stillWatching.next"].label, "À suivre : S1:E4",
-                               "The anti-spoiler hides the next episode's title here too.")
+                XCTAssertEqual(app.staticTexts["ntv.player.stillWatching.next"].label, "À suivre : S1:E4 · Le dernier train",
+                               "The anti-spoiler hides summaries only: the next episode keeps its name.")
             }
             capture("ntv-player-end-card-" + kind)
             app.terminate()

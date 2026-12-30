@@ -265,3 +265,34 @@ struct NTVActionButtonStyle: ButtonStyle {
         }
     }
 }
+
+/// A film or series title: the catalog's name, then TMDB's in the viewer's language. Display only.
+struct NTVLocalizedTitle: View {
+    let id: String
+    let type: String
+    let name: String
+    /// False on a poster whose caption is hidden: nothing is asked for it.
+    var active = true
+    @State private var found: Found?
+
+    private struct Found { let id: String; let title: String }
+
+    init(_ item: MetaItem, active: Bool = true) {
+        self.init(id: item.id, type: item.type, name: item.name, active: active)
+    }
+
+    init(id: String, type: String, name: String, active: Bool = true) {
+        self.id = id
+        self.type = type
+        self.name = name
+        self.active = active
+    }
+
+    var body: some View {
+        Text(found.flatMap { $0.id == id ? $0.title : nil } ?? TMDBService.cachedTitle(id: id, type: type) ?? name)
+            .task(id: active ? id : "") {
+                guard active, let title = await TMDBService.title(id: id, type: type) else { return }
+                found = Found(id: id, title: title)
+            }
+    }
+}

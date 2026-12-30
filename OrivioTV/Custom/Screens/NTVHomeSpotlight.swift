@@ -122,7 +122,7 @@ struct NTVHomeSpotlight: View {
                         .hidden()
                         .accessibilityHidden(true)
                     // One line above the shelves: the first of two would be cut by the band.
-                    Text(item.name)
+                    NTVLocalizedTitle(item)
                         .font(.system(size: titleSize, weight: .semibold))
                         .lineLimit(band == nil ? 2 : 1)
                         .minimumScaleFactor(band == nil ? 0.75 : 0.6)

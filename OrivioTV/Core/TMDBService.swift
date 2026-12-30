@@ -53,6 +53,7 @@ final class TMDBSettingsStore: ObservableObject {
             save()
             TMDBService.preferredLanguage = settings.language
             TMDBService.apiKey = settings.trimmedAPIKey
+            TMDBService.localizesTitles = settings.isUsable && settings.useDetails
             if !applyingRemote { onLocalChange?() }
         }
     }
@@ -94,6 +95,7 @@ final class TMDBSettingsStore: ObservableObject {
         TMDBService.preferredLanguage = settings.language
         // Same for the key: every request reads it off the service.
         TMDBService.apiKey = settings.trimmedAPIKey
+        TMDBService.localizesTitles = settings.isUsable && settings.useDetails
     }
 
     private static func load(profile: Int) -> TMDBSettings {
@@ -334,6 +336,13 @@ enum TMDBService {
     static var preferredLanguage: String {
         get { languageLock.lock(); defer { languageLock.unlock() }; return preferredLanguageStorage }
         set { languageLock.lock(); defer { languageLock.unlock() }; preferredLanguageStorage = newValue }
+    }
+
+    /// Whether posters and pages may show TMDB's title: a key, switched on, with the details group.
+    nonisolated(unsafe) private static var localizesTitlesStorage = false
+    static var localizesTitles: Bool {
+        get { languageLock.lock(); defer { languageLock.unlock() }; return localizesTitlesStorage }
+        set { languageLock.lock(); defer { languageLock.unlock() }; localizesTitlesStorage = newValue }
     }
 
     /// Same timing shell as `StremioAPI.get`, and for the same reason: every
@@ -1128,6 +1137,60 @@ enum TMDBService {
     nonisolated(unsafe) private static let overviewCache: NSCache<NSString, NSString> = {
         let cache = NSCache<NSString, NSString>()
         cache.countLimit = 300
+        return cache
+    }()
+
+    /// The title in the viewer's language for a poster or a page: one small request, cached.
+    /// nil keeps the catalog's own name.
+    static func title(id: String, type: String) async -> String? {
+        guard localizesTitles, id.hasPrefix("tt") || id.hasPrefix("tmdb:") else { return nil }
+        let language = preferredLanguage
+        let key = "\(language)|\(type)|\(id)" as NSString
+        if let hit = titleCache.object(forKey: key) { return hit.length == 0 ? nil : hit as String }
+        struct Body: Decodable {
+            let title: String?
+            let name: String?
+            let original_title: String?
+            let original_name: String?
+            let original_language: String?
+        }
+        struct FindResponse: Decodable {
+            let movie_results: [Body]?
+            let tv_results: [Body]?
+        }
+        let isMovie = !(type == "series" || type == "tv")
+        let body: Body?
+        if id.hasPrefix("tmdb:") {
+            guard let number = Int(id.dropFirst("tmdb:".count)),
+                  let found: Body = try? await get(isMovie ? "/movie/\(number)" : "/tv/\(number)",
+                                                   query: ["language": language]) else { return nil }
+            body = found
+        } else {
+            guard let found: FindResponse = try? await get(
+                "/find/\(id)", query: ["external_source": "imdb_id", "language": language]) else { return nil }
+            body = isMovie ? found.movie_results?.first : found.tv_results?.first
+        }
+        let title = translatedTitle(body?.title ?? body?.name, original: body?.original_title ?? body?.original_name,
+                                    originalLanguage: body?.original_language, language: language)
+        titleCache.setObject((title ?? "") as NSString, forKey: key)
+        return title
+    }
+    /// The answer already known, so a poster shown again starts with the right title.
+    static func cachedTitle(id: String, type: String) -> String? {
+        guard localizesTitles,
+              let hit = titleCache.object(forKey: "\(preferredLanguage)|\(type)|\(id)" as NSString),
+              hit.length > 0 else { return nil }
+        return hit as String
+    }
+    /// TMDB answers with the original title when it has no translation: the catalog's own is better then.
+    static func translatedTitle(_ title: String?, original: String?, originalLanguage: String?, language: String) -> String? {
+        guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        if title == original, let originalLanguage, !language.hasPrefix(originalLanguage) { return nil }
+        return title
+    }
+    nonisolated(unsafe) private static let titleCache: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 2000
         return cache
     }()
 

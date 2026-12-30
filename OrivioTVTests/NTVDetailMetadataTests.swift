@@ -122,6 +122,16 @@ final class NTVDetailMetadataTests: XCTestCase {
         XCTAssertEqual(model.openingPoster, item.poster)
     }
 
+    func testAnOriginalTitleIsNotTakenForATranslation() {
+        func title(_ title: String?, _ original: String, _ from: String, _ language: String = "fr") -> String? {
+            TMDBService.translatedTitle(title, original: original, originalLanguage: from, language: language)
+        }
+        XCTAssertEqual(title("L'Odyssée", "The Odyssey", "en"), "L'Odyssée")
+        XCTAssertNil(title("기생충", "기생충", "ko"))
+        XCTAssertEqual(title("Intouchables", "Intouchables", "fr", "fr-FR"), "Intouchables")
+        XCTAssertNil(title(" ", "x", "en"))
+    }
+
     @MainActor
     func testMissingOrBlankLocalizedOverviewNeverErasesTheAddonSynopsis() async {
         let item = MetaItem(id: "fixture", type: "movie", name: "Film", description: "Résumé disponible.")

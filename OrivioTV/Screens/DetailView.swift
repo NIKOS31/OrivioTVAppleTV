@@ -1043,7 +1043,7 @@ struct DetailView: View {
                             .frame(width: isNTV ? 480 : 520)
                             .opacity(!isNTV || judgedLogo == logo || NTVLogoShape.cached(logo) == .keep ? 1 : 0)
                     } else {
-                        Text(viewModel.meta.name)
+                        NTVLocalizedTitle(viewModel.meta)
                             .font(isNTV ? .system(size: seanimeTitleSize, weight: .semibold)
                                   : FusionType.heroTitle(theme.font))
                             .foregroundStyle(theme.palette.textPrimary)

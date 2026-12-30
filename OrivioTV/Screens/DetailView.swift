@@ -60,6 +60,10 @@ final class DetailViewModel: ObservableObject {
     @Published var collectionParts: [MetaItem] = []
     @Published var companies: [TMDBService.Company] = []
     @Published var trailers: [TMDBService.Trailer] = []
+    /// The trailer add-ons and TMDB have answered. Until then the trailer
+    /// button shows anyway, and waits when pressed.
+    @Published var trailersSettled = false
+    private var addonTrailer: TMDBService.Trailer?
     @Published var comments: [TraktService.Comment] = []
     @Published var mdbRatings: MDBListRatings?
     @Published var crew: [TMDBService.CastMember] = []
@@ -142,6 +146,9 @@ final class DetailViewModel: ObservableObject {
         let enrichTask = tmdb.isUsable
             ? Task { await TMDBService.detail(imdbID: meta.id, type: meta.type, language: tmdb.language) }
             : nil
+        let trailerAddons = addonManager.trailerAddons
+        let trailerSeries = meta.isSeries, trailerID = MetaItem.upNextShowID(from: meta.id) ?? meta.id
+        let trailerTask = Task { await AddonTrailerFinder.find(addons: trailerAddons, isSeries: trailerSeries, id: trailerID) }
         let commentsTask = Task { await TraktService.comments(imdbID: meta.id, type: meta.type) }
         let ratingsTask = Task { await loadMDBRatings(settings: mdbSettings) }
 
@@ -212,11 +219,26 @@ final class DetailViewModel: ObservableObject {
         // to orphan all three.)
         if Task.isCancelled {
             enrichTask?.cancel()
+            trailerTask.cancel()
             commentsTask.cancel()
             ratingsTask.cancel()
             return
         }
         coreLoaded = true
+        // An add-on's trailer comes first and does not wait for TMDB; without
+        // one, nothing is published before TMDB has answered too.
+        Task { [weak self] in
+            let found = await trailerTask.value
+            if let self, let found {
+                self.addonTrailer = found
+                self.trailers = [found]
+                self.trailersSettled = true
+            }
+            let detail = await enrichTask?.value ?? nil
+            guard let self else { return }
+            if tmdb.useTrailers, let detail { self.publishTrailers(detail.trailers) }
+            self.trailersSettled = true
+        }
         // The rest is garnish riding slow endpoints. Awaiting it HERE kept the
         // load task alive for the whole TMDB round trip, so a cancelled task
         // could not unwind (the latch stayed up, and a quick exit-and-return
@@ -241,6 +263,11 @@ final class DetailViewModel: ObservableObject {
     private func enrich(tmdb: TMDBSettings) async {
         guard tmdb.isUsable else { enrichmentPending = false; return }
         await apply(detail: await TMDBService.detail(imdbID: meta.id, type: meta.type, language: tmdb.language), tmdb: tmdb)
+    }
+
+    private func publishTrailers(_ listed: [TMDBService.Trailer]) {
+        let all = [addonTrailer].compactMap { $0 } + listed.filter { $0.youtubeKey != addonTrailer?.youtubeKey }
+        if all != trailers { trailers = all }
     }
 
     func apply(detail: TMDBService.Detail?, tmdb: TMDBSettings) async {
@@ -269,7 +296,8 @@ final class DetailViewModel: ObservableObject {
         if tmdb.useReleaseDates { releaseDate = detail.releaseDate }
         if tmdb.useMoreLikeThis { moreLikeThis = detail.moreLikeThis.deduplicatedByID() }
         if tmdb.useProductions { companies = detail.companies }
-        if tmdb.useTrailers { trailers = detail.trailers }
+        // While the add-ons are still looking, `load` publishes them.
+        if tmdb.useTrailers, trailersSettled { publishTrailers(detail.trailers) }
         if tmdb.useCollections {
             collection = detail.collection
             if let collection {
@@ -395,6 +423,12 @@ struct DetailView: View {
     var onSelectPerson: (Int, String) -> Void = { _, _ in }
     var onSelectCompany: (Int, String) -> Void = { _, _ in }
     @State private var activeTrailer: TMDBService.Trailer?
+    /// The trailer button was pressed before the trailer was found.
+    @State private var trailerRequested = false
+    /// The preview plays once per visit; watching the trailer counts too.
+    @State private var trailerSeen = false
+    /// The last move at the top of the page; the preview waits from there.
+    @State private var lastMoveAt = Date()
     /// « À découvrir aussi » built from Home's catalogs when TMDB gave nothing.
     @State private var localSimilar: [MetaItem] = []
     /// The action row's controls, for the enter-lands-on-Play redirect.
@@ -662,7 +696,15 @@ struct DetailView: View {
         .task(id: autoTrailerKey) {
             await startBackdropTrailerIfEnabled()
         }
-        .onDisappear { teardownBackdropTrailer() }
+        .onDisappear {
+            trailerRequested = false
+            teardownBackdropTrailer()
+        }
+        .onChange(of: viewModel.trailersSettled) { _, settled in
+            guard settled, trailerRequested else { return }
+            trailerRequested = false
+            openTrailer()
+        }
         // The player just handed its picture to the PiP window and dismissed
         // onto this page: a trailer already rolling underneath must go, for
         // the same reasons the auto-start above declines to begin one.
@@ -672,7 +714,9 @@ struct DetailView: View {
         // Opening the full-screen trailer or navigating to play: stop the
         // muted backdrop so two players don't fight over audio.
         .onChange(of: activeTrailer?.id) { _, newValue in
-            if newValue != nil { backdropPlayer?.pause() }
+            guard newValue != nil else { return }
+            trailerSeen = true
+            backdropPlayer?.pause()
         }
         .fullScreenCover(item: $activeTrailer) { trailer in
             // The alternates come along so a first pick that this connection
@@ -747,6 +791,16 @@ struct DetailView: View {
         "\(playerSettings.settings.autoPlayTrailerSeconds)#\(viewModel.trailers.first?.youtubeKey ?? "")#\(perf.settings.heroBackdrop)"
     }
 
+    private func openTrailer() {
+        if let trailer = viewModel.trailers.first {
+            activeTrailer = trailer
+        } else if viewModel.trailersSettled {
+            ToastCenter.shared.show("Aucune bande-annonce trouvée", icon: "play.slash.fill")
+        } else {
+            trailerRequested = true
+        }
+    }
+
     private func startBackdropTrailerIfEnabled() async {
         if isNTV, !perf.settings.heroBackdrop {
             teardownBackdropTrailer()
@@ -758,7 +812,7 @@ struct DetailView: View {
         // to full screen a few seconds later — a large positional transition
         // the viewer never asked for and the setting's copy never mentions.
         guard !perf.reduceMotion else { return }
-        guard delay > 0, !viewModel.trailers.isEmpty else { return }
+        guard delay > 0, !trailerSeen, !viewModel.trailers.isEmpty else { return }
         // EVERY trailer the title has, best first — not just the top one. A
         // geo-restricted first pick (routine when the connection leaves the
         // house through a VPN exit in another country) used to be the end of
@@ -768,8 +822,17 @@ struct DetailView: View {
         // the remote fallback especially) can take several seconds, and
         // serializing it behind the delay made the trailer feel like forever.
         async let resolved = TrailerResolver.backdropItem(candidates: candidates)
-        try? await Task.sleep(for: .seconds(delay))
-        guard !Task.isCancelled else { return }
+        // Every move starts the wait again, and it only runs while the viewer
+        // rests at the top of the page with nothing open over it.
+        while !Task.isCancelled {
+            let resting = (actionFocus != nil || teaserFocused) && activeTrailer == nil
+                && !showRatingPicker && !trailerRequested
+            if !resting { lastMoveAt = Date() }
+            let left = Double(delay) - Date().timeIntervalSince(lastMoveAt)
+            guard left > 0 else { break }
+            try? await Task.sleep(for: .seconds(min(left, 0.5)))
+        }
+        guard !Task.isCancelled, !trailerSeen else { return }
         // The title is playing in the Picture in Picture window (the player
         // dismissed onto this page): a second decoder and a full-screen
         // trailer that grabs and then drops the audio session would stall it.
@@ -779,7 +842,8 @@ struct DetailView: View {
             return
         }
         let item = resolvedTrailer.item
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !trailerSeen else { return }
+        trailerSeen = true
         // This task re-runs whenever `autoTrailerKey` changes (the delay setting
         // or the trailer list). Tear the previous player down first, or the old
         // AVPlayer kept decoding/playing with its reference simply dropped —
@@ -1038,6 +1102,7 @@ struct DetailView: View {
                         // NOT clearing fullscreenCooldown here: focus falls
                         // back onto the teaser as part of exiting full-screen.
                         interactionCount += 1
+                        lastMoveAt = Date()
                     }
                 )
                 .frame(height: isNTV ? synopsisHeight : nil, alignment: .topLeading)
@@ -1208,12 +1273,15 @@ struct DetailView: View {
                 ) { showRatingPicker = true }
                 .focused($actionFocus, equals: .rate)
                 .accessibilityLabel("Noter ce titre")
-                if layout.detailPageTrailerButtonEnabled, let trailer = viewModel.trailers.first {
-                    CircleIconButton(systemName: "play.rectangle.fill", active: false) {
-                        activeTrailer = trailer
+                // There from the first frame. With no trailer in the end it
+                // stays until focus leaves it, so focus is never dropped.
+                if layout.detailPageTrailerButtonEnabled,
+                   !viewModel.trailersSettled || !viewModel.trailers.isEmpty || actionFocus == .trailer {
+                    CircleIconButton(systemName: "play.rectangle.fill", active: false, loading: trailerRequested) {
+                        openTrailer()
                     }
                     .focused($actionFocus, equals: .trailer)
-                    .accessibilityLabel("Voir la bande-annonce")
+                    .accessibilityLabel(trailerRequested ? "Chargement de la bande-annonce" : "Voir la bande-annonce")
                 }
                 if viewModel.meta.isSeries {
                     // Shuffle: a random aired episode from the whole show.
@@ -1257,6 +1325,8 @@ struct DetailView: View {
             // WITHIN the row (old != nil) are left alone.
             .onChange(of: actionFocus) { old, new in
                 interactionCount += 1
+                lastMoveAt = Date()
+                if new != .trailer { trailerRequested = false }
                 // Deferred one turn: arming flips the teaser from unfocusable
                 // to focusable, and doing that INSIDE the focus change that
                 // put Play in focus is the "focusable set depends on focus"
@@ -2043,6 +2113,7 @@ struct CommentCard: View {
 struct CircleIconButton: View {
     let systemName: String
     var active: Bool = false
+    var loading: Bool = false
     let action: () -> Void
 
     var body: some View {
@@ -2050,7 +2121,7 @@ struct CircleIconButton: View {
             // Focus must be read INSIDE the button's label — read outside the
             // Button, `\.isFocused` never turns true and the highlight never
             // shows (only ancestors' focus reaches the environment).
-            CircleIconLabel(systemName: systemName, active: active)
+            CircleIconLabel(systemName: systemName, active: active, loading: loading)
         }
         .buttonStyle(PlainCardButtonStyle())
     }
@@ -2061,6 +2132,7 @@ private struct CircleIconLabel: View {
     @Environment(\.isFocused) private var rawFocused
     let systemName: String
     let active: Bool
+    var loading = false
 
     /// Real focus, mirrored into state so the debounce below can re-read it.
     @State private var focusedNow = false
@@ -2086,6 +2158,8 @@ private struct CircleIconLabel: View {
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: 30, weight: .semibold))
+            .opacity(loading ? 0 : 1)
+            .overlay { if loading { ProgressView().tint(theme.palette.onSecondary) } }
             .foregroundStyle(isFocused || (active && !isNTV) ? theme.palette.onSecondary : theme.palette.textPrimary)
             .frame(width: 78, height: 78)
             .background {

@@ -148,7 +148,16 @@ struct PlayerSettings: Codable, Equatable {
     /// Seconds a Detail screen must sit idle before its trailer auto-plays
     /// (muted) in the backdrop. 0 = off. On by default so hero previews work
     /// out of the box.
-    var autoPlayTrailerSeconds: Int = 3
+    var autoPlayTrailerSeconds: Int = 7
+    /// Set once a stored 3, the old default, has become 7 like on the other
+    /// nTV versions — same one-shot as `migrateUpNextTimeout`.
+    var didMigrateTrailerDelay = false
+
+    mutating func migrateTrailerDelay() {
+        guard !didMigrateTrailerDelay else { return }
+        didMigrateTrailerDelay = true
+        if autoPlayTrailerSeconds == 3 { autoPlayTrailerSeconds = 7 }
+    }
     /// Show the "Skip Intro" pill when playback sits inside an intro/recap
     /// chapter (⏯ then skips it).
     var skipIntroEnabled: Bool = true
@@ -480,7 +489,7 @@ struct PlayerSettings: Codable, Equatable {
     /// Selectable countdown values, matching STREAM_AUTOPLAY_TIMEOUT_VALUES.
     static let timeoutValues: [Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, timeoutUnlimited]
     /// Selectable auto-play-trailer delays (seconds).
-    static let trailerDelayValues: [Int] = [0, 1, 2, 3, 5]
+    static let trailerDelayValues: [Int] = [0, 1, 2, 3, 5, 7, 10]
     /// Selectable Up Next lead times (seconds before end) for chapter-less files.
     static let upNextLeadValues: [Int] = [10, 15, 20, 30, 45, 60, 90, 120, 180]
     /// Subtitle color presets (hex, display name) — no color picker on tvOS.
@@ -534,6 +543,7 @@ struct PlayerSettings: Codable, Equatable {
         autoPlayTimeoutSeconds = (try? c.decode(Int.self, forKey: .autoPlayTimeoutSeconds)) ?? d.autoPlayTimeoutSeconds
         // MUST be decoded, or the 3 → 10 migration re-runs on every launch and
         // overwrites a viewer who deliberately set it back to 3.
+        didMigrateTrailerDelay = (try? c.decode(Bool.self, forKey: .didMigrateTrailerDelay)) ?? false
         didMigrateUpNextTimeout = (try? c.decode(Bool.self, forKey: .didMigrateUpNextTimeout)) ?? false
 
         stillWatchingEnabled = (try? c.decode(Bool.self, forKey: .stillWatchingEnabled)) ?? d.stillWatchingEnabled
@@ -676,6 +686,7 @@ final class PlayerSettingsStore: ObservableObject {
         if let data = ProfileScopedDefaults.data(key, feature: feature, profile),
            var decoded = try? JSONDecoder().decode(PlayerSettings.self, from: data) {
             decoded.migrateUpNextTimeout()
+            decoded.migrateTrailerDelay()
             let animeKey = ProfileScopedDefaults.key(animeOriginalVoiceKey, profile)
             if !UserDefaults.standard.bool(forKey: animeKey) {
                 UserDefaults.standard.set(true, forKey: animeKey)

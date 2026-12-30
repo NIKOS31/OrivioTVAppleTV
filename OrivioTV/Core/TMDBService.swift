@@ -1155,6 +1155,7 @@ enum TMDBService {
             struct VideoDTO: Decodable {
                 let id: String; let key: String; let name: String
                 let site: String?; let type: String?; let official: Bool?
+                let iso_639_1: String?
             }
             struct ReleaseDates: Decodable { let results: [ReleaseCountry]? }
             struct ReleaseCountry: Decodable { let iso_3166_1: String?; let release_dates: [ReleaseInfo]? }
@@ -1180,7 +1181,9 @@ enum TMDBService {
             ? "credits,recommendations,similar,videos,release_dates"
             : "credits,recommendations,similar,videos,content_ratings"
         guard let body: DetailResponse = try? await get(
-            path, query: ["language": language, "append_to_response": appended]
+            path, query: ["language": language, "append_to_response": appended,
+                          // Without it a title with no dubbed trailer had none at all.
+                          "include_video_language": "\(language),en,null"]
         ) else { return nil }
 
         func movieCertification(_ dates: DetailResponse.ReleaseDates?) -> String? {
@@ -1305,8 +1308,14 @@ enum TMDBService {
             ($0.site?.caseInsensitiveCompare("YouTube") == .orderedSame)
                 && ["Trailer", "Teaser"].contains($0.type ?? "")
         }
+        func languageRank(_ video: DetailResponse.VideoDTO) -> Int {
+            // A dubbed trailer, then a subtitled one, then the original.
+            guard video.iso_639_1 == language else { return 2 }
+            return video.name.range(of: "vost|sous[ -]?titr", options: [.regularExpression, .caseInsensitive]) == nil ? 0 : 1
+        }
         detail.trailers = videos
             .sorted { a, b in
+                if languageRank(a) != languageRank(b) { return languageRank(a) < languageRank(b) }
                 if (a.official ?? false) != (b.official ?? false) { return (a.official ?? false) }
                 return (a.type == "Trailer" ? 0 : 1) < (b.type == "Trailer" ? 0 : 1)
             }

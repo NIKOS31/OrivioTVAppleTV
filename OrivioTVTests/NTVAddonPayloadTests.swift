@@ -49,6 +49,36 @@ final class NTVAddonPayloadTests: XCTestCase {
         XCTAssertThrowsError(try checked(["id": "fixture", "resources": Array(repeating: "stream", count: 17)], resource: .manifest))
     }
 
+    func testTrailerAddonAnswersTheTrailerButtonAndNeverASource() throws {
+        let raw: [String: Any] = ["streams": [["name": "Don", "externalUrl": "https://example.invalid/don"],
+                                              ["ytId": "bad id"], ["name": "VF", "ytId": "abcdefghijk"]]]
+        let data = try checked(raw, resource: .streams)
+        struct Body: Decodable { let streams: [OrivioTV.Stream] }
+        let streams = try JSONDecoder().decode(Body.self, from: data).streams
+        XCTAssertEqual(streams.count, 2, "The malformed video id is dropped.")
+        XCTAssertNil(AddonTrailerFinder.trailer(from: streams[0]))
+        XCTAssertEqual(AddonTrailerFinder.trailer(from: streams[1])?.youtubeKey, "abcdefghijk")
+        XCTAssertFalse(streams[1].isPlayable || streams[1].isExternal, "Sources never lists it.")
+        XCTAssertThrowsError(try checked(raw, resource: .availabilityStreams))
+
+        func manifest(_ name: String) -> AddonManifest {
+            AddonManifest(id: "org.fixture", name: name, version: nil, description: nil, logo: nil,
+                          types: nil, idPrefixes: nil, catalogs: nil, resources: [.simple("stream")])
+        }
+        XCTAssertTrue(manifest("W Bandes-Annonces VF").isTrailerAddon)
+        XCTAssertFalse(manifest("Films").isTrailerAddon)
+    }
+
+    func testStoredTrailerDelayMovesToSevenSecondsOnlyOnce() {
+        var settings = PlayerSettings.default
+        settings.autoPlayTrailerSeconds = 3
+        settings.migrateTrailerDelay()
+        XCTAssertEqual(settings.autoPlayTrailerSeconds, 7)
+        settings.autoPlayTrailerSeconds = 3
+        settings.migrateTrailerDelay()
+        XCTAssertEqual(settings.autoPlayTrailerSeconds, 3, "A choice made afterwards is kept.")
+    }
+
     func testResourcePathEncodingCannotCreateAQueryOrFragment() throws {
         let text = "tmdb:12/a?token=PRIVATE-SENTINEL#x%2F"
         let encoded = try NTVAddonPayloadPolicy.pathComponent(text)

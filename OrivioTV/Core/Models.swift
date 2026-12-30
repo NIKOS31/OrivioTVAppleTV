@@ -934,9 +934,11 @@ struct Stream: Codable, Hashable {
     /// plays in-app. "Cast" addons (DMM Cast etc.) use it for their cast
     /// action, so a stream can carry this INSTEAD of a playable `url`.
     let externalUrl: String?
+    /// A YouTube video instead of a link: only trailers read it.
+    let ytId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case name, title, description, url, infoHash, fileIdx, sources, behaviorHints, externalUrl
+        case name, title, description, url, infoHash, fileIdx, sources, behaviorHints, externalUrl, ytId
     }
 
     /// Tolerant decode: addons in the wild bend the spec (numbers where
@@ -963,6 +965,7 @@ struct Stream: Codable, Hashable {
         sources = (try? c.decodeIfPresent([String].self, forKey: .sources)) ?? nil
         behaviorHints = (try? c.decodeIfPresent(StreamBehaviorHints.self, forKey: .behaviorHints)) ?? nil
         externalUrl = (try? c.decodeIfPresent(String.self, forKey: .externalUrl)) ?? nil
+        ytId = (try? c.decodeIfPresent(String.self, forKey: .ytId)) ?? nil
     }
 
     init(
@@ -979,6 +982,7 @@ struct Stream: Codable, Hashable {
         self.sources = sources
         self.behaviorHints = behaviorHints
         self.externalUrl = externalUrl
+        ytId = nil
     }
 
     var isPlayable: Bool {

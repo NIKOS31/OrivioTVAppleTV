@@ -69,7 +69,12 @@ enum NTVAddonPayloadPolicy {
                     }
                 }
                 if let values = stream["sources"] as? [Any], values.count > 128 { throw StremioAPIError.responseTooLarge }
-                guard stream["url"] is String || stream["externalUrl"] is String || stream["infoHash"] is String else {
+                if let video = stream["ytId"], !((video as? String).map(AddonTrailerFinder.isYouTubeID) ?? false) {
+                    stream.removeValue(forKey: "ytId"); changed = true
+                }
+                // A video id alone is a trailer, never a source that proves availability.
+                let isTrailer = stream["ytId"] != nil && !resource.requiresCompleteStreamList
+                guard isTrailer || stream["url"] is String || stream["externalUrl"] is String || stream["infoHash"] is String else {
                     changed = true; continue
                 }
                 checked.append(stream)

@@ -144,6 +144,8 @@ enum TrailerResolver {
     /// better) composition when the adaptive ladder beats the muxed one,
     /// otherwise the single muxed progressive URL.
     static func playerItem(youtubeKey: String) async -> AVPlayerItem? {
+        // A trailer add-on may give the video itself.
+        if let link = directVideo(youtubeKey) { return AVPlayerItem(url: link) }
         guard let streams = await extractStreams(youtubeKey: youtubeKey) else { return nil }
         // isNativelyPlayable keeps only codecs AVPlayer decodes (H.264/AAC),
         // dropping VP9/AV1 webm — so the "highest" video-only is 1080p H.264.
@@ -414,7 +416,12 @@ enum TrailerResolver {
         return nil
     }
 
+    private static func directVideo(_ key: String) -> URL? {
+        key.hasPrefix("https://") || key.hasPrefix("http://") ? URL(string: key) : nil
+    }
+
     static func backdropItem(youtubeKey: String) async -> AVPlayerItem? {
+        if let link = directVideo(youtubeKey) { return AVPlayerItem(url: link) }
         let generation = TrailerNetworkGeneration.current
         let (cachedHit, cachedFailure) = backdropCacheLock.withLock { () -> (BackdropChoice?, (at: Date, generation: UInt64)?) in
             purgeIfPathChangedLocked(generation)

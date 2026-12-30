@@ -56,7 +56,7 @@ enum NTVAnimePlaybackResolver {
             addons.contains { supports($0, resource: "meta", id: id, type: type) }
         }
         let withStreamProvider = playable.first { id, type in
-            addons.contains { supports($0, resource: "stream", id: id, type: type) }
+            addons.contains { !$0.manifest.isTrailerAddon && supports($0, resource: "stream", id: id, type: type) }
         }
         guard let (id, contentType) = withStreamProvider ?? playable.first else { return nil }
         // The normal detail obtains episodes from the addon; calendar numbers

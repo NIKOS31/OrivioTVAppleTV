@@ -689,7 +689,7 @@ final class StreamsViewModel: ObservableObject {
             let m = addon.manifest
             if m.isPlaceholder {
                 skipped.append((addon.id, m.name, "Addon indisponible. Vérifiez son lien ou actualisez vos addons."))
-            } else if m.providesStreams, !addon.handles(id: fetchID) {
+            } else if m.providesStreams, !m.isTrailerAddon, !addon.handles(id: fetchID) {
                 skipped.append((addon.id, m.name, "Cet addon ne prend pas en charge l’identifiant de ce titre."))
             }
         }

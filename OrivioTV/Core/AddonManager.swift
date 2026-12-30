@@ -362,7 +362,13 @@ final class AddonManager: ObservableObject {
         #if DEBUG
         if NTVAnimeFixture.directPlayback { return [NTVAnimeFixture.addon] }
         #endif
-        return addons.filter { $0.enabled && $0.manifest.providesStreams } + [LiveTVSettingsStore.shared.localCatalogAddon].compactMap { $0 }
+        return addons.filter { $0.enabled && $0.manifest.providesStreams && !$0.manifest.isTrailerAddon }
+            + [LiveTVSettingsStore.shared.localCatalogAddon].compactMap { $0 }
+    }
+
+    /// Trailer add-ons answer as sources too, but only trailers use them.
+    var trailerAddons: [InstalledAddon] {
+        addons.filter { $0.enabled && $0.manifest.providesStreams && $0.manifest.isTrailerAddon }
     }
 
     var catalogAddons: [InstalledAddon] {

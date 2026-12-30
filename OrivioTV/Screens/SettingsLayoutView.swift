@@ -18,6 +18,7 @@ struct LayoutSettingsDetail: View {
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var settings: HomeCatalogSettingsStore
     @EnvironmentObject private var addonManager: AddonManager
+    @State private var arrangingRows = false
 
     /// Every catalog that can feed the hero, plus an Automatic entry.
     ///
@@ -50,6 +51,16 @@ struct LayoutSettingsDetail: View {
 
     var body: some View {
         DetailScaffold(title: SettingsCategory.layout.title, subtitle: SettingsCategory.layout.subtitle) {
+            Button { arrangingRows = true } label: {
+                SettingsActionRow(
+                    title: "Organiser les bandeaux",
+                    subtitle: "Choisir quel bandeau vient en premier sur l’accueil",
+                    leadingIcon: "arrow.up.arrow.down"
+                )
+            }
+            .buttonStyle(PlainCardButtonStyle())
+            .accessibilityIdentifier("ntv.settings.arrangeRows")
+
             SettingsGroupCard(title: "Disposition de l’accueil", subtitle: "Choisir la présentation de l’accueil") {
                 HStack(spacing: OrivioSpacing.md) {
                     ForEach(HomeLayout.allCases) { option in
@@ -272,8 +283,16 @@ struct LayoutSettingsDetail: View {
                     isOn: $settings.blurContinueWatchingNextUp
                 )
             }
-
-            CatalogOrderSection()
+        }
+        .fullScreenCover(isPresented: $arrangingRows) {
+            ZStack {
+                ATVBackground()
+                DetailScaffold(title: "Organiser les bandeaux",
+                               subtitle: "Les flèches changent la place d’un bandeau. L’œil l’affiche ou le masque.") {
+                    CatalogOrderSection()
+                }
+            }
+            .onExitCommand { arrangingRows = false }
         }
     }
 }
@@ -317,9 +336,8 @@ private struct PosterSizeChip: View {
     }
 }
 
-/// The reorder / rename / show-hide list of home catalog rows, shown at the
-/// bottom of the Layout pane. (There used to be a second, identical drill-in
-/// under Add-ons → Catalog Order; this is now the only one.)
+/// The reorder / rename / show-hide list of home catalog rows, on its own page
+/// opened from the top of the Layout pane.
 struct CatalogOrderSection: View {
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var addonManager: AddonManager
@@ -422,6 +440,10 @@ struct CatalogOrderSection: View {
         let rows = self.rows
         let catalogKeys = self.catalogKeys
         let collectionKeys = self.collectionKeys
+        let shown = rows.filter {
+            $0.key == HomeCatalogSettingsStore.collectionsUnit ? collectionsEnabled : settings.isEnabled(key: $0.key)
+        }.map(\.key)
+        let covers = collections.collections.flatMap(\.folders).prefix(LayoutRowPosters.count).compactMap(\.tileCoverImageUrl)
         // The proxy drives the enclosing DetailScaffold scroll, so after a
         // move we scroll the row back into view — otherwise moving up pushed
         // the row off the top of the screen.
@@ -431,6 +453,8 @@ struct CatalogOrderSection: View {
                     let isCollectionsUnit = row.key == HomeCatalogSettingsStore.collectionsUnit
                     LayoutRowView(
                         row: row,
+                        position: shown.firstIndex(of: row.key).map { $0 + 1 },
+                        posters: isCollectionsUnit ? covers : HomeCatalogSettingsStore.previewPosters[row.key] ?? [],
                         title: isCollectionsUnit ? row.defaultTitle : (settings.customTitle(for: row.key) ?? row.defaultTitle),
                         isRenamed: !isCollectionsUnit && settings.customTitle(for: row.key) != nil,
                         enabled: isCollectionsUnit ? collectionsEnabled : settings.isEnabled(key: row.key),
@@ -557,11 +581,39 @@ private struct LayoutPreviewCard: View {
     }
 }
 
+/// A Home row drawn small. Empty tiles stand in for a row that is hidden or
+/// not loaded, so every line keeps the same shape.
+struct LayoutRowPosters: View {
+    static let count = 6
+    @EnvironmentObject private var theme: ThemeManager
+    let posters: [String]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(0..<Self.count, id: \.self) { index in
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(theme.palette.textPrimary.opacity(0.08))
+                    .overlay {
+                        if posters.indices.contains(index) {
+                            RemoteImage(url: posters[index], maxDimension: 126)
+                        }
+                    }
+                    .frame(width: 84, height: 126)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct LayoutRowView: View {
     @ObservedObject private var perf = PerformanceSettingsStore.shared
     @EnvironmentObject private var theme: ThemeManager
 
     let row: LayoutRowInfo
+    /// Place on Home, nil when hidden.
+    let position: Int?
+    let posters: [String]
     let title: String
     let isRenamed: Bool
     let enabled: Bool
@@ -578,10 +630,11 @@ private struct LayoutRowView: View {
 
     var body: some View {
         HStack(spacing: OrivioSpacing.lg) {
-            Image(systemName: row.isCollection ? "rectangle.stack.fill" : "square.grid.2x2.fill")
-                .font(.system(size: 22))
-                .foregroundStyle(enabled ? theme.palette.secondary : theme.palette.textTertiary)
-                .frame(width: 32)
+            Text(position.map { "\($0)" } ?? "")
+                .font(.system(size: 34, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(focused ? theme.palette.textPrimary : theme.palette.textSecondary)
+                .frame(width: 60)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: OrivioSpacing.sm) {
@@ -603,13 +656,16 @@ private struct LayoutRowView: View {
 
             Spacer()
 
+            LayoutRowPosters(posters: posters)
+                .opacity(enabled ? 1 : 0.25)
+
             controlButton("Monter", icon: "chevron.up", action: onMoveUp)
             controlButton("Descendre", icon: "chevron.down", action: onMoveDown)
             controlButton("Renommer", icon: "pencil", action: onRename)
             controlButton(enabled ? "Masquer" : "Afficher", icon: enabled ? "eye.fill" : "eye.slash.fill", action: onToggle)
         }
         .padding(.horizontal, OrivioSpacing.lg)
-        .frame(minHeight: 76)
+        .padding(.vertical, OrivioSpacing.sm)
         .background(
             RoundedRectangle(cornerRadius: OrivioRadius.md, style: .continuous)
                 .fill(focused ? theme.palette.focusBackground

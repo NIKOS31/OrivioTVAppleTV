@@ -205,7 +205,11 @@ final class HomeViewModel: ObservableObject {
     private func rebuildItemIndex() {
         var index: [String: MetaItem] = [:]
         var ordered: [MetaItem] = []
+        var posters: [String: [String]] = [:]
         for case .catalog(let row) in entries {
+            if let key = row.catalogKey {
+                posters[key] = row.items.prefix(LayoutRowPosters.count).compactMap(\.poster)
+            }
             for item in row.items where index[item.id] == nil {
                 index[item.id] = item
                 ordered.append(item)
@@ -214,6 +218,7 @@ final class HomeViewModel: ObservableObject {
         itemIndex = index
         orderedItems = ordered
         NTVSimilarTitles.pool = ordered
+        HomeCatalogSettingsStore.previewPosters = posters
     }
 
     /// A Continue Watching row's full MetaItem, upgraded from the catalog copy

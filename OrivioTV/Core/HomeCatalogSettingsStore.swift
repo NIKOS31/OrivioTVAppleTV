@@ -313,6 +313,10 @@ struct SyncHomeCatalogPayload: Codable, Hashable {
 /// `sync_push/pull_home_catalog_settings`.
 @MainActor
 final class HomeCatalogSettingsStore: ObservableObject {
+    /// First posters of each loaded Home row, by catalog key: the page that
+    /// orders the rows draws them small without asking the add-ons again.
+    static var previewPosters: [String: [String]] = [:]
+
     @Published private(set) var orderKeys: [String] = []
     @Published private(set) var disabledKeys: Set<String> = []
     @Published private(set) var customTitles: [String: String] = [:]
